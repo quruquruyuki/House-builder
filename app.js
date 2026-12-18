@@ -56,8 +56,74 @@ function setPlan(id) {
   const p = DB.plans.find((x) => x.id === id); if (!p) return;
   P = p; DB.curId = id; sel = null; hist = []; fut = []; updUndo(); saveDB(); fit(); changed(false);
 }
-function listOf(t) { return t === "room" ? F().rooms : t === "furn" ? F().furn : F().open; }
-function getSel() { return sel ? listOf(sel.t).find((o) => o.id === sel.id) || null : null; }
+function listOf(t) { return t === "room" ? F().rooms : t === "furn" ? F().furn : t === "wall" ? [] : F().open; }
+function getSel() { if (sel?.t === "wall") return sel.w; return sel ? listOf(sel.t).find((o) => o.id === sel.id) || null : null; }
+
+// ───────── 壁（部屋の境目）を動かす ─────────
+// 壁の線を、交わる壁のところで区切った「1本ずつの壁」にする
+function wallPieces(f) {
+  const segs = wallSegs(f.rooms.filter((r) => !isOut(r)));
+  const out = [];
+  for (const g of segs) {
+    const cuts = new Set([g.s, g.e]);
+    for (const q of segs) {
+      if (q.dir === g.dir) continue;
+      if (q.c > g.s + 1e-6 && q.c < g.e - 1e-6 && g.c >= q.s - 1e-6 && g.c <= q.e + 1e-6) cuts.add(r3(q.c));
+    }
+    const pts = [...cuts].sort((a, b) => a - b);
+    for (let i = 0; i < pts.length - 1; i++) if (pts[i + 1] - pts[i] > 0.02) out.push({ dir: g.dir, c: g.c, s: pts[i], e: pts[i + 1] });
+  }
+  return out;
+}
+// その壁を動かすと一緒に動く部屋（長方形の辺）をまとめる
+function wallGroup(f, w) {
+  const hz = w.dir === "h"; let s0 = w.s, e0 = w.e;
+  const near = (a, b) => Math.abs(a - b) < 0.005;
+  let a = [], b = []; // a: 壁が上（左）の辺になっている部屋, b: 下（右）の辺
+  for (let k = 0; k < 6; k++) {
+    a = f.rooms.filter((r) => near(hz ? r.y : r.x, w.c) && Math.min(e0, hz ? r.x + r.w : r.y + r.h) - Math.max(s0, hz ? r.x : r.y) > 0.005);
+    b = f.rooms.filter((r) => near(hz ? r.y + r.h : r.x + r.w, w.c) && Math.min(e0, hz ? r.x + r.w : r.y + r.h) - Math.max(s0, hz ? r.x : r.y) > 0.005);
+    let ns = s0, ne = e0;
+    for (const r of [...a, ...b]) { ns = Math.min(ns, hz ? r.x : r.y); ne = Math.max(ne, hz ? r.x + r.w : r.y + r.h); }
+    if (Math.abs(ns - s0) < 1e-6 && Math.abs(ne - e0) < 1e-6) break;
+    s0 = ns; e0 = ne;
+  }
+  const ops = f.open.filter((o) => ((((o.rot || 0) % 180) === 0) === hz) && Math.abs((hz ? o.y : o.x) - w.c) < 0.16 && (hz ? o.x : o.y) >= s0 - 0.01 && (hz ? o.x : o.y) <= e0 + 0.01);
+  return { a, b, ops, s: s0, e: e0 };
+}
+function moveWall(f, w, grp, orig, d) {
+  const hz = w.dir === "h";
+  for (const r of grp.a) { const o = orig.get(r.id); if (hz) { r.y = r3(o.y + d); r.h = r3(o.h - d); } else { r.x = r3(o.x + d); r.w = r3(o.w - d); } }
+  for (const r of grp.b) { const o = orig.get(r.id); if (hz) r.h = r3(o.h + d); else r.w = r3(o.w + d); }
+  for (const op of grp.ops) { const o = orig.get(op.id); if (hz) op.y = r3(o.y + d); else op.x = r3(o.x + d); }
+}
+// 壁を消す：両側の部屋が1つの長方形になるときだけ
+function removeWall(w) {
+  const f = F(); const g = wallGroup(f, w);
+  if (g.a.length !== 1 || g.b.length !== 1) return toast("この壁は消せません（両側に1部屋ずつのときだけ消せます）", "ng");
+  const A = g.a[0], B = g.b[0], hz = w.dir === "h";
+  if (hz ? !(Math.abs(A.x - B.x) < 0.005 && Math.abs(A.w - B.w) < 0.005) : !(Math.abs(A.y - B.y) < 0.005 && Math.abs(A.h - B.h) < 0.005))
+    return toast("つなげると長方形にならないので消せません。先に壁を動かして幅をそろえてください", "ng");
+  commit();
+  const ia = f.rooms.indexOf(A), ib = f.rooms.indexOf(B);
+  const big = Math.abs(A.w * A.h - B.w * B.h) < 0.01 ? (ia < ib ? A : B) : A.w * A.h > B.w * B.h ? A : B, small = big === A ? B : A;
+  const x0 = Math.min(A.x, B.x), y0 = Math.min(A.y, B.y), x1 = Math.max(A.x + A.w, B.x + B.w), y1 = Math.max(A.y + A.h, B.y + B.h);
+  big.x = r3(x0); big.y = r3(y0); big.w = r3(x1 - x0); big.h = r3(y1 - y0);
+  f.rooms.splice(f.rooms.indexOf(small), 1);
+  f.open = f.open.filter((o) => !g.ops.includes(o));
+  sel = { t: "room", id: big.id }; changed(); toast(`壁を消して「${big.name}」を${fmt((big.w * big.h) / JO)}帖にしました`);
+}
+// 部屋を分ける：長い方向のまん中に壁を足す
+function splitRoom(r) {
+  commit();
+  const f = F(); const gs = snapOn ? MOD : 0.01; const hz = r.h >= r.w; // 縦長なら横の壁で分ける
+  const len = hz ? r.h : r.w; let cut = snapTo(len / 2, gs); if (cut < gs || cut > len - gs) cut = r3(len / 2);
+  const n = { ...r, id: uid(), name: r.name + "2" };
+  if (hz) { n.y = r3(r.y + cut); n.h = r3(r.h - cut); r.h = r3(cut); } else { n.x = r3(r.x + cut); n.w = r3(r.w - cut); r.w = r3(cut); }
+  f.rooms.push(n);
+  sel = { t: "wall", w: hz ? { dir: "h", c: n.y, s: r.x, e: r.x + r.w } : { dir: "v", c: n.x, s: r.y, e: r.y + r.h } };
+  changed(); toast("壁を足しました。黄色の壁をドラッグして位置を決めてください");
+}
 
 // ───────── 計算 ─────────
 function stats(p = P) {
@@ -295,6 +361,20 @@ function planSVG(p, fi, o = {}) {
   const segs = wallSegs(f.rooms.filter((r) => !isOut(r)));
   let wp = ""; for (const s of segs) wp += s.dir === "h" ? `M${r3(s.s)} ${s.c}H${r3(s.e)}` : `M${s.c} ${r3(s.s)}V${r3(s.e)}`;
   h += `<path d="${wp}" stroke="#1d1d22" stroke-width="${WT + 0.02}" stroke-linecap="square" fill="none" pointer-events="none"/>`;
+  // 壁をつかむための見えない太い線（1本ずつ）
+  if (o.interactive) wallPieces(f).forEach((w, i) => {
+    const a = w.s + 0.08, b = w.e - 0.08; if (b <= a) return;
+    h += w.dir === "h" ? `<line data-id="w${i}" data-t="wall" data-i="${i}" x1="${a}" y1="${w.c}" x2="${b}" y2="${w.c}" stroke="transparent" stroke-width="22" ${ns}/>`
+      : `<line data-id="w${i}" data-t="wall" data-i="${i}" x1="${w.c}" y1="${a}" x2="${w.c}" y2="${b}" stroke="transparent" stroke-width="22" ${ns}/>`;
+  });
+  if (o.sel?.t === "wall" && o.interactive) {
+    const w = o.sel.w, hz = w.dir === "h", m = (w.s + w.e) / 2;
+    h += hz ? `<line x1="${w.s}" y1="${w.c}" x2="${w.e}" y2="${w.c}" stroke="#f5b62a" stroke-width="${WT + 0.06}" pointer-events="none"/>`
+      : `<line x1="${w.c}" y1="${w.s}" x2="${w.c}" y2="${w.e}" stroke="#f5b62a" stroke-width="${WT + 0.06}" pointer-events="none"/>`;
+    const gx = hz ? m : w.c, gy = hz ? w.c : m, R2 = 15 / k;
+    h += `<circle cx="${gx}" cy="${gy}" r="${R2}" fill="#1d1d22" stroke="#fff" stroke-width="2" ${ns} pointer-events="none"/>`;
+    h += `<text class="t" x="${gx}" y="${gy}" font-size="${R2 * 1.3}" fill="#fff" font-weight="800" text-anchor="middle" dominant-baseline="central" ${hz ? "" : `transform="rotate(90 ${gx} ${gy})"`}>⇕</text>`;
+  }
   // 窓・ドア
   for (const op of f.open) {
     const d = odim(op), w = d.w, on = selId === op.id, s = op.flip ? -1 : 1;
@@ -408,12 +488,16 @@ function renderAct() {
   if (!o || drag?.moved) { el.classList.add("hidden"); return; }
   const b = (a, t, c = "") => `<button data-ac="${a}" class="${c}">${t}</button>`;
   el.innerHTML = sel.t === "furn" ? b("rot", "↻ 回転") + b("edit", "✎ 編集") + b("dup", "複製") + b("del", "外す", "del")
-    : sel.t === "room" ? b("redit", "✎ 名前・寸法") + b("dup", "複製") + b("del", "削除", "del")
+    : sel.t === "wall" ? b("wnum", "↔ 数字で動かす") + b("wdel", "壁を消す", "del")
+    : sel.t === "room" ? b("split", "✂ 分ける") + b("redit", "✎ 名前・寸法") + b("dup", "複製") + b("del", "削除", "del")
     : b("flip", "⇄ 向き") + b("redit", "✎ 寸法") + b("del", "削除", "del");
   el.classList.remove("hidden");
   $$("[data-ac]", el).forEach((x) => x.onclick = (e) => {
     e.stopPropagation(); const a = x.dataset.ac;
     if (a === "edit") openEditor({ place: o.id });
+    else if (a === "split") splitRoom(o);
+    else if (a === "wdel") removeWall(sel.w);
+    else if (a === "wnum") wallByNumber(sel.w);
     else if (a === "redit") showSheet("sel");
     else if (a === "del" && sel.t === "furn") { commit(); F().furn.splice(F().furn.indexOf(o), 1); sel = null; changed(); toast("新居から外しました（持ち物には残っています）"); }
     else selAction(a);
@@ -460,6 +544,14 @@ svg.addEventListener("pointerdown", (e) => {
   const p = wpt(e);
   if (calib) { calibPoint(p); return; }
   const el = e.target.closest("[data-id]");
+  if (el && el.dataset.t === "wall") {
+    const w = wallPieces(F())[+el.dataset.i]; if (!w) return;
+    const grp = wallGroup(F(), w); const orig = new Map();
+    for (const r of [...grp.a, ...grp.b]) orig.set(r.id, { ...r }); for (const o of grp.ops) orig.set(o.id, { ...o });
+    sel = { t: "wall", w: { ...w, s: grp.s, e: grp.e } };
+    drag = { mode: "wall", w, grp, orig, p0: p, snap: JSON.stringify(P), moved: false };
+    renderPlan(); renderSel(); return;
+  }
   if (el) {
     const was = sel?.id === el.dataset.id;
     sel = { t: el.dataset.t, id: el.dataset.id }; const o = getSel();
@@ -488,6 +580,16 @@ svg.addEventListener("pointermove", (e) => {
   const o = drag.o, O = drag.orig;
   if (drag.mode === "under") { const u = F().under; u.x = r3(O.x + dx); u.y = r3(O.y + dy); renderPlan(); return; }
   const gs = snapOn ? MOD : 0.01;
+  if (drag.mode === "wall") {
+    const w = drag.w, hz = w.dir === "h", g = drag.grp;
+    let d = snapTo(w.c + (hz ? dy : dx), gs) - w.c;
+    const mn = gs; // 部屋が細くなりすぎないように
+    for (const r of g.a) { const o = drag.orig.get(r.id); d = Math.min(d, (hz ? o.h : o.w) - mn); }
+    for (const r of g.b) { const o = drag.orig.get(r.id); d = Math.max(d, mn - (hz ? o.h : o.w)); }
+    moveWall(F(), w, g, drag.orig, r3(d));
+    sel = { t: "wall", w: { ...w, c: r3(w.c + d), s: g.s, e: g.e } };
+    renderPlan(); renderChips(); return;
+  }
   if (drag.mode === "move") {
     if (sel.t === "room") { o.x = snapTo(O.x + dx, gs); o.y = snapTo(O.y + dy, gs); }
     else if (sel.t === "furn") { const fsn = snapOn ? 0.05 : 0.01; o.x = snapTo(O.x + dx, fsn); o.y = snapTo(O.y + dy, fsn); }
@@ -581,7 +683,7 @@ function addOpen(kind) {
 }
 function renderPickers() {
   $("#s-room").innerHTML = `<div class="pick">${RT_GROUPS.map(([g, ts]) => `<h4>${g}</h4>` + ts.map((t) => `<button data-room="${t}"><span><i style="background:${RT[t].c}"></i>${t}</span><small>${fmt((RT[t].w * RT[t].h) / JO)}帖 ${fmm(RT[t].w)}×${fmm(RT[t].h)}</small></button>`).join("")).join("")}</div>
-  <p class="hint">追加すると画面の真ん中に置かれます。ドラッグで移動、角の●で大きさを変えます。空いている所をドラッグで画面移動、2本指（Macはピンチ）で拡大縮小。</p>`;
+  <p class="hint"><b>壁をドラッグ</b>すると両側の部屋がいっしょに変わります（間取り変更はこれがおすすめ）。部屋を選んで「✂ 分ける」で壁を足し、壁を選んで「壁を消す」で部屋をつなげられます。部屋を追加すると画面の真ん中に置かれます。ドラッグで移動、角の●で大きさを変えます。空いている所をドラッグで画面移動、2本指（Macはピンチ）で拡大縮小。</p>`;
   $("#s-open").innerHTML = `<div class="pick">${Object.entries(OPEN).map(([k, o]) => `<button data-open="${k}"><span>${o.n}</span><small>幅 ${fmm(o.w)}${o.t === "win" ? `・高さ ${fmm(o.sill)}〜${fmm(o.head)}` : ""}</small></button>`).join("")}</div>
   <p class="hint">壁の近くに動かすと、自動で壁にくっついて向きもそろいます。窓は3Dで本当に穴があき、採光チェック（床面積の1/7）にも使われます。</p>`;
   renderFurnPane();
@@ -606,6 +708,17 @@ function renderSel() {
   const box = $("#s-sel"), o = getSel();
   if (!o) { box.innerHTML = `<p class="hint">図の部屋・窓・ドア・家具をタップすると、ここで名前や大きさを数字で変えられます。</p>`; return; }
   const st = P.site;
+  if (sel.t === "wall") {
+    const g = wallGroup(F(), o); const hz = o.dir === "h";
+    const side = (rs) => rs.map((r) => `${esc(r.name)}（${fmt((r.w * r.h) / JO)}帖）`).join("、") || "外";
+    box.innerHTML = `<div class="info">${hz ? "横" : "縦"}の壁・長さ ${fmm(g.e - g.s)}mm</div>
+      <div class="kv"><span>${hz ? "上" : "左"}側</span><span>${side(g.b)}</span></div>
+      <div class="kv"><span>${hz ? "下" : "右"}側</span><span>${side(g.a)}</span></div>
+      <p class="hint">黄色の壁をドラッグすると、両側の部屋がいっしょに広がったり狭くなったりします（${snapOn ? "455mmごと" : "1cmごと"}）。窓・ドアも壁といっしょに動きます。</p>
+      <div class="btns"><button class="btn" id="wNum">↔ 数字で動かす</button><button class="btn danger" id="wDel">壁を消して部屋をつなげる</button></div>`;
+    $("#wNum", box).onclick = () => wallByNumber(o); $("#wDel", box).onclick = () => removeWall(o);
+    return;
+  }
   if (sel.t === "room") {
     const area = o.w * o.h;
     box.innerHTML = `
@@ -646,7 +759,18 @@ function renderSel() {
   const af = $("#aiFurnRoom", box); if (af) af.onclick = () => doFurnish(`${cur + 1}F の「${o.name}」`);
   const wr = $("#walkRoom", box); if (wr) wr.onclick = () => { const fi = cur, id = o.id; setView("3d"); setTimeout(() => { if (V3) { $("#eyeSel").value = `${fi}:${id}`; startWalk(fi, id); } }, 120); };
 }
+function wallByNumber(w) {
+  const hz = w.dir === "h";
+  const v = prompt(`壁を何mm動かしますか？（${hz ? "下" : "右"}へはプラス、${hz ? "上" : "左"}へはマイナス。例：455、-910）`, "455");
+  const d = +String(v ?? "").replace(/[^\d.\-]/g, "") / 1000; if (!d) return;
+  const f = F(); const grp = wallGroup(f, w); const orig = new Map();
+  for (const r of [...grp.a, ...grp.b]) orig.set(r.id, { ...r }); for (const op of grp.ops) orig.set(op.id, { ...op });
+  for (const r of grp.a) if ((hz ? r.h : r.w) - d < 0.1) return toast(`「${r.name}」が狭くなりすぎるので動かせません`, "ng");
+  for (const r of grp.b) if ((hz ? r.h : r.w) + d < 0.1) return toast(`「${r.name}」が狭くなりすぎるので動かせません`, "ng");
+  commit(); moveWall(f, w, grp, orig, r3(d)); sel = { t: "wall", w: { ...w, c: r3(w.c + d), s: grp.s, e: grp.e } }; changed();
+}
 function selAction(a) {
+  if (sel?.t === "wall") { if (a === "del") removeWall(sel.w); return; }
   const o = getSel(); if (!o) return; commit();
   const list = listOf(sel.t);
   if (a === "del") { list.splice(list.indexOf(o), 1); sel = null; }
@@ -844,6 +968,14 @@ document.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if ((e.key === "Delete" || e.key === "Backspace") && sel) { e.preventDefault(); selAction("del"); return; }
   if (e.key === "r" && sel?.t === "furn") selAction("rot");
+  if (sel?.t === "wall" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+    e.preventDefault(); const w = sel.w, hz = w.dir === "h", gs = snapOn ? MOD : 0.05;
+    const d = hz ? ({ ArrowUp: -gs, ArrowDown: gs }[e.key] || 0) : ({ ArrowLeft: -gs, ArrowRight: gs }[e.key] || 0); if (!d) return;
+    const f = F(); const grp = wallGroup(f, w); const orig = new Map();
+    for (const r of [...grp.a, ...grp.b]) orig.set(r.id, { ...r }); for (const op of grp.ops) orig.set(op.id, { ...op });
+    if (grp.a.some((r) => (hz ? r.h : r.w) - d < gs) || grp.b.some((r) => (hz ? r.h : r.w) + d < gs)) return;
+    commit(); moveWall(f, w, grp, orig, d); sel = { t: "wall", w: { ...w, c: r3(w.c + d), s: grp.s, e: grp.e } }; changed(); return;
+  }
   if (sel && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
     e.preventDefault(); const o = getSel(); const st = sel.t === "room" ? (snapOn ? MOD : 0.05) : 0.05; commit();
     const dx = { ArrowLeft: -st, ArrowRight: st }[e.key] || 0, dy = { ArrowUp: -st, ArrowDown: st }[e.key] || 0;

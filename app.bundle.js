@@ -1294,10 +1294,112 @@
     changed(false);
   }
   function listOf(t) {
-    return t === "room" ? F().rooms : t === "furn" ? F().furn : F().open;
+    return t === "room" ? F().rooms : t === "furn" ? F().furn : t === "wall" ? [] : F().open;
   }
   function getSel() {
+    if ((sel == null ? void 0 : sel.t) === "wall") return sel.w;
     return sel ? listOf(sel.t).find((o) => o.id === sel.id) || null : null;
+  }
+  function wallPieces(f) {
+    const segs = wallSegs(f.rooms.filter((r) => !isOut(r)));
+    const out = [];
+    for (const g of segs) {
+      const cuts = /* @__PURE__ */ new Set([g.s, g.e]);
+      for (const q of segs) {
+        if (q.dir === g.dir) continue;
+        if (q.c > g.s + 1e-6 && q.c < g.e - 1e-6 && g.c >= q.s - 1e-6 && g.c <= q.e + 1e-6) cuts.add(r3(q.c));
+      }
+      const pts = [...cuts].sort((a, b) => a - b);
+      for (let i = 0; i < pts.length - 1; i++) if (pts[i + 1] - pts[i] > 0.02) out.push({ dir: g.dir, c: g.c, s: pts[i], e: pts[i + 1] });
+    }
+    return out;
+  }
+  function wallGroup(f, w) {
+    const hz = w.dir === "h";
+    let s0 = w.s, e0 = w.e;
+    const near = (a2, b2) => Math.abs(a2 - b2) < 5e-3;
+    let a = [], b = [];
+    for (let k = 0; k < 6; k++) {
+      a = f.rooms.filter((r) => near(hz ? r.y : r.x, w.c) && Math.min(e0, hz ? r.x + r.w : r.y + r.h) - Math.max(s0, hz ? r.x : r.y) > 5e-3);
+      b = f.rooms.filter((r) => near(hz ? r.y + r.h : r.x + r.w, w.c) && Math.min(e0, hz ? r.x + r.w : r.y + r.h) - Math.max(s0, hz ? r.x : r.y) > 5e-3);
+      let ns = s0, ne = e0;
+      for (const r of [...a, ...b]) {
+        ns = Math.min(ns, hz ? r.x : r.y);
+        ne = Math.max(ne, hz ? r.x + r.w : r.y + r.h);
+      }
+      if (Math.abs(ns - s0) < 1e-6 && Math.abs(ne - e0) < 1e-6) break;
+      s0 = ns;
+      e0 = ne;
+    }
+    const ops = f.open.filter((o) => (o.rot || 0) % 180 === 0 === hz && Math.abs((hz ? o.y : o.x) - w.c) < 0.16 && (hz ? o.x : o.y) >= s0 - 0.01 && (hz ? o.x : o.y) <= e0 + 0.01);
+    return { a, b, ops, s: s0, e: e0 };
+  }
+  function moveWall(f, w, grp, orig, d) {
+    const hz = w.dir === "h";
+    for (const r of grp.a) {
+      const o = orig.get(r.id);
+      if (hz) {
+        r.y = r3(o.y + d);
+        r.h = r3(o.h - d);
+      } else {
+        r.x = r3(o.x + d);
+        r.w = r3(o.w - d);
+      }
+    }
+    for (const r of grp.b) {
+      const o = orig.get(r.id);
+      if (hz) r.h = r3(o.h + d);
+      else r.w = r3(o.w + d);
+    }
+    for (const op of grp.ops) {
+      const o = orig.get(op.id);
+      if (hz) op.y = r3(o.y + d);
+      else op.x = r3(o.x + d);
+    }
+  }
+  function removeWall(w) {
+    const f = F();
+    const g = wallGroup(f, w);
+    if (g.a.length !== 1 || g.b.length !== 1) return toast("\u3053\u306E\u58C1\u306F\u6D88\u305B\u307E\u305B\u3093\uFF08\u4E21\u5074\u306B1\u90E8\u5C4B\u305A\u3064\u306E\u3068\u304D\u3060\u3051\u6D88\u305B\u307E\u3059\uFF09", "ng");
+    const A = g.a[0], B = g.b[0], hz = w.dir === "h";
+    if (hz ? !(Math.abs(A.x - B.x) < 5e-3 && Math.abs(A.w - B.w) < 5e-3) : !(Math.abs(A.y - B.y) < 5e-3 && Math.abs(A.h - B.h) < 5e-3))
+      return toast("\u3064\u306A\u3052\u308B\u3068\u9577\u65B9\u5F62\u306B\u306A\u3089\u306A\u3044\u306E\u3067\u6D88\u305B\u307E\u305B\u3093\u3002\u5148\u306B\u58C1\u3092\u52D5\u304B\u3057\u3066\u5E45\u3092\u305D\u308D\u3048\u3066\u304F\u3060\u3055\u3044", "ng");
+    commit();
+    const ia = f.rooms.indexOf(A), ib = f.rooms.indexOf(B);
+    const big = Math.abs(A.w * A.h - B.w * B.h) < 0.01 ? ia < ib ? A : B : A.w * A.h > B.w * B.h ? A : B, small = big === A ? B : A;
+    const x0 = Math.min(A.x, B.x), y0 = Math.min(A.y, B.y), x1 = Math.max(A.x + A.w, B.x + B.w), y1 = Math.max(A.y + A.h, B.y + B.h);
+    big.x = r3(x0);
+    big.y = r3(y0);
+    big.w = r3(x1 - x0);
+    big.h = r3(y1 - y0);
+    f.rooms.splice(f.rooms.indexOf(small), 1);
+    f.open = f.open.filter((o) => !g.ops.includes(o));
+    sel = { t: "room", id: big.id };
+    changed();
+    toast(`\u58C1\u3092\u6D88\u3057\u3066\u300C${big.name}\u300D\u3092${fmt(big.w * big.h / JO)}\u5E16\u306B\u3057\u307E\u3057\u305F`);
+  }
+  function splitRoom(r) {
+    commit();
+    const f = F();
+    const gs = snapOn ? MOD : 0.01;
+    const hz = r.h >= r.w;
+    const len = hz ? r.h : r.w;
+    let cut = snapTo(len / 2, gs);
+    if (cut < gs || cut > len - gs) cut = r3(len / 2);
+    const n = { ...r, id: uid(), name: r.name + "2" };
+    if (hz) {
+      n.y = r3(r.y + cut);
+      n.h = r3(r.h - cut);
+      r.h = r3(cut);
+    } else {
+      n.x = r3(r.x + cut);
+      n.w = r3(r.w - cut);
+      r.w = r3(cut);
+    }
+    f.rooms.push(n);
+    sel = { t: "wall", w: hz ? { dir: "h", c: n.y, s: r.x, e: r.x + r.w } : { dir: "v", c: n.x, s: r.y, e: r.y + r.h } };
+    changed();
+    toast("\u58C1\u3092\u8DB3\u3057\u307E\u3057\u305F\u3002\u9EC4\u8272\u306E\u58C1\u3092\u30C9\u30E9\u30C3\u30B0\u3057\u3066\u4F4D\u7F6E\u3092\u6C7A\u3081\u3066\u304F\u3060\u3055\u3044");
   }
   function stats(p = P) {
     const st = p.site;
@@ -1530,7 +1632,7 @@
     return out;
   }
   function planSVG(p, fi, o = {}) {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f;
     const st = p.site, k = o.k || 30, fs = (o.fs || 12) / k, f = p.floors[fi];
     const ns = 'vector-effect="non-scaling-stroke"';
     let h = "";
@@ -1576,6 +1678,18 @@
     let wp = "";
     for (const s of segs) wp += s.dir === "h" ? `M${r3(s.s)} ${s.c}H${r3(s.e)}` : `M${s.c} ${r3(s.s)}V${r3(s.e)}`;
     h += `<path d="${wp}" stroke="#1d1d22" stroke-width="${WT + 0.02}" stroke-linecap="square" fill="none" pointer-events="none"/>`;
+    if (o.interactive) wallPieces(f).forEach((w, i) => {
+      const a = w.s + 0.08, b = w.e - 0.08;
+      if (b <= a) return;
+      h += w.dir === "h" ? `<line data-id="w${i}" data-t="wall" data-i="${i}" x1="${a}" y1="${w.c}" x2="${b}" y2="${w.c}" stroke="transparent" stroke-width="22" ${ns}/>` : `<line data-id="w${i}" data-t="wall" data-i="${i}" x1="${w.c}" y1="${a}" x2="${w.c}" y2="${b}" stroke="transparent" stroke-width="22" ${ns}/>`;
+    });
+    if (((_e = o.sel) == null ? void 0 : _e.t) === "wall" && o.interactive) {
+      const w = o.sel.w, hz = w.dir === "h", m = (w.s + w.e) / 2;
+      h += hz ? `<line x1="${w.s}" y1="${w.c}" x2="${w.e}" y2="${w.c}" stroke="#f5b62a" stroke-width="${WT + 0.06}" pointer-events="none"/>` : `<line x1="${w.c}" y1="${w.s}" x2="${w.c}" y2="${w.e}" stroke="#f5b62a" stroke-width="${WT + 0.06}" pointer-events="none"/>`;
+      const gx = hz ? m : w.c, gy = hz ? w.c : m, R2 = 15 / k;
+      h += `<circle cx="${gx}" cy="${gy}" r="${R2}" fill="#1d1d22" stroke="#fff" stroke-width="2" ${ns} pointer-events="none"/>`;
+      h += `<text class="t" x="${gx}" y="${gy}" font-size="${R2 * 1.3}" fill="#fff" font-weight="800" text-anchor="middle" dominant-baseline="central" ${hz ? "" : `transform="rotate(90 ${gx} ${gy})"`}>\u21D5</text>`;
+    }
     for (const op of f.open) {
       const d = odim(op), w = d.w, on = selId === op.id, s = op.flip ? -1 : 1;
       const col = on ? "#e09a00" : "#55555f";
@@ -1638,7 +1752,7 @@
       } else h += `<text class="t" x="${cx}" y="${cy}" font-size="${fN}" font-weight="700" fill="#16161a" text-anchor="middle" dominant-baseline="central">${esc(nm)}</text>`;
     }
     if (o.sel && o.interactive) {
-      const it = (_e = f[{ room: "rooms", furn: "furn", open: "open" }[o.sel.t]]) == null ? void 0 : _e.find((x) => x.id === o.sel.id);
+      const it = (_f = f[{ room: "rooms", furn: "furn", open: "open" }[o.sel.t]]) == null ? void 0 : _f.find((x) => x.id === o.sel.id);
       if (it && o.sel.t === "room") {
         const hs = 18 / k;
         h += `<text class="t" x="${it.x + it.w / 2}" y="${it.y - fs * 0.9}" font-size="${fs * 0.95}" font-weight="800" fill="#b07800" text-anchor="middle" dominant-baseline="central">${fmm(it.w)}</text>`;
@@ -1695,12 +1809,15 @@
       return;
     }
     const b = (a, t, c = "") => `<button data-ac="${a}" class="${c}">${t}</button>`;
-    el.innerHTML = sel.t === "furn" ? b("rot", "\u21BB \u56DE\u8EE2") + b("edit", "\u270E \u7DE8\u96C6") + b("dup", "\u8907\u88FD") + b("del", "\u5916\u3059", "del") : sel.t === "room" ? b("redit", "\u270E \u540D\u524D\u30FB\u5BF8\u6CD5") + b("dup", "\u8907\u88FD") + b("del", "\u524A\u9664", "del") : b("flip", "\u21C4 \u5411\u304D") + b("redit", "\u270E \u5BF8\u6CD5") + b("del", "\u524A\u9664", "del");
+    el.innerHTML = sel.t === "furn" ? b("rot", "\u21BB \u56DE\u8EE2") + b("edit", "\u270E \u7DE8\u96C6") + b("dup", "\u8907\u88FD") + b("del", "\u5916\u3059", "del") : sel.t === "wall" ? b("wnum", "\u2194 \u6570\u5B57\u3067\u52D5\u304B\u3059") + b("wdel", "\u58C1\u3092\u6D88\u3059", "del") : sel.t === "room" ? b("split", "\u2702 \u5206\u3051\u308B") + b("redit", "\u270E \u540D\u524D\u30FB\u5BF8\u6CD5") + b("dup", "\u8907\u88FD") + b("del", "\u524A\u9664", "del") : b("flip", "\u21C4 \u5411\u304D") + b("redit", "\u270E \u5BF8\u6CD5") + b("del", "\u524A\u9664", "del");
     el.classList.remove("hidden");
     $$("[data-ac]", el).forEach((x) => x.onclick = (e) => {
       e.stopPropagation();
       const a = x.dataset.ac;
       if (a === "edit") openEditor({ place: o.id });
+      else if (a === "split") splitRoom(o);
+      else if (a === "wdel") removeWall(sel.w);
+      else if (a === "wnum") wallByNumber(sel.w);
       else if (a === "redit") showSheet("sel");
       else if (a === "del" && sel.t === "furn") {
         commit();
@@ -1784,6 +1901,19 @@
       return;
     }
     const el = e.target.closest("[data-id]");
+    if (el && el.dataset.t === "wall") {
+      const w = wallPieces(F())[+el.dataset.i];
+      if (!w) return;
+      const grp = wallGroup(F(), w);
+      const orig = /* @__PURE__ */ new Map();
+      for (const r of [...grp.a, ...grp.b]) orig.set(r.id, { ...r });
+      for (const o of grp.ops) orig.set(o.id, { ...o });
+      sel = { t: "wall", w: { ...w, s: grp.s, e: grp.e } };
+      drag = { mode: "wall", w, grp, orig, p0: p, snap: JSON.stringify(P), moved: false };
+      renderPlan();
+      renderSel();
+      return;
+    }
     if (el) {
       const was = (sel == null ? void 0 : sel.id) === el.dataset.id;
       sel = { t: el.dataset.t, id: el.dataset.id };
@@ -1845,6 +1975,24 @@
       return;
     }
     const gs = snapOn ? MOD : 0.01;
+    if (drag.mode === "wall") {
+      const w = drag.w, hz = w.dir === "h", g = drag.grp;
+      let d = snapTo(w.c + (hz ? dy : dx), gs) - w.c;
+      const mn = gs;
+      for (const r of g.a) {
+        const o2 = drag.orig.get(r.id);
+        d = Math.min(d, (hz ? o2.h : o2.w) - mn);
+      }
+      for (const r of g.b) {
+        const o2 = drag.orig.get(r.id);
+        d = Math.max(d, mn - (hz ? o2.h : o2.w));
+      }
+      moveWall(F(), w, g, drag.orig, r3(d));
+      sel = { t: "wall", w: { ...w, c: r3(w.c + d), s: g.s, e: g.e } };
+      renderPlan();
+      renderChips();
+      return;
+    }
     if (drag.mode === "move") {
       if (sel.t === "room") {
         o.x = snapTo(O.x + dx, gs);
@@ -2010,7 +2158,7 @@
   }
   function renderPickers() {
     $("#s-room").innerHTML = `<div class="pick">${RT_GROUPS.map(([g, ts]) => `<h4>${g}</h4>` + ts.map((t) => `<button data-room="${t}"><span><i style="background:${RT[t].c}"></i>${t}</span><small>${fmt(RT[t].w * RT[t].h / JO)}\u5E16 ${fmm(RT[t].w)}\xD7${fmm(RT[t].h)}</small></button>`).join("")).join("")}</div>
-  <p class="hint">\u8FFD\u52A0\u3059\u308B\u3068\u753B\u9762\u306E\u771F\u3093\u4E2D\u306B\u7F6E\u304B\u308C\u307E\u3059\u3002\u30C9\u30E9\u30C3\u30B0\u3067\u79FB\u52D5\u3001\u89D2\u306E\u25CF\u3067\u5927\u304D\u3055\u3092\u5909\u3048\u307E\u3059\u3002\u7A7A\u3044\u3066\u3044\u308B\u6240\u3092\u30C9\u30E9\u30C3\u30B0\u3067\u753B\u9762\u79FB\u52D5\u30012\u672C\u6307\uFF08Mac\u306F\u30D4\u30F3\u30C1\uFF09\u3067\u62E1\u5927\u7E2E\u5C0F\u3002</p>`;
+  <p class="hint"><b>\u58C1\u3092\u30C9\u30E9\u30C3\u30B0</b>\u3059\u308B\u3068\u4E21\u5074\u306E\u90E8\u5C4B\u304C\u3044\u3063\u3057\u3087\u306B\u5909\u308F\u308A\u307E\u3059\uFF08\u9593\u53D6\u308A\u5909\u66F4\u306F\u3053\u308C\u304C\u304A\u3059\u3059\u3081\uFF09\u3002\u90E8\u5C4B\u3092\u9078\u3093\u3067\u300C\u2702 \u5206\u3051\u308B\u300D\u3067\u58C1\u3092\u8DB3\u3057\u3001\u58C1\u3092\u9078\u3093\u3067\u300C\u58C1\u3092\u6D88\u3059\u300D\u3067\u90E8\u5C4B\u3092\u3064\u306A\u3052\u3089\u308C\u307E\u3059\u3002\u90E8\u5C4B\u3092\u8FFD\u52A0\u3059\u308B\u3068\u753B\u9762\u306E\u771F\u3093\u4E2D\u306B\u7F6E\u304B\u308C\u307E\u3059\u3002\u30C9\u30E9\u30C3\u30B0\u3067\u79FB\u52D5\u3001\u89D2\u306E\u25CF\u3067\u5927\u304D\u3055\u3092\u5909\u3048\u307E\u3059\u3002\u7A7A\u3044\u3066\u3044\u308B\u6240\u3092\u30C9\u30E9\u30C3\u30B0\u3067\u753B\u9762\u79FB\u52D5\u30012\u672C\u6307\uFF08Mac\u306F\u30D4\u30F3\u30C1\uFF09\u3067\u62E1\u5927\u7E2E\u5C0F\u3002</p>`;
     $("#s-open").innerHTML = `<div class="pick">${Object.entries(OPEN).map(([k, o]) => `<button data-open="${k}"><span>${o.n}</span><small>\u5E45 ${fmm(o.w)}${o.t === "win" ? `\u30FB\u9AD8\u3055 ${fmm(o.sill)}\u301C${fmm(o.head)}` : ""}</small></button>`).join("")}</div>
   <p class="hint">\u58C1\u306E\u8FD1\u304F\u306B\u52D5\u304B\u3059\u3068\u3001\u81EA\u52D5\u3067\u58C1\u306B\u304F\u3063\u3064\u3044\u3066\u5411\u304D\u3082\u305D\u308D\u3044\u307E\u3059\u3002\u7A93\u306F3D\u3067\u672C\u5F53\u306B\u7A74\u304C\u3042\u304D\u3001\u63A1\u5149\u30C1\u30A7\u30C3\u30AF\uFF08\u5E8A\u9762\u7A4D\u306E1/7\uFF09\u306B\u3082\u4F7F\u308F\u308C\u307E\u3059\u3002</p>`;
     renderFurnPane();
@@ -2043,6 +2191,19 @@
       return;
     }
     const st = P.site;
+    if (sel.t === "wall") {
+      const g = wallGroup(F(), o);
+      const hz = o.dir === "h";
+      const side = (rs) => rs.map((r) => `${esc(r.name)}\uFF08${fmt(r.w * r.h / JO)}\u5E16\uFF09`).join("\u3001") || "\u5916";
+      box.innerHTML = `<div class="info">${hz ? "\u6A2A" : "\u7E26"}\u306E\u58C1\u30FB\u9577\u3055 ${fmm(g.e - g.s)}mm</div>
+      <div class="kv"><span>${hz ? "\u4E0A" : "\u5DE6"}\u5074</span><span>${side(g.b)}</span></div>
+      <div class="kv"><span>${hz ? "\u4E0B" : "\u53F3"}\u5074</span><span>${side(g.a)}</span></div>
+      <p class="hint">\u9EC4\u8272\u306E\u58C1\u3092\u30C9\u30E9\u30C3\u30B0\u3059\u308B\u3068\u3001\u4E21\u5074\u306E\u90E8\u5C4B\u304C\u3044\u3063\u3057\u3087\u306B\u5E83\u304C\u3063\u305F\u308A\u72ED\u304F\u306A\u3063\u305F\u308A\u3057\u307E\u3059\uFF08${snapOn ? "455mm\u3054\u3068" : "1cm\u3054\u3068"}\uFF09\u3002\u7A93\u30FB\u30C9\u30A2\u3082\u58C1\u3068\u3044\u3063\u3057\u3087\u306B\u52D5\u304D\u307E\u3059\u3002</p>
+      <div class="btns"><button class="btn" id="wNum">\u2194 \u6570\u5B57\u3067\u52D5\u304B\u3059</button><button class="btn danger" id="wDel">\u58C1\u3092\u6D88\u3057\u3066\u90E8\u5C4B\u3092\u3064\u306A\u3052\u308B</button></div>`;
+      $("#wNum", box).onclick = () => wallByNumber(o);
+      $("#wDel", box).onclick = () => removeWall(o);
+      return;
+    }
     if (sel.t === "room") {
       const area = o.w * o.h;
       box.innerHTML = `
@@ -2108,7 +2269,28 @@
       }, 120);
     };
   }
+  function wallByNumber(w) {
+    const hz = w.dir === "h";
+    const v = prompt(`\u58C1\u3092\u4F55mm\u52D5\u304B\u3057\u307E\u3059\u304B\uFF1F\uFF08${hz ? "\u4E0B" : "\u53F3"}\u3078\u306F\u30D7\u30E9\u30B9\u3001${hz ? "\u4E0A" : "\u5DE6"}\u3078\u306F\u30DE\u30A4\u30CA\u30B9\u3002\u4F8B\uFF1A455\u3001-910\uFF09`, "455");
+    const d = +String(v != null ? v : "").replace(/[^\d.\-]/g, "") / 1e3;
+    if (!d) return;
+    const f = F();
+    const grp = wallGroup(f, w);
+    const orig = /* @__PURE__ */ new Map();
+    for (const r of [...grp.a, ...grp.b]) orig.set(r.id, { ...r });
+    for (const op of grp.ops) orig.set(op.id, { ...op });
+    for (const r of grp.a) if ((hz ? r.h : r.w) - d < 0.1) return toast(`\u300C${r.name}\u300D\u304C\u72ED\u304F\u306A\u308A\u3059\u304E\u308B\u306E\u3067\u52D5\u304B\u305B\u307E\u305B\u3093`, "ng");
+    for (const r of grp.b) if ((hz ? r.h : r.w) + d < 0.1) return toast(`\u300C${r.name}\u300D\u304C\u72ED\u304F\u306A\u308A\u3059\u304E\u308B\u306E\u3067\u52D5\u304B\u305B\u307E\u305B\u3093`, "ng");
+    commit();
+    moveWall(f, w, grp, orig, r3(d));
+    sel = { t: "wall", w: { ...w, c: r3(w.c + d), s: grp.s, e: grp.e } };
+    changed();
+  }
   function selAction(a) {
+    if ((sel == null ? void 0 : sel.t) === "wall") {
+      if (a === "del") removeWall(sel.w);
+      return;
+    }
     const o = getSel();
     if (!o) return;
     commit();
@@ -2477,6 +2659,23 @@
       return;
     }
     if (e.key === "r" && (sel == null ? void 0 : sel.t) === "furn") selAction("rot");
+    if ((sel == null ? void 0 : sel.t) === "wall" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+      e.preventDefault();
+      const w = sel.w, hz = w.dir === "h", gs = snapOn ? MOD : 0.05;
+      const d = hz ? { ArrowUp: -gs, ArrowDown: gs }[e.key] || 0 : { ArrowLeft: -gs, ArrowRight: gs }[e.key] || 0;
+      if (!d) return;
+      const f = F();
+      const grp = wallGroup(f, w);
+      const orig = /* @__PURE__ */ new Map();
+      for (const r of [...grp.a, ...grp.b]) orig.set(r.id, { ...r });
+      for (const op of grp.ops) orig.set(op.id, { ...op });
+      if (grp.a.some((r) => (hz ? r.h : r.w) - d < gs) || grp.b.some((r) => (hz ? r.h : r.w) + d < gs)) return;
+      commit();
+      moveWall(f, w, grp, orig, d);
+      sel = { t: "wall", w: { ...w, c: r3(w.c + d), s: grp.s, e: grp.e } };
+      changed();
+      return;
+    }
     if (sel && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
       e.preventDefault();
       const o = getSel();
