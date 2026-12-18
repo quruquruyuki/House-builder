@@ -122,8 +122,12 @@ export function furnPreview(el, o) {
 export function create3D(el, api) {
   const THREE = T();
   if (!THREE || !THREE.OrbitControls) return null;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false }); }
+  catch (e) { el.innerHTML = `<p style="padding:20px;color:#55555f">この端末では3D表示（WebGL）を使えませんでした。設定アプリ → Safari →「詳細」で WebGL がオフになっていないか確認してください。</p>`; return null; }
+  // iPad・iPhone は描く量を減らして軽くする
+  const touch = matchMedia("(pointer: coarse)").matches;
+  renderer.setPixelRatio(Math.min(touch ? 1.5 : 2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   el.prepend(renderer.domElement);
@@ -135,7 +139,7 @@ export function create3D(el, api) {
   const hemi = new THREE.HemisphereLight(0xffffff, 0xd6cfbf, 0.55); scene.add(hemi);
   const amb = new THREE.AmbientLight(0xffffff, 0.28); scene.add(amb);
   const sun = new THREE.DirectionalLight(0xfff6e8, 0.8);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
+  sun.castShadow = true; sun.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048); sun.shadow.bias = -0.0006;
   const sc = sun.shadow.camera; sc.left = -20; sc.right = 20; sc.top = 20; sc.bottom = -20; sc.near = 1; sc.far = 120;
   scene.add(sun); scene.add(sun.target);
   const root = new THREE.Group(); scene.add(root);
@@ -348,7 +352,7 @@ export function create3D(el, api) {
     const lit = [];
     for (let fi = 0; fi < Math.min(levels, 2); fi++) for (const r of p.floors[fi].rooms) if (!isOut(r) && r.type !== "吹抜") lit.push([r, fi]);
     lit.sort((a, b) => b[0].w * b[0].h - a[0].w * a[0].h);
-    for (const [r, fi] of lit.slice(0, 14)) { const L = new THREE.PointLight(0xffd9a8, 0.9, Math.max(r.w, r.h) * 1.6 + 1.5, 2); L.position.set(r.x + r.w / 2, BASE + fi * FH + SLAB + CEIL - 0.15, r.y + r.h / 2); lamps.add(L); }
+    for (const [r, fi] of lit.slice(0, touch ? 6 : 12)) { const L = new THREE.PointLight(0xffd9a8, 0.9, Math.max(r.w, r.h) * 1.6 + 1.5, 2); L.position.set(r.x + r.w / 2, BASE + fi * FH + SLAB + CEIL - 0.15, r.y + r.h / 2); lamps.add(L); }
     if (mode === "walk") walkBlocks();
     setSun(sunState.season, sunState.hour);
   }

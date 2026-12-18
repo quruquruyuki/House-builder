@@ -1814,7 +1814,7 @@ setInterval(() => { if (session && member && document.visibilityState === "visib
 renderPickers(); updUndo();
 $("#planName").textContent = P.name;
 ["ghostBtn", "snapBtn", "furnBtn"].forEach((id) => $("#" + id).classList.add("on"));
-renderChips(); renderSel(); renderCkDot();
+renderChips(); renderSel(); renderTray(); renderCkDot();
 requestAnimationFrame(fit);
 initAuth();
 if ("serviceWorker" in navigator && location.protocol === "https:" && !location.hostname.endsWith("claude.ai")) navigator.serviceWorker.register("sw.js").catch(() => {});

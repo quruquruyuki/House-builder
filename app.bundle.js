@@ -1,0 +1,4215 @@
+(() => {
+  var __create = Object.create;
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __getProtoOf = Object.getPrototypeOf;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require : typeof Proxy !== "undefined" ? new Proxy(x, {
+    get: (a, b) => (typeof require !== "undefined" ? require : a)[b]
+  }) : x)(function(x) {
+    if (typeof require !== "undefined") return require.apply(this, arguments);
+    throw Error('Dynamic require of "' + x + '" is not supported');
+  });
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+    // If the importer is in node compatibility mode or this is not an ESM
+    // file that has been converted to a CommonJS file using a Babel-
+    // compatible transform (i.e. "__esModule" has not been set), then set
+    // "default" to the CommonJS "module.exports" for node compatibility.
+    isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+    mod
+  ));
+
+  // consts.js
+  var TSUBO = 3.305785;
+  var JO = 1.62;
+  var MOD = 0.455;
+  var BASE = 0.5;
+  var FH = 2.9;
+  var CEIL = 2.4;
+  var SLAB = 0.06;
+  var WT = 0.12;
+  var RT = {
+    "LDK": { c: "#efe7d6", f: "wood", w: 5.46, h: 4.55, cat: "live" },
+    "\u30EA\u30D3\u30F3\u30B0": { c: "#efe7d6", f: "wood", w: 3.64, h: 3.64, cat: "live" },
+    "\u30C0\u30A4\u30CB\u30F3\u30B0": { c: "#efe7d6", f: "wood", w: 2.73, h: 2.73, cat: "live" },
+    "\u30AD\u30C3\u30C1\u30F3": { c: "#efe7d6", f: "wood", w: 2.73, h: 1.82, cat: "live" },
+    "\u6D0B\u5BA4": { c: "#efe7d6", f: "wood", w: 3.64, h: 2.73, cat: "room" },
+    "\u4E3B\u5BDD\u5BA4": { c: "#efe7d6", f: "wood", w: 3.64, h: 3.64, cat: "room" },
+    "\u5B50\u3069\u3082\u90E8\u5C4B": { c: "#efe7d6", f: "wood", w: 2.73, h: 3.64, cat: "room" },
+    "\u548C\u5BA4": { c: "#e4e8cc", f: "tatami", w: 2.73, h: 2.73, cat: "room" },
+    "\u66F8\u658E": { c: "#efe7d6", f: "wood", w: 1.82, h: 1.82, cat: "room" },
+    "\u6D74\u5BA4": { c: "#d7e4ef", f: "wet", w: 1.82, h: 1.82, cat: "wet" },
+    "\u6D17\u9762\u6240": { c: "#d7e4ef", f: "wet", w: 1.82, h: 1.82, cat: "wet" },
+    "\u30C8\u30A4\u30EC": { c: "#d7e4ef", f: "wet", w: 0.91, h: 1.82, cat: "wet" },
+    "\u30E9\u30F3\u30C9\u30EA\u30FC": { c: "#d7e4ef", f: "wet", w: 1.82, h: 1.82, cat: "wet" },
+    "\u7384\u95A2": { c: "#d9d9dc", f: "stone", w: 1.82, h: 1.82, cat: "pass" },
+    "\u30DB\u30FC\u30EB": { c: "#efe7d6", f: "wood", w: 1.82, h: 1.82, cat: "pass" },
+    "\u5ECA\u4E0B": { c: "#efe7d6", f: "wood", w: 0.91, h: 2.73, cat: "pass" },
+    "\u968E\u6BB5": { c: "#e6dcc8", f: "stair", w: 1.82, h: 1.82, cat: "pass" },
+    "WIC": { c: "#ebe4d4", f: "wood", w: 1.82, h: 1.82, cat: "store" },
+    "\u53CE\u7D0D": { c: "#ebe4d4", f: "wood", w: 0.91, h: 0.91, cat: "store" },
+    "\u7D0D\u6238": { c: "#ebe4d4", f: "wood", w: 1.82, h: 1.82, cat: "store" },
+    "SIC": { c: "#d9d9dc", f: "stone", w: 0.91, h: 1.82, cat: "store" },
+    "\u30D1\u30F3\u30C8\u30EA\u30FC": { c: "#ebe4d4", f: "wood", w: 0.91, h: 1.82, cat: "store" },
+    "\u30AC\u30EC\u30FC\u30B8": { c: "#e2e2e5", f: "stone", w: 2.73, h: 5.46, cat: "garage" },
+    "\u5439\u629C": { c: "#ffffff", f: null, w: 1.82, h: 1.82, cat: "void", floor: false },
+    "\u30D0\u30EB\u30B3\u30CB\u30FC": { c: "#ffffff", f: "deck", w: 3.64, h: 0.91, cat: "out", floor: false, build: false, out: true },
+    "\u30DD\u30FC\u30C1": { c: "#ececef", f: "stone", w: 1.82, h: 0.91, cat: "out", floor: false, build: false, out: true },
+    "\u30A6\u30C3\u30C9\u30C7\u30C3\u30AD": { c: "#e0c9a6", f: "wdeck", w: 2.73, h: 1.82, cat: "out", floor: false, build: false, out: true }
+  };
+  var RT_GROUPS = [
+    ["\u304F\u3064\u308D\u3050\u30FB\u98DF\u3079\u308B", ["LDK", "\u30EA\u30D3\u30F3\u30B0", "\u30C0\u30A4\u30CB\u30F3\u30B0", "\u30AD\u30C3\u30C1\u30F3"]],
+    ["\u500B\u5BA4", ["\u4E3B\u5BDD\u5BA4", "\u5B50\u3069\u3082\u90E8\u5C4B", "\u6D0B\u5BA4", "\u548C\u5BA4", "\u66F8\u658E"]],
+    ["\u6C34\u307E\u308F\u308A", ["\u6D74\u5BA4", "\u6D17\u9762\u6240", "\u30C8\u30A4\u30EC", "\u30E9\u30F3\u30C9\u30EA\u30FC"]],
+    ["\u901A\u8DEF\u30FB\u968E\u6BB5", ["\u7384\u95A2", "\u30DB\u30FC\u30EB", "\u5ECA\u4E0B", "\u968E\u6BB5"]],
+    ["\u53CE\u7D0D", ["WIC", "\u53CE\u7D0D", "\u7D0D\u6238", "SIC", "\u30D1\u30F3\u30C8\u30EA\u30FC"]],
+    ["\u305D\u306E\u4ED6", ["\u30AC\u30EC\u30FC\u30B8", "\u5439\u629C", "\u30D0\u30EB\u30B3\u30CB\u30FC", "\u30DD\u30FC\u30C1", "\u30A6\u30C3\u30C9\u30C7\u30C3\u30AD"]]
+  ];
+  var FLOORCOL = { wood: "#efe6d2", tatami: "#d9dfae", wet: "#dbe7f0", stone: "#cfcfd3", stair: "#d8c6a6", deck: "#e4e4e8", wdeck: "#b48e64" };
+  var rt = (t) => RT[t] || RT["\u6D0B\u5BA4"];
+  var isFloor = (r) => rt(r.type).floor !== false;
+  var isBuild = (r) => rt(r.type).build !== false;
+  var isOut = (r) => !!rt(r.type).out;
+  var isHabitable = (r) => ["live", "room"].includes(rt(r.type).cat);
+  var FURN = {
+    sofa3: { n: "\u30BD\u30D5\u30A1 3\u4EBA", w: 2, d: 0.88, h: 0.8, c: "#8a9bb0", s: "sofa", g: "\u30EA\u30D3\u30F3\u30B0" },
+    sofa2: { n: "\u30BD\u30D5\u30A1 2\u4EBA", w: 1.6, d: 0.85, h: 0.8, c: "#8a9bb0", s: "sofa", g: "\u30EA\u30D3\u30F3\u30B0" },
+    lowtable: { n: "\u30ED\u30FC\u30C6\u30FC\u30D6\u30EB", w: 1, d: 0.5, h: 0.38, c: "#9b7350", s: "table", g: "\u30EA\u30D3\u30F3\u30B0" },
+    tv: { n: "\u30C6\u30EC\u30D3\u53F0", w: 1.8, d: 0.42, h: 0.45, c: "#5d5148", s: "tv", g: "\u30EA\u30D3\u30F3\u30B0" },
+    dining4: { n: "\u30C0\u30A4\u30CB\u30F3\u30B0 4\u4EBA", w: 1.35, d: 0.8, h: 0.72, c: "#9b7350", s: "dining", g: "\u30C0\u30A4\u30CB\u30F3\u30B0\u30FB\u30AD\u30C3\u30C1\u30F3" },
+    dining6: { n: "\u30C0\u30A4\u30CB\u30F3\u30B0 6\u4EBA", w: 1.8, d: 0.9, h: 0.72, c: "#9b7350", s: "dining", g: "\u30C0\u30A4\u30CB\u30F3\u30B0\u30FB\u30AD\u30C3\u30C1\u30F3" },
+    kitchenI: { n: "\u30AD\u30C3\u30C1\u30F3 I\u578B", w: 2.55, d: 0.65, h: 0.85, c: "#e8e6e1", s: "kitchen", g: "\u30C0\u30A4\u30CB\u30F3\u30B0\u30FB\u30AD\u30C3\u30C1\u30F3" },
+    kitchenIs: { n: "\u30A2\u30A4\u30E9\u30F3\u30C9\u30AD\u30C3\u30C1\u30F3", w: 2.59, d: 0.97, h: 0.85, c: "#e8e6e1", s: "kitchen", g: "\u30C0\u30A4\u30CB\u30F3\u30B0\u30FB\u30AD\u30C3\u30C1\u30F3" },
+    fridge: { n: "\u51B7\u8535\u5EAB", w: 0.69, d: 0.74, h: 1.85, c: "#d9dcde", g: "\u30C0\u30A4\u30CB\u30F3\u30B0\u30FB\u30AD\u30C3\u30C1\u30F3" },
+    cupboard: { n: "\u98DF\u5668\u68DA", w: 1.2, d: 0.45, h: 2, c: "#b08a63", g: "\u30C0\u30A4\u30CB\u30F3\u30B0\u30FB\u30AD\u30C3\u30C1\u30F3" },
+    bedS: { n: "\u30D9\u30C3\u30C9 S", w: 0.97, d: 1.95, h: 0.45, c: "#f1efe9", s: "bed", g: "\u5BDD\u5BA4\u30FB\u500B\u5BA4" },
+    bedSD: { n: "\u30D9\u30C3\u30C9 SD", w: 1.2, d: 1.95, h: 0.45, c: "#f1efe9", s: "bed", g: "\u5BDD\u5BA4\u30FB\u500B\u5BA4" },
+    bedD: { n: "\u30D9\u30C3\u30C9 D", w: 1.4, d: 1.95, h: 0.45, c: "#f1efe9", s: "bed", g: "\u5BDD\u5BA4\u30FB\u500B\u5BA4" },
+    bedQ: { n: "\u30D9\u30C3\u30C9 Q", w: 1.6, d: 1.95, h: 0.45, c: "#f1efe9", s: "bed", g: "\u5BDD\u5BA4\u30FB\u500B\u5BA4" },
+    desk: { n: "\u30C7\u30B9\u30AF", w: 1, d: 0.6, h: 0.72, c: "#b08a63", s: "table", g: "\u5BDD\u5BA4\u30FB\u500B\u5BA4" },
+    shelf: { n: "\u672C\u68DA", w: 0.9, d: 0.35, h: 1.8, c: "#b08a63", g: "\u5BDD\u5BA4\u30FB\u500B\u5BA4" },
+    wardrobe: { n: "\u30BF\u30F3\u30B9", w: 1, d: 0.6, h: 1.8, c: "#b08a63", g: "\u5BDD\u5BA4\u30FB\u500B\u5BA4" },
+    washer: { n: "\u6D17\u6FEF\u6A5F", w: 0.64, d: 0.64, h: 1.05, c: "#eef0f2", g: "\u6C34\u307E\u308F\u308A" },
+    tub: { n: "\u6D74\u69FD", w: 1.6, d: 0.8, h: 0.55, c: "#f4f7f8", s: "tub", g: "\u6C34\u307E\u308F\u308A" },
+    vanity: { n: "\u6D17\u9762\u53F0", w: 0.75, d: 0.55, h: 0.85, c: "#f4f4f2", g: "\u6C34\u307E\u308F\u308A" },
+    toilet: { n: "\u4FBF\u5668", w: 0.4, d: 0.7, h: 0.75, c: "#fafafa", s: "toilet", g: "\u6C34\u307E\u308F\u308A" },
+    piano: { n: "\u30D4\u30A2\u30CE", w: 1.55, d: 0.65, h: 1.3, c: "#26221f", g: "\u305D\u306E\u4ED6" },
+    mirror: { n: "\u59FF\u898B", w: 0.4, d: 0.3, h: 1.5, c: "#d8dde2", g: "\u305D\u306E\u4ED6" },
+    other: { n: "\u305D\u306E\u4ED6\u306E\u5BB6\u5177", w: 0.8, d: 0.4, h: 0.8, c: "#cfc6b8", g: "\u305D\u306E\u4ED6" },
+    plant: { n: "\u89B3\u8449\u690D\u7269", w: 0.4, d: 0.4, h: 1.4, c: "#5d8a4e", s: "plant", g: "\u305D\u306E\u4ED6" },
+    car: { n: "\u8ECA\uFF08\u666E\u901A\u8ECA\uFF09", w: 1.75, d: 4.7, h: 1.5, c: "#6c7f99", s: "car", g: "\u5916" },
+    carK: { n: "\u8ECA\uFF08\u8EFD\uFF09", w: 1.48, d: 3.4, h: 1.65, c: "#c9b28a", s: "car", g: "\u5916" },
+    bike: { n: "\u81EA\u8EE2\u8ECA", w: 0.6, d: 1.8, h: 1, c: "#555555", g: "\u5916" }
+  };
+  var CUSTOM = {};
+  var fdef = (kind) => {
+    if (String(kind).startsWith("custom:")) {
+      const c = CUSTOM[kind.slice(7)];
+      if (c) return { n: c.name, w: c.w, d: c.d, h: c.h, c: c.color || "#b9a58c", s: "custom", g: c.category || "\u305D\u306E\u4ED6", parts: c.parts, custom: true };
+      return { n: "\uFF08\u524A\u9664\u3055\u308C\u305F\u5BB6\u5177\uFF09", w: 0.8, d: 0.8, h: 0.8, c: "#bbb", g: "\u305D\u306E\u4ED6" };
+    }
+    return FURN[kind];
+  };
+  var INV = {};
+  var fdim = (o) => {
+    var _a, _b, _c, _d, _e, _f;
+    const it = o.inv ? INV[o.inv] : null;
+    if (it) {
+      const k2 = (it.model && CUSTOM[it.model] ? fdef("custom:" + it.model) : FURN[it.kind]) || FURN.other;
+      return { w: (_a = it.w) != null ? _a : k2.w, d: (_b = it.d) != null ? _b : k2.d, h: (_c = it.h) != null ? _c : k2.h, c: k2.c, n: it.name || k2.n, s: k2.s, parts: k2.parts, base: k2, photo: it.photo, inv: it };
+    }
+    const k = fdef(o.kind) || { n: "?", w: 1, d: 1, h: 1, c: "#999" };
+    return { w: (_d = o.w) != null ? _d : k.w, d: (_e = o.d) != null ? _e : k.d, h: (_f = o.h) != null ? _f : k.h, c: k.c, n: o.name || k.n, s: k.s, parts: k.parts, base: k };
+  };
+  var TYPES = [
+    ["sofa3", "\u30BD\u30D5\u30A1", "sofa"],
+    ["bedSD", "\u30D9\u30C3\u30C9", "bed"],
+    ["fridge", "\u51B7\u8535\u5EAB", "fridge"],
+    ["washer", "\u6D17\u6FEF\u6A5F", "washer"],
+    ["dining4", "\u30C6\u30FC\u30D6\u30EB", "table"],
+    ["desk", "\u30C7\u30B9\u30AF", "desk"],
+    ["shelf", "\u672C\u68DA", "shelf"],
+    ["tv", "\u30C6\u30EC\u30D3\u53F0", "tv"],
+    ["wardrobe", "\u30BF\u30F3\u30B9", "wardrobe"],
+    ["cupboard", "\u98DF\u5668\u68DA", "cupboard"],
+    ["lowtable", "\u30ED\u30FC\u30C6\u30FC\u30D6\u30EB", "low"],
+    ["piano", "\u30D4\u30A2\u30CE", "piano"],
+    ["plant", "\u690D\u7269", "plant"],
+    ["mirror", "\u59FF\u898B", "mirror"],
+    ["bike", "\u81EA\u8EE2\u8ECA", "bike"],
+    ["car", "\u8ECA", "car"],
+    ["other", "\u305D\u306E\u4ED6", "box"]
+  ];
+  var IC = {
+    sofa: "M4 11V8a2 2 0 012-2h12a2 2 0 012 2v3M3 11h18v5H3zM5 16v2M19 16v2",
+    bed: "M3 18V7M3 13h18v5M21 18v-5M6 13v-3h5v3",
+    fridge: "M6 3h12v18H6zM6 10h12M9 6v2M9 13v3",
+    washer: "M5 3h14v18H5zM5 7h14M12 15a3.5 3.5 0 100-.01",
+    table: "M3 8h18M5 8v11M19 8v11",
+    desk: "M3 9h18M5 9v10M19 9v10M13 9v5h6",
+    shelf: "M6 3h12v18H6zM6 9h12M6 15h12",
+    tv: "M3 5h18v11H3zM8 20h8M12 16v4",
+    wardrobe: "M5 3h14v18H5zM12 3v18M10 11v2M14 11v2",
+    cupboard: "M5 3h14v18H5zM5 11h14M9 7h6",
+    low: "M3 12h18M6 12v5M18 12v5",
+    piano: "M4 6h16v12H4zM4 13h16M8 13v5M12 13v5M16 13v5",
+    plant: "M12 21v-7M8 21h8M12 14c-4 0-6-3-6-7 4 0 6 3 6 7zM12 14c4 0 6-3 6-7-4 0-6 3-6 7",
+    mirror: "M8 3h8v15H8zM7 21h10",
+    bike: "M6 17a3 3 0 100-.01M18 17a3 3 0 100-.01M6 17l4-7h5l3 7M10 10l-1-3H7",
+    car: "M4 16V12l2-5h12l2 5v4zM4 16v2M20 16v2M7 13h.01M17 13h.01",
+    box: "M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10"
+  };
+  var iconSvg = (key) => `<svg class="fic" viewBox="0 0 24 24"><path d="${IC[key] || IC.box}"/></svg>`;
+  var iconOf = (kind) => {
+    var _a;
+    const t = TYPES.find((x) => x[0] === kind);
+    if (t) return t[2];
+    const s = (_a = FURN[kind]) == null ? void 0 : _a.s;
+    return { sofa: "sofa", bed: "bed", table: "table", dining: "table", tv: "tv", kitchen: "cupboard", tub: "box", toilet: "box", car: "car", plant: "plant" }[s] || (/bed/.test(kind) ? "bed" : /car/.test(kind) ? "car" : "box");
+  };
+  var OPEN = {
+    door: { n: "\u958B\u304D\u6238", w: 0.8, sill: 0, head: 2, t: "door" },
+    sliding: { n: "\u5F15\u304D\u6238", w: 0.9, sill: 0, head: 2, t: "slide" },
+    entrance: { n: "\u7384\u95A2\u30C9\u30A2", w: 0.9, sill: 0, head: 2.2, t: "door" },
+    window: { n: "\u8170\u7A93", w: 1.65, sill: 0.9, head: 2, t: "win" },
+    tall_window: { n: "\u6383\u304D\u51FA\u3057\u7A93", w: 1.65, sill: 0, head: 2, t: "win" },
+    small_window: { n: "\u5C0F\u7A93", w: 0.6, sill: 1.3, head: 1.8, t: "win" }
+  };
+  var odim = (o) => {
+    var _a, _b, _c;
+    const k = OPEN[o.kind] || OPEN.window;
+    return { w: (_a = o.w) != null ? _a : k.w, sill: (_b = o.sill) != null ? _b : k.sill, head: (_c = o.head) != null ? _c : k.head, t: k.t, n: k.n };
+  };
+  var ZONES = {
+    "\u7B2C\u4E00\u7A2E\u4F4E\u5C64\u4F4F\u5C45\u5C02\u7528\u5730\u57DF": [50, 100, 0.4],
+    "\u7B2C\u4E8C\u7A2E\u4F4E\u5C64\u4F4F\u5C45\u5C02\u7528\u5730\u57DF": [50, 100, 0.4],
+    "\u7530\u5712\u4F4F\u5C45\u5730\u57DF": [50, 100, 0.4],
+    "\u7B2C\u4E00\u7A2E\u4E2D\u9AD8\u5C64\u4F4F\u5C45\u5C02\u7528\u5730\u57DF": [60, 200, 0.4],
+    "\u7B2C\u4E8C\u7A2E\u4E2D\u9AD8\u5C64\u4F4F\u5C45\u5C02\u7528\u5730\u57DF": [60, 200, 0.4],
+    "\u7B2C\u4E00\u7A2E\u4F4F\u5C45\u5730\u57DF": [60, 200, 0.4],
+    "\u7B2C\u4E8C\u7A2E\u4F4F\u5C45\u5730\u57DF": [60, 200, 0.4],
+    "\u6E96\u4F4F\u5C45\u5730\u57DF": [60, 200, 0.4],
+    "\u8FD1\u96A3\u5546\u696D\u5730\u57DF": [80, 300, 0.6],
+    "\u6E96\u5DE5\u696D\u5730\u57DF": [60, 200, 0.6],
+    "\u305D\u306E\u4ED6\uFF08\u624B\u5165\u529B\uFF09": null
+  };
+  var r3 = (v) => Math.round(v * 1e3) / 1e3;
+  var snapTo = (v, s) => r3(Math.round(v / s) * s);
+  var uid = () => Math.random().toString(36).slice(2, 10);
+  function unionInfo(rects) {
+    if (!rects.length) return { area: 0, perim: 0 };
+    const xs = [...new Set(rects.flatMap((r) => [r3(r.x), r3(r.x + r.w)]))].sort((a, b) => a - b);
+    const ys = [...new Set(rects.flatMap((r) => [r3(r.y), r3(r.y + r.h)]))].sort((a, b) => a - b);
+    const nx = xs.length - 1, ny = ys.length - 1;
+    const cov = new Uint8Array(Math.max(0, nx * ny));
+    let area = 0;
+    for (let i = 0; i < nx; i++) {
+      const mx = (xs[i] + xs[i + 1]) / 2;
+      for (let j = 0; j < ny; j++) {
+        const my = (ys[j] + ys[j + 1]) / 2;
+        if (rects.some((r) => mx > r.x && mx < r.x + r.w && my > r.y && my < r.y + r.h)) {
+          cov[i * ny + j] = 1;
+          area += (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]);
+        }
+      }
+    }
+    let perim = 0;
+    const at = (i, j) => i < 0 || j < 0 || i >= nx || j >= ny ? 0 : cov[i * ny + j];
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      if (!at(i, j)) continue;
+      const dx = xs[i + 1] - xs[i], dy = ys[j + 1] - ys[j];
+      if (!at(i - 1, j)) perim += dy;
+      if (!at(i + 1, j)) perim += dy;
+      if (!at(i, j - 1)) perim += dx;
+      if (!at(i, j + 1)) perim += dx;
+    }
+    return { area, perim, cov, xs, ys };
+  }
+  var unionArea = (rects) => unionInfo(rects).area;
+  function wallSegs(rooms) {
+    const H = /* @__PURE__ */ new Map(), V2 = /* @__PURE__ */ new Map();
+    const add = (m, k, a, b) => {
+      k = r3(k);
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push([Math.min(a, b), Math.max(a, b)]);
+    };
+    for (const r of rooms) {
+      add(H, r.y, r.x, r.x + r.w);
+      add(H, r.y + r.h, r.x, r.x + r.w);
+      add(V2, r.x, r.y, r.y + r.h);
+      add(V2, r.x + r.w, r.y, r.y + r.h);
+    }
+    const out = [];
+    const merge = (m, dir) => {
+      for (const [k, arr] of m) {
+        arr.sort((a, b) => a[0] - b[0]);
+        let [s, e] = arr[0];
+        for (let i = 1; i <= arr.length; i++) {
+          if (i < arr.length && arr[i][0] <= e + 1e-6) {
+            e = Math.max(e, arr[i][1]);
+            continue;
+          }
+          if (e - s > 1e-3) out.push(dir === "h" ? { dir, c: k, s, e } : { dir, c: k, s, e });
+          if (i < arr.length) [s, e] = arr[i];
+        }
+      }
+    };
+    merge(H, "h");
+    merge(V2, "v");
+    return out;
+  }
+  function outerSegs(rooms) {
+    const segs = wallSegs(rooms);
+    const inside = (x, y) => rooms.some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h);
+    const out = [];
+    for (const g of segs) {
+      const pts = [g.s];
+      const cuts = /* @__PURE__ */ new Set();
+      for (const r of rooms) for (const v of g.dir === "h" ? [r.x, r.x + r.w] : [r.y, r.y + r.h]) if (v > g.s && v < g.e) cuts.add(r3(v));
+      pts.push(...[...cuts].sort((a, b) => a - b), g.e);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const m = (pts[i] + pts[i + 1]) / 2, eps = 0.05;
+        const a = g.dir === "h" ? inside(m, g.c - eps) : inside(g.c - eps, m);
+        const b = g.dir === "h" ? inside(m, g.c + eps) : inside(g.c + eps, m);
+        if (a !== b) out.push({ dir: g.dir, c: g.c, s: pts[i], e: pts[i + 1], outSide: a ? 1 : -1 });
+      }
+    }
+    return out;
+  }
+  var overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  function fbox(o) {
+    const d = fdim(o);
+    const rot = ((o.rot || 0) % 180 + 180) % 180 === 90;
+    const w = rot ? d.d : d.w, h = rot ? d.w : d.d;
+    return { x: o.x - w / 2, y: o.y - h / 2, w, h };
+  }
+  function samplePlan() {
+    const u = 0.91, X = 0.91, Y = 1.82;
+    const R = (type, name, x, y, w, h) => ({ id: uid(), type, name, x: r3(X + x * u), y: r3(Y + y * u), w: r3(w * u), h: r3(h * u) });
+    const F2 = (kind, x, y, rot = 0) => ({ id: uid(), kind, x, y, rot });
+    const O = (kind, x, y, rot = 0, flip = false, w) => ({ id: uid(), kind, x: r3(x), y: r3(y), rot, flip, ...w ? { w } : {} });
+    const yy = (n) => r3(Y + n * u), xx = (n) => r3(X + n * u);
+    return {
+      id: uid(),
+      name: "\u30B5\u30F3\u30D7\u30EB 4LDK \u7DCF\u4E8C\u968E",
+      updated: Date.now(),
+      site: {
+        w: 10.92,
+        d: 14.56,
+        area: "",
+        zone: "\u7B2C\u4E00\u7A2E\u4F4E\u5C64\u4F4F\u5C45\u5C02\u7528\u5730\u57DF",
+        kenpei: 50,
+        youseki: 100,
+        road: 4,
+        coef: 0.4,
+        corner: false,
+        roadDir: "\u5357",
+        setback: 0,
+        extraPct: 25,
+        tsubo: 80,
+        makers: [{ name: "\u30E4\u30B6\u30EF\u30E9\u30F3\u30D0\u30FC", price: "" }]
+      },
+      family: "\u592B\u5A66\uFF0B\u5B50\u3069\u30822\u4EBA\u3002\u5171\u50CD\u304D\u3002",
+      floors: [
+        {
+          rooms: [
+            R("\u6D74\u5BA4", "\u6D74\u5BA4", 0, 0, 2, 2),
+            R("\u6D17\u9762\u6240", "\u6D17\u9762\u8131\u8863", 2, 0, 2, 2),
+            R("\u30C8\u30A4\u30EC", "\u30C8\u30A4\u30EC", 4, 0, 1, 2),
+            R("\u53CE\u7D0D", "\u53CE\u7D0D", 5, 0, 1, 2),
+            R("\u5ECA\u4E0B", "\u5ECA\u4E0B", 0, 2, 6, 1),
+            R("LDK", "LDK", 0, 3, 6, 5),
+            R("\u968E\u6BB5", "\u968E\u6BB5", 6, 0, 2, 2),
+            R("\u30DB\u30FC\u30EB", "\u30DB\u30FC\u30EB", 6, 2, 2, 3),
+            R("SIC", "SIC", 8, 0, 2, 3),
+            R("\u7384\u95A2", "\u7384\u95A2", 8, 3, 2, 2),
+            R("\u548C\u5BA4", "\u548C\u5BA4", 6, 5, 4, 3)
+          ],
+          furn: [
+            F2("kitchenI", 2.51, 4.88),
+            F2("fridge", 4.21, 4.92),
+            F2("dining4", 4.2, 5.9),
+            F2("tv", 1.12, 7.6, 90),
+            F2("sofa3", 3.9, 7.6, 90),
+            F2("lowtable", 2.6, 7.6, 90),
+            F2("plant", 5.9, 8.7),
+            F2("lowtable", 8.19, 7.73),
+            F2("washer", 3.1, 2.2),
+            F2("vanity", 4.1, 2.12),
+            F2("tub", 1.82, 2.27),
+            F2("toilet", 5.005, 2.27),
+            F2("car", 3, 11.9),
+            F2("bike", 8.6, 12.2)
+          ],
+          open: [
+            O("tall_window", 3.2, yy(8), 0, false, 2.55),
+            O("tall_window", 8.19, yy(8), 0, false, 1.65),
+            O("window", X, 7, 90),
+            O("entrance", xx(10), 5.46, 90, true),
+            O("door", 7.73, yy(5), 0, true),
+            O("sliding", 6.82, yy(5), 0),
+            O("sliding", 5, yy(3), 0),
+            O("door", xx(6), 4, 90, true),
+            O("door", 3.64, yy(2), 0, true),
+            O("sliding", 1.82, yy(2), 0, false, 0.8),
+            O("door", 4.55 + 0.455, yy(2), 0, true, 0.7),
+            O("small_window", 1.82, Y, 0),
+            O("small_window", 5, Y, 0),
+            O("window", 3.64, Y, 0, false, 1.2),
+            O("door", xx(8), 3.6, 90),
+            O("window", xx(10), 8.2, 90),
+            O("sliding", 5.915, yy(2), 0, false, 0.7)
+          ]
+        },
+        {
+          rooms: [
+            R("\u7D0D\u6238", "\u7D0D\u6238", 0, 0, 2, 2),
+            R("\u66F8\u658E", "\u66F8\u658E", 2, 0, 3, 3),
+            R("\u30C8\u30A4\u30EC", "\u30C8\u30A4\u30EC", 5, 0, 1, 2),
+            R("\u968E\u6BB5", "\u968E\u6BB5", 6, 0, 2, 2),
+            R("\u7D0D\u6238", "\u7D0D\u6238", 8, 0, 2, 3),
+            R("WIC", "WIC", 0, 2, 2, 2),
+            R("\u30DB\u30FC\u30EB", "\u30DB\u30FC\u30EB", 5, 2, 3, 1),
+            R("\u5ECA\u4E0B", "\u5ECA\u4E0B", 2, 3, 8, 1),
+            R("\u4E3B\u5BDD\u5BA4", "\u4E3B\u5BDD\u5BA4", 0, 4, 4, 4),
+            R("\u5B50\u3069\u3082\u90E8\u5C4B", "\u5B50\u3069\u3082\u90E8\u5C4B1", 4, 4, 3, 4),
+            R("\u5B50\u3069\u3082\u90E8\u5C4B", "\u5B50\u3069\u3082\u90E8\u5C4B2", 7, 4, 3, 4),
+            R("\u30D0\u30EB\u30B3\u30CB\u30FC", "\u30D0\u30EB\u30B3\u30CB\u30FC", 0, 8, 7, 1)
+          ],
+          furn: [
+            F2("bedD", 2.73, 7.6),
+            F2("bedS", 5.1, 6.5),
+            F2("desk", 6.6, 8.75, 180),
+            F2("bedS", 9.5, 6.5),
+            F2("desk", 8, 8.75, 180),
+            F2("desk", 4.3, 2.15),
+            F2("shelf", 3.2, 2),
+            F2("toilet", 5.915, 2.27)
+          ],
+          open: [
+            O("tall_window", 2.73, yy(8), 0),
+            O("window", 5.9, yy(8), 0),
+            O("window", 8.6, yy(8), 0),
+            O("door", 2.73, yy(4), 0),
+            O("door", 6.1, yy(4), 0),
+            O("door", 8.6, yy(4), 0),
+            O("door", 1.82, yy(2), 0, true, 0.7),
+            O("door", 9.1, yy(3), 0, true, 0.7),
+            O("door", 1.4, yy(4), 0),
+            O("door", 3.64, yy(3), 0, true),
+            O("door", 5.915, yy(2), 0, true, 0.7),
+            O("window", 3.64, Y, 0, false, 1.2),
+            O("window", X, 6.8, 90),
+            O("window", xx(10), 6.8, 90)
+          ]
+        }
+      ]
+    };
+  }
+  function emptyPlan(site) {
+    const p = samplePlan();
+    p.id = uid();
+    p.name = "\u65B0\u3057\u3044\u6848";
+    p.floors = [{ rooms: [], furn: [], open: [] }, { rooms: [], furn: [], open: [] }];
+    if (site) p.site = JSON.parse(JSON.stringify(site));
+    return p;
+  }
+  function fixPlan(p) {
+    var _a, _b, _c;
+    p.id || (p.id = uid());
+    p.name || (p.name = "\u7121\u984C\u306E\u6848");
+    p.site || (p.site = samplePlan().site);
+    p.floors || (p.floors = []);
+    while (p.floors.length < 2) p.floors.push({ rooms: [], furn: [], open: [] });
+    for (const f of p.floors) {
+      f.rooms || (f.rooms = []);
+      f.furn || (f.furn = []);
+      f.open || (f.open = []);
+    }
+    const s = p.site;
+    s.makers || (s.makers = []);
+    s.roadDir || (s.roadDir = "\u5357");
+    (_a = s.extraPct) != null ? _a : s.extraPct = 25;
+    (_b = s.tsubo) != null ? _b : s.tsubo = 80;
+    (_c = s.setback) != null ? _c : s.setback = 0;
+    if (!s.makerV) {
+      s.makers = s.makers.filter((m) => !["\u30A6\u30C3\u30C9\u30E9\u30F3\u30C9", "\u30B1\u30FC\u30CA\u30A4\u30F3", "\u30D5\u30A9\u30FC\u30E9\u30A4\u30D5"].includes(m.name));
+      if (!s.makers.some((m) => m.name === "\u30E4\u30B6\u30EF\u30E9\u30F3\u30D0\u30FC")) s.makers.unshift({ name: "\u30E4\u30B6\u30EF\u30E9\u30F3\u30D0\u30FC", price: "" });
+      s.makerV = 1;
+    }
+    return p;
+  }
+
+  // view3d.js
+  var MATS = { wood: { roughness: 0.7 }, fabric: { roughness: 1 }, metal: { roughness: 0.3, metalness: 0.7 }, glass: { roughness: 0.05, transparent: true, opacity: 0.4 }, plastic: { roughness: 0.45 }, leather: { roughness: 0.55 }, stone: { roughness: 0.6 }, plant: { roughness: 0.9 } };
+  var T = () => window.THREE;
+  var overlap2 = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.05 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.05;
+  var LAT = 35.45;
+  function southVec(roadDir) {
+    return { "\u5357": [0, 1], "\u5317": [0, -1], "\u6771": [-1, 0], "\u897F": [1, 0] }[roadDir] || [0, 1];
+  }
+  function sunPos(season, hour) {
+    var _a;
+    const dec = (_a = { s: 23.44, e: 0, w: -23.44 }[season]) != null ? _a : 0;
+    const d2r = Math.PI / 180, phi = LAT * d2r, del = dec * d2r, H = (hour - 12) * 15 * d2r;
+    const alt = Math.asin(Math.sin(phi) * Math.sin(del) + Math.cos(phi) * Math.cos(del) * Math.cos(H));
+    const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(del) * Math.cos(phi));
+    return { alt, az };
+  }
+  function buildFurn(THREE, mat, box, o) {
+    const d = fdim(o);
+    const g = new THREE.Group();
+    const { w, h, c } = d, dp = d.d;
+    const add = (ww, hh, dd, cc, x, y, z) => g.add(box(ww, hh, dd, cc, x, y, z));
+    switch (d.s) {
+      case "custom": {
+        const b = d.base;
+        const fx = w / (b.w || w), fy = h / (b.h || h), fz = dp / (b.d || dp);
+        for (const pt of d.parts || []) {
+          const pw = Math.max(5e-3, (+pt.w || 1) / 1e3), ph = Math.max(5e-3, (+pt.h || 1) / 1e3), pd = Math.max(5e-3, (+pt.d || pt.w || 1) / 1e3);
+          let geo;
+          if (pt.shape === "cylinder") {
+            geo = new THREE.CylinderGeometry(0.5, 0.5, 1, 20);
+          } else if (pt.shape === "sphere") {
+            geo = new THREE.SphereGeometry(0.5, 18, 12);
+          } else if (pt.shape === "cone") {
+            geo = new THREE.ConeGeometry(0.5, 1, 20);
+          } else geo = new THREE.BoxGeometry(1, 1, 1);
+          const col = /^#[0-9a-f]{6}$/i.test(pt.color || "") ? pt.color : "#b9a58c";
+          const m = new THREE.Mesh(geo, mat(col, MATS[pt.material] || {}));
+          m.scale.set(pw * fx, ph * fy, pd * fz);
+          m.position.set((+pt.x || 0) / 1e3 * fx, (+pt.y || 0) / 1e3 * fy, (+pt.z || 0) / 1e3 * fz);
+          if (pt.rx) m.rotation.x = +pt.rx * Math.PI / 180;
+          m.castShadow = pt.material !== "glass";
+          m.receiveShadow = true;
+          g.add(m);
+        }
+        break;
+      }
+      case "sofa":
+        add(w, h * 0.5, dp, c, 0, h * 0.25, 0);
+        add(w, h, 0.2, c, 0, h / 2, -dp / 2 + 0.1);
+        add(0.16, h * 0.7, dp, c, -w / 2 + 0.08, h * 0.35, 0);
+        add(0.16, h * 0.7, dp, c, w / 2 - 0.08, h * 0.35, 0);
+        break;
+      case "bed": {
+        add(w, 0.3, dp, "#9b7b5b", 0, 0.15, 0);
+        add(w - 0.04, 0.18, dp - 0.06, "#f4f2ec", 0, 0.39, 0.02);
+        add(w, 0.9, 0.06, "#8a6a4c", 0, 0.45, -dp / 2 + 0.03);
+        if (w > 1.3) {
+          const pw = (w - 0.3) / 2;
+          add(pw, 0.1, 0.35, "#ffffff", -(pw / 2 + 0.05), 0.53, -dp / 2 + 0.3);
+          add(pw, 0.1, 0.35, "#ffffff", pw / 2 + 0.05, 0.53, -dp / 2 + 0.3);
+        } else add(w - 0.3, 0.1, 0.35, "#ffffff", 0, 0.53, -dp / 2 + 0.3);
+        add(w - 0.04, 0.05, dp * 0.55, "#a9b8c9", 0, 0.5, dp * 0.2);
+        break;
+      }
+      case "table":
+      case "dining": {
+        add(w, 0.04, dp, c, 0, h - 0.02, 0);
+        const lx = w / 2 - 0.05, lz = dp / 2 - 0.05;
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(0.05, h - 0.04, 0.05, c, sx * lx, (h - 0.04) / 2, sz * lz);
+        if (d.s === "dining") {
+          const n = w > 1.6 ? 3 : 2;
+          for (let i = 0; i < n; i++) {
+            const x = -w / 2 + w / n * (i + 0.5);
+            for (const sz of [-1, 1]) {
+              add(0.42, 0.44, 0.42, "#7d5c40", x, 0.22, sz * (dp / 2 + 0.25));
+              add(0.42, 0.45, 0.05, "#7d5c40", x, 0.66, sz * (dp / 2 + 0.44));
+            }
+          }
+        }
+        break;
+      }
+      case "tv": {
+        add(w, h, dp, c, 0, h / 2, 0);
+        const tw = Math.min(w * 0.8, 1.45);
+        add(tw, tw * 0.58, 0.05, "#151515", 0, h + 0.05 + tw * 0.29, 0);
+        break;
+      }
+      case "kitchen":
+        add(w, h, dp, c, 0, h / 2, 0);
+        add(w, 0.03, dp, "#f8f8f6", 0, h + 0.015, 0);
+        add(0.5, 0.02, 0.4, "#b9bec2", -w / 4, h + 0.035, 0);
+        break;
+      case "tub":
+        add(w, h, dp, c, 0, h / 2, 0);
+        add(w - 0.14, 0.02, dp - 0.14, "#9cd0df", 0, h - 0.08, 0);
+        break;
+      case "toilet":
+        add(0.38, 0.4, 0.5, c, 0, 0.2, 0.1);
+        add(0.36, 0.42, 0.18, c, 0, 0.55, -0.26);
+        break;
+      case "car": {
+        add(w, 0.7, dp, c, 0, 0.55, 0);
+        add(w - 0.16, 0.5, dp * 0.48, c, 0, 1.15, 0.15);
+        add(w - 0.12, 0.38, dp * 0.4, "#2b3440", 0, 1.17, 0.15);
+        const wg = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 16);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+          const m = new THREE.Mesh(wg, mat("#222"));
+          m.rotation.z = Math.PI / 2;
+          m.position.set(sx * (w / 2 - 0.08), 0.32, sz * (dp / 2 - 0.85));
+          m.castShadow = true;
+          g.add(m);
+        }
+        break;
+      }
+      case "plant": {
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.35, 16), mat("#a0785a"));
+        pot.position.y = 0.175;
+        pot.castShadow = true;
+        g.add(pot);
+        const r = Math.min(w, dp) / 2 + 0.06;
+        const s = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat(c));
+        s.scale.y = (h - 0.35) / (2 * r);
+        s.position.y = 0.35 + (h - 0.35) / 2;
+        s.castShadow = true;
+        g.add(s);
+        break;
+      }
+      default:
+        if (d.photo) {
+          const tex = photoTex(THREE, d.photo);
+          const side = mat("#f1efe9");
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dp), [side, side, side, side, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), side]);
+          m.position.set(0, h / 2, 0);
+          m.castShadow = true;
+          m.receiveShadow = true;
+          g.add(m);
+        } else add(w, h, dp, c, 0, h / 2, 0);
+    }
+    g.rotation.y = -(o.rot || 0) * Math.PI / 180;
+    return g;
+  }
+  var TEXC = /* @__PURE__ */ new Map();
+  function photoTex(THREE, src) {
+    if (TEXC.has(src)) return TEXC.get(src);
+    const t = new THREE.TextureLoader().load(src);
+    TEXC.set(src, t);
+    if (TEXC.size > 60) TEXC.delete(TEXC.keys().next().value);
+    return t;
+  }
+  function furnPreview(el, o) {
+    const THREE = T();
+    if (!THREE) return null;
+    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    el.appendChild(r.domElement);
+    const sc = new THREE.Scene();
+    sc.add(new THREE.HemisphereLight(16777215, 13617336, 0.9));
+    const dl = new THREE.DirectionalLight(16777215, 0.7);
+    dl.position.set(3, 5, 4);
+    sc.add(dl);
+    const MC = {};
+    const mat = (c, x = {}) => MC[c + JSON.stringify(x)] || (MC[c + JSON.stringify(x)] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...x }));
+    const box = (w, h, d, c, x, y, z) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
+      m.position.set(x, y, z);
+      return m;
+    };
+    const g = buildFurn(THREE, mat, box, { ...o, rot: 0 });
+    sc.add(g);
+    const fl = new THREE.Mesh(new THREE.CircleGeometry(2.2, 40), mat("#e9e4d8"));
+    fl.rotation.x = -Math.PI / 2;
+    sc.add(fl);
+    const bb = new THREE.Box3().setFromObject(g);
+    const size = bb.getSize(new THREE.Vector3());
+    const R = Math.max(size.x, size.y, size.z) * 1.6 + 0.4;
+    const cam = new THREE.PerspectiveCamera(40, 1, 0.05, 50);
+    let run = true, a = 0.6;
+    const fit2 = () => {
+      const w = el.clientWidth || 300, h = el.clientHeight || 220;
+      r.setSize(w, h);
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+    };
+    fit2();
+    const loop = () => {
+      if (!run) return;
+      a += 0.01;
+      cam.position.set(Math.sin(a) * R, size.y * 0.9 + R * 0.35, Math.cos(a) * R);
+      cam.lookAt(0, size.y * 0.45, 0);
+      r.render(sc, cam);
+      requestAnimationFrame(loop);
+    };
+    loop();
+    return { stop() {
+      run = false;
+      r.dispose();
+      r.domElement.remove();
+    } };
+  }
+  function create3D(el, api) {
+    const THREE = T();
+    if (!THREE || !THREE.OrbitControls) return null;
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
+    } catch (e) {
+      el.innerHTML = `<p style="padding:20px;color:#55555f">\u3053\u306E\u7AEF\u672B\u3067\u306F3D\u8868\u793A\uFF08WebGL\uFF09\u3092\u4F7F\u3048\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u8A2D\u5B9A\u30A2\u30D7\u30EA \u2192 Safari \u2192\u300C\u8A73\u7D30\u300D\u3067 WebGL \u304C\u30AA\u30D5\u306B\u306A\u3063\u3066\u3044\u306A\u3044\u304B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002</p>`;
+      return null;
+    }
+    const touch2 = matchMedia("(pointer: coarse)").matches;
+    renderer.setPixelRatio(Math.min(touch2 ? 1.5 : 2, window.devicePixelRatio || 1));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    el.prepend(renderer.domElement);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#e9e8f0");
+    const cam = new THREE.PerspectiveCamera(50, 1, 0.03, 600);
+    const ctl = new THREE.OrbitControls(cam, renderer.domElement);
+    ctl.enableDamping = true;
+    ctl.dampingFactor = 0.12;
+    const hemi = new THREE.HemisphereLight(16777215, 14077887, 0.55);
+    scene.add(hemi);
+    const amb = new THREE.AmbientLight(16777215, 0.28);
+    scene.add(amb);
+    const sun = new THREE.DirectionalLight(16774888, 0.8);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(touch2 ? 1024 : 2048, touch2 ? 1024 : 2048);
+    sun.shadow.bias = -6e-4;
+    const sc = sun.shadow.camera;
+    sc.left = -20;
+    sc.right = 20;
+    sc.top = 20;
+    sc.bottom = -20;
+    sc.near = 1;
+    sc.far = 120;
+    scene.add(sun);
+    scene.add(sun.target);
+    const root = new THREE.Group();
+    scene.add(root);
+    const MC = {};
+    const mat = (c, o = {}) => {
+      const k = c + JSON.stringify(o);
+      return MC[k] || (MC[k] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, metalness: 0, ...o }));
+    };
+    const box = (w, h, d, c, x, y, z, o) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 1e-3), Math.max(h, 1e-3), Math.max(d, 1e-3)), mat(c, o));
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      return m;
+    };
+    let run = false, mode = "over", opts = {}, sunState = { season: "e", hour: 12 };
+    const lamps = new THREE.Group();
+    scene.add(lamps);
+    const W = { fi: 0, x: 0, z: 0, yaw: 0, pitch: 0, eye: 1.55, joy: [0, 0], keys: /* @__PURE__ */ new Set(), block: [], last: 0, onFloor: null };
+    function resize() {
+      const w = el.clientWidth, h = el.clientHeight;
+      if (!w || !h) return;
+      renderer.setSize(w, h, false);
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+    }
+    new ResizeObserver(resize).observe(el);
+    resize();
+    function loop(t) {
+      if (!run) return;
+      if (mode === "walk") walkStep(t || performance.now());
+      else ctl.update();
+      renderer.render(scene, cam);
+      requestAnimationFrame(loop);
+    }
+    function dispose(g) {
+      g.traverse((o) => {
+        var _a;
+        if (o.geometry) o.geometry.dispose();
+        if (o.isSprite || o.material && o.material.isMeshBasicMaterial && o.material.map) {
+          (_a = o.material.map) == null ? void 0 : _a.dispose();
+          o.material.dispose();
+        }
+      });
+      while (g.children.length) g.remove(g.children[0]);
+    }
+    function floorLabel(r) {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 256;
+      const g = c.getContext("2d");
+      g.fillStyle = "#2b2b33";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      const nm = r.name || r.type;
+      let fs = 120;
+      g.font = `bold ${fs}px -apple-system, sans-serif`;
+      while (g.measureText(nm).width > 480 && fs > 40) {
+        fs -= 6;
+        g.font = `bold ${fs}px -apple-system, sans-serif`;
+      }
+      g.fillText(nm, 256, 96);
+      const isF = rt(r.type).floor !== false;
+      if (isF) {
+        g.font = `600 70px -apple-system, sans-serif`;
+        g.fillStyle = "#55555f";
+        g.fillText(`${(r.w * r.h / 1.62).toFixed(1)}\u5E16`, 256, 196);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      const wdt = Math.min(r.w * 0.7, 1.8);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(wdt, wdt / 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2;
+      m.renderOrder = 5;
+      return m;
+    }
+    function label(text) {
+      const c = document.createElement("canvas");
+      c.width = 320;
+      c.height = 80;
+      const g = c.getContext("2d");
+      let fs = 38;
+      g.font = `bold ${fs}px -apple-system, sans-serif`;
+      while (g.measureText(text).width > 290 && fs > 18) {
+        fs -= 2;
+        g.font = `bold ${fs}px -apple-system, sans-serif`;
+      }
+      const tw = g.measureText(text).width + 28;
+      g.fillStyle = "rgba(255,255,255,.88)";
+      const x0 = (320 - tw) / 2;
+      g.beginPath();
+      g.roundRect ? g.roundRect(x0, 12, tw, 56, 14) : g.rect(x0, 12, tw, 56);
+      g.fill();
+      g.fillStyle = "#26292e";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(text, 160, 41);
+      const tex = new THREE.CanvasTexture(c);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+      sp.scale.set(1.6, 0.4, 1);
+      sp.renderOrder = 10;
+      return sp;
+    }
+    const furn = (o) => buildFurn(THREE, mat, box, o);
+    function walls(rooms, ops, e, H, color) {
+      const g = new THREE.Group();
+      if (H <= 0) return g;
+      const glass = mat("#9fc4de", { transparent: true, opacity: 0.35, roughness: 0.1 });
+      for (const s of wallSegs(rooms)) {
+        const hz = s.dir === "h";
+        const list = ops.filter((o) => {
+          const oh = (o.rot || 0) % 180 === 0;
+          if (oh !== hz) return false;
+          const perp = hz ? o.y : o.x, along = hz ? o.x : o.y;
+          return Math.abs(perp - s.c) < 0.2 && along > s.s - 0.01 && along < s.e + 0.01;
+        }).map((o) => {
+          const d = odim(o);
+          const along = hz ? o.x : o.y;
+          return { a: along - d.w / 2, b: along + d.w / 2, sill: d.sill, head: d.head, t: d.t };
+        }).sort((a, b) => a.a - b.a);
+        const piece = (a, b, y0, y1, gl) => {
+          if (b - a < 5e-3 || y1 - y0 < 5e-3) return;
+          let aa = a, bb = b;
+          if (Math.abs(a - s.s) < 1e-6) aa -= WT / 2;
+          if (Math.abs(b - s.e) < 1e-6) bb += WT / 2;
+          const len = bb - aa, mid = (aa + bb) / 2, yc = e + (y0 + y1) / 2;
+          const m = gl ? new THREE.Mesh(new THREE.BoxGeometry(hz ? len : 0.02, y1 - y0, hz ? 0.02 : len), glass) : box(hz ? len : WT, y1 - y0, hz ? WT : len, color, 0, 0, 0);
+          m.position.set(hz ? mid : s.c, yc, hz ? s.c : mid);
+          if (gl) m.castShadow = false;
+          g.add(m);
+        };
+        let cur2 = s.s;
+        for (const o of list) {
+          const a = Math.max(o.a, s.s), b = Math.min(o.b, s.e);
+          if (b <= a) continue;
+          if (a > cur2) piece(cur2, a, 0, H);
+          if (o.sill > 0) piece(a, b, 0, Math.min(o.sill, H));
+          if (o.head < H) piece(a, b, o.head, H);
+          if (o.t === "win" && o.sill < H) piece(a, b, o.sill, Math.min(o.head, H), true);
+          cur2 = Math.max(cur2, b);
+        }
+        if (cur2 < s.e) piece(cur2, s.e, 0, H);
+      }
+      return g;
+    }
+    function roof(p, levels) {
+      var _a, _b;
+      const g = new THREE.Group();
+      const f2 = (((_a = p.floors[1]) == null ? void 0 : _a.rooms) || []).filter((r) => isBuild(r) && !isOut(r));
+      const f1 = (((_b = p.floors[0]) == null ? void 0 : _b.rooms) || []).filter((r) => isBuild(r) && !isOut(r));
+      const topRooms = levels >= 2 && f2.length ? f2 : f1;
+      const topFi = topRooms === f2 ? 1 : 0;
+      if (!topRooms.length) return g;
+      const roofC = "#4c5258";
+      const gable = (rooms, fi) => {
+        const x0 = Math.min(...rooms.map((r) => r.x)), x1 = Math.max(...rooms.map((r) => r.x + r.w));
+        const y0 = Math.min(...rooms.map((r) => r.y)), y1 = Math.max(...rooms.map((r) => r.y + r.h));
+        const top = BASE + fi * FH + SLAB + CEIL + 0.25, oh = 0.45, pitch = 0.4;
+        const alongX = x1 - x0 >= y1 - y0;
+        const L = (alongX ? x1 - x0 : y1 - y0) + oh * 2, W2 = alongX ? y1 - y0 : x1 - x0;
+        const rise = W2 / 2 * pitch;
+        const sh = new THREE.Shape();
+        sh.moveTo(-W2 / 2, 0);
+        sh.lineTo(W2 / 2, 0);
+        sh.lineTo(0, rise);
+        sh.lineTo(-W2 / 2, 0);
+        const prism = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: L - oh * 2, bevelEnabled: false }), mat("#f1ede4"));
+        prism.castShadow = true;
+        const cx = (x0 + x1) / 2, cz = (y0 + y1) / 2;
+        if (alongX) {
+          prism.rotation.y = Math.PI / 2;
+          prism.position.set(x0, top - 0.25, cz);
+        } else {
+          prism.position.set(cx, top - 0.25, y0);
+        }
+        g.add(prism);
+        const slopeLen = Math.hypot(W2 / 2 + oh, (W2 / 2 + oh) * pitch), ang = Math.atan(pitch);
+        for (const sgn of [-1, 1]) {
+          const sl = new THREE.Mesh(new THREE.BoxGeometry(alongX ? L : slopeLen, 0.1, alongX ? slopeLen : L), mat(roofC));
+          sl.castShadow = true;
+          sl.receiveShadow = true;
+          if (alongX) {
+            sl.rotation.x = sgn * ang;
+            sl.position.set(cx, top - 0.25 + rise / 2 - oh * pitch / 2 + 0.06, cz + sgn * ((W2 / 2 + oh) / 2));
+          } else {
+            sl.rotation.z = -sgn * ang;
+            sl.position.set(cx + sgn * ((W2 / 2 + oh) / 2), top - 0.25 + rise / 2 - oh * pitch / 2 + 0.06, cz);
+          }
+          g.add(sl);
+        }
+      };
+      gable(topRooms, topFi);
+      if (topFi === 1) {
+        const info = unionInfo(f1);
+        const { xs, ys, cov } = info;
+        const ny = ys.length - 1;
+        const top = BASE + SLAB + CEIL + 0.3;
+        for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ny; j++) {
+          if (!cov[i * ny + j]) continue;
+          const mx = (xs[i] + xs[i + 1]) / 2, my = (ys[j] + ys[j + 1]) / 2;
+          if (f2.some((r) => mx > r.x && mx < r.x + r.w && my > r.y && my < r.y + r.h)) continue;
+          g.add(box(xs[i + 1] - xs[i] + 0.02, 0.12, ys[j + 1] - ys[j] + 0.02, roofC, mx, top, my));
+        }
+      }
+      return g;
+    }
+    function build(o = opts) {
+      var _a;
+      opts = o;
+      const p = api.getPlan();
+      const st = p.site;
+      dispose(root);
+      const plane = (w, d, c, x, y, z) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(c));
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(x, y, z);
+        m.receiveShadow = true;
+        root.add(m);
+      };
+      plane(300, 300, "#d9ddcc", st.w / 2, -0.02, st.d / 2);
+      plane(st.w, st.d, "#e8ebdf", st.w / 2, 0, st.d / 2);
+      plane(st.w + 60, st.road, "#8e908f", st.w / 2, 3e-3, st.d + st.road / 2);
+      for (const [w, d, x, z] of [[st.w, 0.12, st.w / 2, 0.06], [0.12, st.d, 0.06, st.d / 2], [0.12, st.d, st.w - 0.06, st.d / 2]]) root.add(box(w, 0.3, d, "#c9c5bc", x, 0.15, z));
+      const wallH = o.walls === "full" ? CEIL : o.walls === "low" ? 1 : 0;
+      const levels = (_a = o.levels) != null ? _a : 2;
+      for (let fi = 0; fi < Math.min(levels, 2); fi++) {
+        const f = p.floors[fi];
+        const e = BASE + fi * FH;
+        for (const r of f.rooms) {
+          const t = rt(r.type);
+          const cx = r.x + r.w / 2, cz = r.y + r.h / 2;
+          if (fi === 0 && isBuild(r) && !isOut(r)) root.add(box(r.w, BASE, r.h, "#c4c1bb", cx, BASE / 2, cz));
+          if (!t.f) continue;
+          const col = FLOORCOL[t.f] || "#caa67b";
+          if (fi === 0 && isOut(r)) {
+            const top = r.type === "\u30A6\u30C3\u30C9\u30C7\u30C3\u30AD" ? BASE - 0.05 : 0.2;
+            root.add(box(r.w, top, r.h, col, cx, top / 2, cz));
+            continue;
+          }
+          if (fi === 0) root.add(box(r.w, SLAB, r.h, col, cx, e + SLAB / 2, cz));
+          else {
+            const th = isOut(r) ? 0.2 : e + SLAB - (BASE + SLAB + CEIL);
+            root.add(box(r.w, th, r.h, col, cx, e + SLAB - th / 2, cz));
+          }
+          if (r.type === "\u968E\u6BB5" && fi === 0) {
+            const n = 14, alongX = r.w >= r.h, len = alongX ? r.w : r.h, step = len / n, rise = FH / n;
+            for (let i = 0; i < n; i++) {
+              const hgt = rise * (i + 1);
+              const sx = alongX ? r.x + step * (i + 0.5) : cx, sz = alongX ? cz : r.y + r.h - step * (i + 0.5);
+              root.add(box(alongX ? step : r.w * 0.9, hgt, alongX ? r.h * 0.9 : step, "#b38f66", sx, e + SLAB + hgt / 2, sz));
+            }
+          }
+        }
+        const inRooms = f.rooms.filter((r) => !isOut(r));
+        if (wallH === CEIL && (fi === 0 ? levels >= 2 || mode === "walk" : mode === "walk" || o.roof)) {
+          for (const r of inRooms) {
+            if (r.type === "\u5439\u629C" || fi === 0 && p.floors[1].rooms.some((u) => u.type === "\u5439\u629C" && overlap2(u, r))) continue;
+            const c = box(r.w + 0.02, 0.02, r.h + 0.02, "#f7f6f2", r.x + r.w / 2, e + SLAB + CEIL - 0.012, r.y + r.h / 2);
+            c.castShadow = false;
+            c.receiveShadow = false;
+            root.add(c);
+          }
+        }
+        const outRooms = f.rooms.filter((r) => isOut(r));
+        root.add(walls(inRooms, f.open, e + SLAB, wallH === CEIL ? CEIL + 0.03 : wallH, "#fbfbfc"));
+        if (wallH > 0 && fi === 1) root.add(walls(outRooms, [], e + SLAB, Math.min(1.1, wallH), "#e9e6df"));
+        if (o.furn !== false) for (const it of f.furn) {
+          const inside = f.rooms.some((r) => it.x >= r.x && it.x <= r.x + r.w && it.y >= r.y && it.y <= r.y + r.h);
+          const m = furn(it);
+          m.position.set(it.x, inside || fi > 0 ? e + SLAB : 0, it.y);
+          root.add(m);
+        }
+      }
+      if (o.labels && mode === "over" && !(o.roof && wallH === CEIL)) {
+        const fi = Math.min(levels, 2) - 1;
+        const f = p.floors[fi];
+        const e = BASE + fi * FH;
+        for (const r of f.rooms) {
+          if (r.type === "\u5439\u629C" || Math.min(r.w, r.h) < 0.8) continue;
+          const s = floorLabel(r);
+          s.position.set(r.x + r.w / 2, (fi === 0 && isOut(r) ? 0.21 : e + SLAB) + 0.012, r.y + r.h / 2);
+          root.add(s);
+        }
+      }
+      if (o.roof && wallH === CEIL && mode === "over") root.add(roof(p, levels));
+      while (lamps.children.length) lamps.remove(lamps.children[0]);
+      const lit = [];
+      for (let fi = 0; fi < Math.min(levels, 2); fi++) for (const r of p.floors[fi].rooms) if (!isOut(r) && r.type !== "\u5439\u629C") lit.push([r, fi]);
+      lit.sort((a, b) => b[0].w * b[0].h - a[0].w * a[0].h);
+      for (const [r, fi] of lit.slice(0, touch2 ? 6 : 12)) {
+        const L = new THREE.PointLight(16767400, 0.9, Math.max(r.w, r.h) * 1.6 + 1.5, 2);
+        L.position.set(r.x + r.w / 2, BASE + fi * FH + SLAB + CEIL - 0.15, r.y + r.h / 2);
+        lamps.add(L);
+      }
+      if (mode === "walk") walkBlocks();
+      setSun(sunState.season, sunState.hour);
+    }
+    function setSun(season, hour) {
+      sunState = { season, hour };
+      const p = api.getPlan();
+      const st = p.site;
+      const { alt, az } = sunPos(season, hour);
+      const [sx, sy] = southVec(st.roadDir);
+      const wx = -sy, wy = sx;
+      const hx = sx * Math.cos(az) + wx * Math.sin(az), hz = sy * Math.cos(az) + wy * Math.sin(az);
+      const cx = st.w / 2, cz = st.d / 2, R = 40;
+      const up = Math.max(alt, -0.05);
+      sun.position.set(cx + hx * Math.cos(up) * R, Math.sin(up) * R + 0.01, cz + hz * Math.cos(up) * R);
+      sun.target.position.set(cx, 0, cz);
+      sun.intensity = alt > 0 ? 0.2 + 0.55 * Math.min(1, Math.sin(alt) * 2) : 0;
+      lamps.visible = alt < 0.12;
+      hemi.intensity = alt > 0 ? 0.55 : 0.32;
+      scene.background.set(alt > 0 ? "#e9e8f0" : "#8f93a6");
+      return { alt: alt * 180 / Math.PI, az: az * 180 / Math.PI };
+    }
+    function overview() {
+      mode = "over";
+      ctl.enabled = true;
+      cam.fov = 50;
+      cam.updateProjectionMatrix();
+      W.keys.clear();
+      W.joy = [0, 0];
+      const st = api.getPlan().site;
+      ctl.minDistance = 2;
+      ctl.maxDistance = 120;
+      ctl.enablePan = true;
+      ctl.maxPolarAngle = Math.PI * 0.495;
+      ctl.rotateSpeed = 1;
+      const sz = Math.max(st.w, st.d);
+      cam.position.set(st.w / 2 + sz * 0.4, sz * 1, st.d / 2 + sz * 0.95);
+      ctl.target.set(st.w / 2, 0.8, st.d / 2 - sz * 0.05);
+      ctl.update();
+    }
+    function walkBlocks() {
+      const f = api.getPlan().floors[W.fi];
+      const rooms = f.rooms.filter((r) => !isOut(r));
+      const doors = f.open.filter((o) => odim(o).t !== "win");
+      W.block = [];
+      for (const sg of wallSegs(rooms)) {
+        const hz = sg.dir === "h";
+        const gaps = doors.filter((o) => (o.rot || 0) % 180 === 0 === hz && Math.abs((hz ? o.y : o.x) - sg.c) < 0.2).map((o) => {
+          const a = hz ? o.x : o.y, w = odim(o).w;
+          return [a - w / 2 + 0.05, a + w / 2 - 0.05];
+        }).sort((a, b) => a[0] - b[0]);
+        let cur2 = sg.s;
+        for (const [a, b] of gaps) {
+          if (b <= sg.s || a >= sg.e) continue;
+          if (a > cur2) W.block.push({ hz, c: sg.c, s: cur2, e: a });
+          cur2 = Math.max(cur2, b);
+        }
+        if (cur2 < sg.e) W.block.push({ hz, c: sg.c, s: cur2, e: sg.e });
+      }
+      for (const r of rooms.filter((x) => x.type === "\u5439\u629C")) W.block.push({ hz: true, c: r.y, s: r.x, e: r.x + r.w }, { hz: true, c: r.y + r.h, s: r.x, e: r.x + r.w }, { hz: false, c: r.x, s: r.y, e: r.y + r.h }, { hz: false, c: r.x + r.w, s: r.y, e: r.y + r.h });
+    }
+    function hits(x, z) {
+      const R = 0.22;
+      return W.block.some((b) => {
+        const along = b.hz ? x : z, perp = b.hz ? z : x;
+        const a = Math.max(b.s, Math.min(b.e, along));
+        return Math.hypot(along - a, perp - b.c) < R;
+      });
+    }
+    function camSet() {
+      const y = BASE + W.fi * FH + SLAB + W.eye;
+      cam.position.set(W.x, y, W.z);
+      const cp = Math.cos(W.pitch);
+      cam.lookAt(W.x + Math.sin(W.yaw) * cp, y + Math.sin(W.pitch), W.z - Math.cos(W.yaw) * cp);
+    }
+    function walkStep(t) {
+      var _a;
+      const dt = Math.min(0.05, (t - (W.last || t)) / 1e3);
+      W.last = t;
+      let f = -W.joy[1], r = W.joy[0];
+      const k = W.keys;
+      if (k.has("f")) f += 1;
+      if (k.has("b")) f -= 1;
+      if (k.has("sl")) r -= 1;
+      if (k.has("sr")) r += 1;
+      if (k.has("l")) W.yaw -= 1.8 * dt;
+      if (k.has("r")) W.yaw += 1.8 * dt;
+      const len = Math.hypot(f, r);
+      if (len > 0.05) {
+        const sp = 1.4 * Math.min(1, len) * dt / Math.max(1, len);
+        const dx = (Math.sin(W.yaw) * f + Math.cos(W.yaw) * r) * sp, dz = (-Math.cos(W.yaw) * f + Math.sin(W.yaw) * r) * sp;
+        if (!hits(W.x + dx, W.z + dz)) {
+          W.x += dx;
+          W.z += dz;
+        } else if (!hits(W.x + dx, W.z)) W.x += dx;
+        else if (!hits(W.x, W.z + dz)) W.z += dz;
+        const here = api.getPlan().floors[W.fi].rooms.find((rr) => W.x >= rr.x && W.x <= rr.x + rr.w && W.z >= rr.y && W.z <= rr.y + rr.h);
+        if ((here == null ? void 0 : here.id) !== W.room) {
+          W.room = here == null ? void 0 : here.id;
+          (_a = W.onRoom) == null ? void 0 : _a.call(W, here, W.fi);
+        }
+      }
+      camSet();
+    }
+    function walk(fi, id, eye) {
+      var _a;
+      const p = api.getPlan();
+      const r = p.floors[fi].rooms.find((x) => x.id === id) || p.floors[fi].rooms.find((x) => !isOut(x));
+      if (!r) return false;
+      mode = "walk";
+      ctl.enabled = false;
+      cam.fov = 70;
+      cam.updateProjectionMatrix();
+      W.fi = fi;
+      W.x = r.x + r.w / 2;
+      W.z = r.y + r.h - Math.min(0.5, r.h / 3);
+      W.yaw = 0;
+      W.pitch = -0.05;
+      W.room = r.id;
+      W.last = 0;
+      if (eye) W.eye = eye;
+      walkBlocks();
+      camSet();
+      (_a = W.onRoom) == null ? void 0 : _a.call(W, r, fi);
+      return true;
+    }
+    function walkFloor(fi) {
+      var _a;
+      if (mode !== "walk") return;
+      const p = api.getPlan();
+      const rooms = p.floors[fi].rooms.filter((x) => !isOut(x));
+      if (!rooms.length) return;
+      const here = rooms.find((r) => W.x >= r.x && W.x <= r.x + r.w && W.z >= r.y && W.z <= r.y + r.h) || rooms.find((r) => r.type === "\u968E\u6BB5") || rooms[0];
+      W.fi = fi;
+      if (!(W.x >= here.x && W.x <= here.x + here.w && W.z >= here.y && W.z <= here.y + here.h)) {
+        W.x = here.x + here.w / 2;
+        W.z = here.y + here.h / 2;
+      }
+      walkBlocks();
+      W.room = here.id;
+      (_a = W.onRoom) == null ? void 0 : _a.call(W, here, fi);
+    }
+    function look(dx, dy) {
+      if (mode !== "walk") return;
+      W.yaw += dx * 6e-3;
+      W.pitch = Math.max(-1.2, Math.min(1.2, W.pitch - dy * 6e-3));
+    }
+    let lp = null;
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      if (mode === "walk") {
+        lp = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        try {
+          renderer.domElement.setPointerCapture(e.pointerId);
+        } catch (_) {
+        }
+      }
+    });
+    renderer.domElement.addEventListener("pointermove", (e) => {
+      if (lp && e.pointerId === lp.id) {
+        look(e.clientX - lp.x, e.clientY - lp.y);
+        lp.x = e.clientX;
+        lp.y = e.clientY;
+      }
+    });
+    const lpEnd = (e) => {
+      if (lp && e.pointerId === lp.id) lp = null;
+    };
+    renderer.domElement.addEventListener("pointerup", lpEnd);
+    renderer.domElement.addEventListener("pointercancel", lpEnd);
+    function shot() {
+      ctl.update();
+      renderer.render(scene, cam);
+      return renderer.domElement.toDataURL("image/png");
+    }
+    return {
+      build,
+      setSun,
+      overview,
+      walk,
+      walkFloor,
+      look,
+      shot,
+      resize,
+      setJoy(x, y) {
+        W.joy = [x, y];
+      },
+      key(k, on) {
+        on ? W.keys.add(k) : W.keys.delete(k);
+      },
+      setEye(h) {
+        W.eye = h;
+      },
+      onRoom(fn) {
+        W.onRoom = fn;
+      },
+      get walkFloorNo() {
+        return W.fi;
+      },
+      get mode() {
+        return mode;
+      },
+      start() {
+        if (!run) {
+          run = true;
+          resize();
+          loop();
+        }
+      },
+      stop() {
+        run = false;
+      }
+    };
+  }
+
+  // app.js
+  var CFG = window.MD_CONFIG || {};
+  var $ = (s, el = document) => el.querySelector(s);
+  var $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  var esc = (s) => String(s != null ? s : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var fmt = (n, d = 1) => isFinite(n) ? Number(n).toLocaleString("ja-JP", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
+  var mm = (m) => Math.round(m * 1e3);
+  var fmm = (m) => mm(m).toLocaleString("ja-JP");
+  var clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  var KEY = "hb.db.v1";
+  var DB = loadDB();
+  DB.lib || (DB.lib = {});
+  DB.inv || (DB.inv = {});
+  DB.owners || (DB.owners = ["\u81EA\u5206", "\u59BB", "\u5171\u6709"]);
+  Object.assign(CUSTOM, DB.lib);
+  Object.assign(INV, DB.inv);
+  var P = DB.plans.find((p) => p.id === DB.curId) || DB.plans[0];
+  var cur = 0;
+  var sel = null;
+  var view = "plan";
+  var ghost = true;
+  var snapOn = true;
+  var showFurn = true;
+  var underMove = false;
+  var calib = null;
+  var hist = [];
+  var fut = [];
+  var lastLimitNG = false;
+  function loadDB() {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY) || "null");
+      if (d && Array.isArray(d.plans) && d.plans.length) {
+        d.plans.forEach(fixPlan);
+        return d;
+      }
+    } catch (e) {
+    }
+    const p = samplePlan();
+    return { plans: [p], curId: p.id, lib: {} };
+  }
+  var saveT = null;
+  function saveDB(now = false) {
+    clearTimeout(saveT);
+    const go = () => {
+      try {
+        localStorage.setItem(KEY, JSON.stringify(DB));
+      } catch (e) {
+        toast("\u7AEF\u672B\u306E\u4FDD\u5B58\u5BB9\u91CF\u304C\u3044\u3063\u3071\u3044\u3067\u3059\u3002\u4F7F\u308F\u306A\u3044\u6848\u3084\u4E0B\u7D75\u3092\u6D88\u3057\u3066\u304F\u3060\u3055\u3044", "ng");
+      }
+    };
+    now ? go() : saveT = setTimeout(go, 300);
+  }
+  var F = () => P.floors[cur];
+  function touch() {
+    P.updated = Date.now();
+    saveDB();
+    markDirty(P.id);
+  }
+  function commit() {
+    hist.push(JSON.stringify(P));
+    if (hist.length > 100) hist.shift();
+    fut = [];
+    updUndo();
+  }
+  function restore(json) {
+    const np = fixPlan(JSON.parse(json));
+    const i = DB.plans.findIndex((p) => p.id === np.id);
+    if (i >= 0) DB.plans[i] = np;
+    P = np;
+    if (sel && !getSel()) sel = null;
+  }
+  function undo() {
+    if (!hist.length) return;
+    fut.push(JSON.stringify(P));
+    restore(hist.pop());
+    changed();
+    updUndo();
+  }
+  function redo() {
+    if (!fut.length) return;
+    hist.push(JSON.stringify(P));
+    restore(fut.pop());
+    changed();
+    updUndo();
+  }
+  function updUndo() {
+    $("#undoBtn").disabled = !hist.length;
+    $("#redoBtn").disabled = !fut.length;
+  }
+  function setPlan(id) {
+    const p = DB.plans.find((x) => x.id === id);
+    if (!p) return;
+    P = p;
+    DB.curId = id;
+    sel = null;
+    hist = [];
+    fut = [];
+    updUndo();
+    saveDB();
+    fit();
+    changed(false);
+  }
+  function listOf(t) {
+    return t === "room" ? F().rooms : t === "furn" ? F().furn : F().open;
+  }
+  function getSel() {
+    return sel ? listOf(sel.t).find((o) => o.id === sel.id) || null : null;
+  }
+  function stats(p = P) {
+    const st = p.site;
+    const site = +st.area > 0 ? +st.area : st.w * st.d;
+    const allB = [];
+    const fa = [];
+    let extra = 0, garage = 0;
+    p.floors.forEach((f) => {
+      for (const r of f.rooms) {
+        if (isBuild(r)) allB.push(r);
+        if (!isFloor(r)) extra += r.w * r.h;
+        if (r.type === "\u30AC\u30EC\u30FC\u30B8") garage += r.w * r.h;
+      }
+      fa.push(unionArea(f.rooms.filter(isFloor)));
+    });
+    const build = unionArea(allB);
+    const total = fa.reduce((a, b) => a + b, 0);
+    const relief = Math.min(garage, total / 5);
+    const yArea = total - relief;
+    const kl = +st.kenpei + (st.corner ? 10 : 0);
+    const roadLim = +st.road < 12 ? +st.road * +st.coef * 100 : Infinity;
+    const yl = Math.min(+st.youseki, roadLim);
+    const per = p.floors.map((f) => unionInfo(f.rooms.filter((r) => !isOut(r) && isBuild(r))));
+    return {
+      site,
+      build,
+      fa,
+      total,
+      yArea,
+      relief,
+      extra,
+      kl,
+      yl,
+      roadLim,
+      kr: build / site * 100,
+      yr: yArea / site * 100,
+      maxB: site * kl / 100,
+      maxF: site * yl / 100,
+      tsubo: total / TSUBO,
+      per
+    };
+  }
+  function cornerCount(info) {
+    const { xs, ys, cov } = info;
+    if (!xs) return 0;
+    const nx = xs.length - 1, ny = ys.length - 1;
+    const at = (i, j) => i < 0 || j < 0 || i >= nx || j >= ny ? 0 : cov[i * ny + j];
+    let n = 0;
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) {
+      const a = at(i - 1, j - 1), b = at(i, j - 1), c = at(i - 1, j), d = at(i, j);
+      const s = a + b + c + d;
+      if (s === 1 || s === 3) n++;
+      else if (s === 2 && a === d) n += 2;
+    }
+    return n;
+  }
+  function limitState(s = stats()) {
+    const ngB = s.kr > s.kl + 1e-6, ngY = s.yr > s.yl + 1e-6;
+    return { ngB, ngY, ng: ngB || ngY, warnB: !ngB && s.kr > s.kl * 0.95, warnY: !ngY && s.yr > s.yl * 0.95 };
+  }
+  function onEdge(o, r) {
+    const hz = (o.rot || 0) % 180 === 0, e = 0.16;
+    if (hz) return o.x >= r.x - 0.01 && o.x <= r.x + r.w + 0.01 && (Math.abs(o.y - r.y) < e || Math.abs(o.y - (r.y + r.h)) < e);
+    return o.y >= r.y - 0.01 && o.y <= r.y + r.h + 0.01 && (Math.abs(o.x - r.x) < e || Math.abs(o.x - (r.x + r.w)) < e);
+  }
+  function onOuter(o, segs) {
+    const hz = (o.rot || 0) % 180 === 0;
+    return segs.some((s) => s.dir === "h" === hz && Math.abs((hz ? o.y : o.x) - s.c) < 0.16 && (hz ? o.x : o.y) >= s.s - 0.01 && (hz ? o.x : o.y) <= s.e + 0.01);
+  }
+  function swingBox(o) {
+    const d = odim(o);
+    if (d.t !== "door") return null;
+    const s = o.flip ? -1 : 1, w = d.w;
+    if ((o.rot || 0) % 180 === 0) return { x: o.x - w / 2, y: s > 0 ? o.y : o.y - w, w, h: w };
+    return { x: s > 0 ? o.x - w : o.x, y: o.y - w / 2, w, h: w };
+  }
+  function runChecks(p = P) {
+    const out = [];
+    const s = stats(p);
+    const st = p.site;
+    const L = limitState(s);
+    const add = (lv, title, detail, go) => out.push({ lv, title, detail, go });
+    const jo = (r) => r.w * r.h / JO;
+    if (L.ngB) add("ng", `\u5EFA\u853D\u7387\u30AA\u30FC\u30D0\u30FC\uFF1A${fmt(s.kr)}%\uFF08\u4E0A\u9650 ${s.kl}%\uFF09`, `\u5EFA\u7BC9\u9762\u7A4D\u3092\u3042\u3068 ${fmt(s.build - s.maxB, 2)}\u33A1 \u6E1B\u3089\u3059\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\u30022\u968E\u306E\u5F35\u308A\u51FA\u3057\u3084\u5439\u629C\u3082\u5EFA\u7BC9\u9762\u7A4D\u306B\u5165\u308A\u307E\u3059\u3002`);
+    else if (L.warnB) add("warn", `\u5EFA\u853D\u7387\u304C\u4E0A\u9650\u306B\u8FD1\u3044\uFF1A${fmt(s.kr)}% / ${s.kl}%`, `\u6B8B\u308A ${fmt(s.maxB - s.build, 2)}\u33A1\u3002\u767B\u8A18\u306E\u6577\u5730\u9762\u7A4D\u3084\u6E2C\u91CF\u3067\u6570\u5B57\u304C\u5909\u308F\u308B\u3068\u8D85\u3048\u308B\u304A\u305D\u308C\u304C\u3042\u308A\u307E\u3059\u3002`);
+    else add("ok", `\u5EFA\u853D\u7387 ${fmt(s.kr)}%\uFF08\u4E0A\u9650 ${s.kl}%\uFF09`, `\u3042\u3068 ${fmt(s.maxB - s.build, 2)}\u33A1 \u5E83\u3052\u3089\u308C\u307E\u3059\u3002`);
+    if (L.ngY) add("ng", `\u5BB9\u7A4D\u7387\u30AA\u30FC\u30D0\u30FC\uFF1A${fmt(s.yr)}%\uFF08\u4E0A\u9650 ${fmt(s.yl, 0)}%\uFF09`, `\u5EF6\u5E8A\u9762\u7A4D\u3092\u3042\u3068 ${fmt(s.yArea - s.maxF, 2)}\u33A1\uFF08${fmt((s.yArea - s.maxF) / JO)}\u5E16\uFF09\u6E1B\u3089\u3059\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\u3002${s.roadLim < +st.youseki ? `\u524D\u9762\u9053\u8DEF\u306E\u5E45\uFF08${st.road}m\uFF09\u3067\u4E0A\u9650\u304C ${fmt(s.roadLim, 0)}% \u306B\u4E0B\u304C\u3063\u3066\u3044\u307E\u3059\u3002` : ""}`);
+    else if (L.warnY) add("warn", `\u5BB9\u7A4D\u7387\u304C\u4E0A\u9650\u306B\u8FD1\u3044\uFF1A${fmt(s.yr)}% / ${fmt(s.yl, 0)}%`, `\u6B8B\u308A ${fmt(s.maxF - s.yArea, 2)}\u33A1\u3002`);
+    else add("ok", `\u5BB9\u7A4D\u7387 ${fmt(s.yr)}%\uFF08\u4E0A\u9650 ${fmt(s.yl, 0)}%\uFF09`, `\u3042\u3068 ${fmt(s.maxF - s.yArea, 2)}\u33A1\uFF08${fmt((s.maxF - s.yArea) / JO)}\u5E16\uFF09\u5E83\u3052\u3089\u308C\u307E\u3059\u3002`);
+    if (+st.road < 4) add("warn", `\u524D\u9762\u9053\u8DEF\u304C ${st.road}m\uFF084m\u672A\u6E80\uFF09`, "\u9053\u8DEF\u306E\u4E2D\u5FC3\u304B\u30892m\u4E0B\u304C\u3063\u305F\u7DDA\u304C\u6577\u5730\u306E\u5883\u754C\u306B\u306A\u308B\u300C\u30BB\u30C3\u30C8\u30D0\u30C3\u30AF\u300D\u304C\u5FC5\u8981\u306A\u3053\u3068\u304C\u3042\u308A\u307E\u3059\u3002\u6577\u5730\u9762\u7A4D\u304C\u6E1B\u308B\u306E\u3067\u3001\u62C5\u5F53\u8005\u306B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002");
+    p.floors.forEach((f, fi) => {
+      for (const r of f.rooms) {
+        if (r.x < -1e-6 || r.y < -1e-6 || r.x + r.w > st.w + 1e-6 || r.y + r.h > st.d + 1e-6) add("ng", `${fi + 1}F\u300C${r.name}\u300D\u304C\u6577\u5730\u304B\u3089\u306F\u307F\u51FA\u3057\u3066\u3044\u307E\u3059`, "", { fi, t: "room", id: r.id });
+      }
+      const b = f.rooms.filter((r) => isBuild(r) && !isOut(r));
+      if (b.length) {
+        const x0 = Math.min(...b.map((r) => r.x)), y0 = Math.min(...b.map((r) => r.y));
+        const x1 = Math.max(...b.map((r) => r.x + r.w)), y1 = Math.max(...b.map((r) => r.y + r.h));
+        const dmin = Math.min(x0, y0, st.w - x1, st.d - y1);
+        const need = Math.max(0.5, +st.setback || 0);
+        if (dmin < need - 1e-6 && dmin >= 0) add(
+          +st.setback && dmin < +st.setback ? "ng" : "warn",
+          `${fi + 1}F \u5916\u58C1\u304C\u6577\u5730\u5883\u754C\u304B\u3089 ${fmt(dmin, 2)}m`,
+          +st.setback ? `\u5916\u58C1\u5F8C\u9000 ${st.setback}m \u306E\u6307\u5B9A\u3092\u6E80\u305F\u3057\u3066\u3044\u307E\u305B\u3093\u3002` : "\u6C11\u6CD5\u3067\u306F\u5883\u754C\u304B\u308950cm\u4EE5\u4E0A\u96E2\u3059\u306E\u304C\u539F\u5247\u3067\u3059\uFF08\u58C1\u306E\u4E2D\u5FC3\u7DDA\u3067\u306F\u306A\u304F\u5916\u58C1\u9762\u3067\u6E2C\u308B\u306E\u3067\u3001\u5B9F\u969B\u306F\u3055\u3089\u306B\u8FD1\u304F\u306A\u308A\u307E\u3059\uFF09\u3002",
+          null
+        );
+      }
+    });
+    p.floors.forEach((f, fi) => {
+      const rs = f.rooms;
+      for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+        const a = overlap(rs[i], rs[j]);
+        if (a > 0.01) add("warn", `${fi + 1}F\u300C${rs[i].name}\u300D\u3068\u300C${rs[j].name}\u300D\u304C\u91CD\u306A\u3063\u3066\u3044\u307E\u3059\uFF08${fmt(a, 2)}\u33A1\uFF09`, "\u91CD\u306A\u3063\u305F\u5206\u306F\u9762\u7A4D\u304C\u4E8C\u91CD\u306B\u306A\u3089\u306A\u3044\u3088\u3046\u8A08\u7B97\u3057\u3066\u3044\u307E\u3059\u304C\u3001\u56F3\u9762\u3068\u3057\u3066\u306F\u76F4\u3057\u3066\u304A\u304D\u307E\u3057\u3087\u3046\u3002", { fi, t: "room", id: rs[j].id });
+      }
+    });
+    const st1 = p.floors[0].rooms.filter((r) => r.type === "\u968E\u6BB5"), st2 = p.floors[1].rooms.filter((r) => r.type === "\u968E\u6BB5");
+    const has2 = p.floors[1].rooms.some((r) => !isOut(r));
+    if (has2 && (!st1.length || !st2.length)) add("ng", "\u968E\u6BB5\u304C1F\u30682F\u306E\u4E21\u65B9\u306B\u3042\u308A\u307E\u305B\u3093", "2\u968E\u304C\u3042\u308B\u5834\u5408\u306F\u3001\u4E21\u65B9\u306E\u968E\u306E\u540C\u3058\u4F4D\u7F6E\u306B\u968E\u6BB5\u3092\u7F6E\u3044\u3066\u304F\u3060\u3055\u3044\uFF08\u90E8\u5C4B\u3092\u9078\u3093\u3067\u300C\u3082\u3046\u4E00\u65B9\u306E\u968E\u306B\u30B3\u30D4\u30FC\u300D\u304C\u4FBF\u5229\u3067\u3059\uFF09\u3002");
+    else if (st1.length && st2.length && !st1.some((a) => st2.some((b) => overlap(a, b) > 0.3))) add("warn", "1F\u30682F\u306E\u968E\u6BB5\u306E\u4F4D\u7F6E\u304C\u305A\u308C\u3066\u3044\u307E\u3059", "\u968E\u6BB5\u306F\u4E0A\u4E0B\u3067\u540C\u3058\u4F4D\u7F6E\u306B\u305D\u308D\u3048\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\u3002", { fi: 1, t: "room", id: st2[0].id });
+    const u1 = p.floors[0].rooms.filter((r) => isBuild(r) && !isOut(r)), u2 = p.floors[1].rooms.filter((r) => isBuild(r) && !isOut(r));
+    if (u2.length && u1.length) {
+      const a1 = unionArea(u1), a2 = unionArea(u2), both = unionArea([...u1, ...u2]);
+      const over = both - a1;
+      if (over > 0.3) add("info", `2F\u304C1F\u3088\u308A ${fmt(over, 2)}\u33A1 \u5F35\u308A\u51FA\u3057\u3066\u3044\u307E\u3059\uFF08\u30AA\u30FC\u30D0\u30FC\u30CF\u30F3\u30B0\uFF09`, "\u4E0B\u306B\u67F1\u3084\u58C1\u304C\u306A\u3044\u90E8\u5206\u306F\u69CB\u9020\u306E\u88DC\u5F37\u3084\u65AD\u71B1\u306E\u5DE5\u592B\u304C\u5FC5\u8981\u3067\u3001\u8CBB\u7528\u304C\u4E0A\u304C\u308A\u3084\u3059\u3044\u6240\u3067\u3059\u3002");
+      const ratio = a2 / a1;
+      add(ratio > 0.9 ? "ok" : "info", `\u7DCF\u4E8C\u968E\u7387 ${fmt(ratio * 100, 0)}%\uFF081F ${fmt(a1, 1)}\u33A1 / 2F ${fmt(a2, 1)}\u33A1\uFF09`, ratio > 0.9 ? "1F\u30682F\u304C\u307B\u307C\u540C\u3058\u5F62\u3002\u5C4B\u6839\u30FB\u57FA\u790E\u304C\u5C0F\u3055\u304F\u6E08\u307F\u3001\u576A\u5358\u4FA1\u3092\u6291\u3048\u3084\u3059\u3044\u5F62\u3067\u3059\u3002" : "1F\u304C\u5927\u304D\u3044\u5206\u3001\u5C4B\u6839\u3068\u57FA\u790E\u304C\u5897\u3048\u308B\u306E\u3067\u3001\u540C\u3058\u5EF6\u5E8A\u3067\u3082\u7DCF\u4E8C\u968E\u3088\u308A\u5272\u9AD8\u306B\u306A\u308A\u304C\u3061\u3067\u3059\u3002");
+    }
+    const c1 = cornerCount(s.per[0]);
+    if (c1) add(c1 > 8 ? "warn" : c1 > 4 ? "info" : "ok", `1F\u306E\u5916\u5F62\u306E\u89D2\u304C ${c1} \u500B`, c1 > 4 ? "\u51F9\u51F8\u304C\u5897\u3048\u308B\u307B\u3069\u5916\u58C1\u30FB\u5C4B\u6839\u30FB\u57FA\u790E\u306E\u624B\u9593\u304C\u304B\u304B\u308A\u3001\u8CBB\u7528\u3068\u96E8\u6F0F\u308A\u30EA\u30B9\u30AF\u304C\u5897\u3048\u307E\u3059\u3002\u56DB\u89D2\uFF084\u3064\uFF09\u306B\u8FD1\u3044\u307B\u3069\u6709\u5229\u3067\u3059\u3002" : "\u30B7\u30F3\u30D7\u30EB\u306A\u56DB\u89D2\u5F62\u3067\u3001\u30B3\u30B9\u30C8\u9762\u3067\u6709\u5229\u3067\u3059\u3002");
+    const segsF = p.floors.map((f) => outerSegs(f.rooms.filter((r) => !isOut(r))));
+    p.floors.forEach((f, fi) => {
+      for (const r of f.rooms) {
+        const go = { fi, t: "room", id: r.id }, j = jo(r);
+        if (isHabitable(r)) {
+          const wins = f.open.filter((o) => odim(o).t === "win" && onEdge(o, r) && onOuter(o, segsF[fi]));
+          const wa = wins.reduce((a, o) => {
+            const d = odim(o);
+            return a + d.w * Math.max(0, d.head - d.sill);
+          }, 0);
+          const need = r.w * r.h / 7;
+          if (!wins.length) add("warn", `${fi + 1}F\u300C${r.name}\u300D\u306B\u5916\u306B\u9762\u3057\u305F\u7A93\u304C\u3042\u308A\u307E\u305B\u3093`, `\u5C45\u5BA4\u306B\u306F\u5E8A\u9762\u7A4D\u306E1/7\u4EE5\u4E0A\u306E\u63A1\u5149\u304C\u5FC5\u8981\u3067\u3059\uFF08\u3053\u306E\u90E8\u5C4B\u306A\u3089\u7D04${fmt(need, 2)}\u33A1\uFF09\u3002`, go);
+          else if (wa < need) add("warn", `${fi + 1}F\u300C${r.name}\u300D\u306E\u7A93\u304C\u5C0F\u3055\u3081\uFF08${fmt(wa, 2)}\u33A1 / \u76EE\u5B89${fmt(need, 2)}\u33A1\uFF09`, "\u63A1\u5149\u306E\u76EE\u5B89\uFF08\u5E8A\u9762\u7A4D\u306E1/7\uFF09\u306B\u5C4A\u3044\u3066\u3044\u307E\u305B\u3093\u3002\u5B9F\u969B\u306F\u7A93\u306E\u4F4D\u7F6E\u3084\u96A3\u306E\u5EFA\u7269\u3068\u306E\u8DDD\u96E2\u306B\u3088\u308B\u88DC\u6B63\u304C\u3042\u308A\u307E\u3059\u3002", go);
+        }
+        if (!["\u5439\u629C", "\u968E\u6BB5", "\u5ECA\u4E0B", "\u30DB\u30FC\u30EB", "\u30D0\u30EB\u30B3\u30CB\u30FC", "\u30DD\u30FC\u30C1", "\u30A6\u30C3\u30C9\u30C7\u30C3\u30AD", "LDK", "\u30EA\u30D3\u30F3\u30B0", "\u30C0\u30A4\u30CB\u30F3\u30B0", "\u30AD\u30C3\u30C1\u30F3", "\u7384\u95A2"].includes(r.type)) {
+          const doors = f.open.filter((o) => odim(o).t !== "win" && onEdge(o, r));
+          if (!doors.length) add("info", `${fi + 1}F\u300C${r.name}\u300D\u306B\u51FA\u5165\u53E3\uFF08\u30C9\u30A2\u30FB\u5F15\u304D\u6238\uFF09\u304C\u3042\u308A\u307E\u305B\u3093`, "\u3069\u3053\u304B\u3089\u5165\u308B\u304B\u6C7A\u3081\u3066\u304A\u304F\u3068\u3001\u5BB6\u5177\u306E\u7F6E\u304D\u5834\u6240\u3084\u52D5\u7DDA\u306E\u30C1\u30A7\u30C3\u30AF\u304C\u6B63\u78BA\u306B\u306A\u308A\u307E\u3059\u3002", go);
+        }
+        if (r.type === "\u5B50\u3069\u3082\u90E8\u5C4B" && j < 4.5) add("warn", `${fi + 1}F\u300C${r.name}\u300D\u304C ${fmt(j)}\u5E16`, "\u30D9\u30C3\u30C9\u3068\u673A\u3092\u7F6E\u304F\u3068\u72ED\u304F\u611F\u3058\u3084\u3059\u3044\u5E83\u3055\u3067\u3059\uFF08\u76EE\u5B89 4.5\u301C6\u5E16\uFF09\u3002", go);
+        if (r.type === "\u4E3B\u5BDD\u5BA4" && j < 6) add("info", `${fi + 1}F\u300C${r.name}\u300D\u304C ${fmt(j)}\u5E16`, "\u30C0\u30D6\u30EB\u30D9\u30C3\u30C9\u3084\u5C06\u6765\u30D9\u30C3\u30C9\u30922\u53F0\u4E26\u3079\u308B\u306A\u30896\u301C8\u5E16\u3042\u308B\u3068\u5B89\u5FC3\u3067\u3059\u3002", go);
+        if (r.type === "\u5ECA\u4E0B" && Math.min(r.w, r.h) < 0.78) add("warn", `${fi + 1}F\u300C${r.name}\u300D\u306E\u5E45\u304C ${fmm(Math.min(r.w, r.h))}mm`, "\u58C1\u306E\u539A\u307F\u3092\u5F15\u304F\u3068\u5B9F\u969B\u306E\u901A\u8DEF\u306F\u3055\u3089\u306B\u72ED\u304F\u306A\u308A\u307E\u3059\uFF08\u82AF\u3005910mm\u3067\u6709\u52B9\u5E45\u306F\u7D04780mm\uFF09\u3002", go);
+      }
+    });
+    const all = p.floors.flatMap((f, fi) => f.rooms.map((r) => ({ ...r, fi })));
+    const cnt = (t) => all.filter((r) => r.type === t).length;
+    if (!cnt("\u7384\u95A2")) add("warn", "\u7384\u95A2\u304C\u3042\u308A\u307E\u305B\u3093", "");
+    if (!cnt("\u6D74\u5BA4")) add("warn", "\u6D74\u5BA4\u304C\u3042\u308A\u307E\u305B\u3093", "");
+    if (!cnt("\u30C8\u30A4\u30EC")) add("warn", "\u30C8\u30A4\u30EC\u304C\u3042\u308A\u307E\u305B\u3093", "");
+    else if (has2 && !p.floors[1].rooms.some((r) => r.type === "\u30C8\u30A4\u30EC")) add("info", "2F\u306B\u30C8\u30A4\u30EC\u304C\u3042\u308A\u307E\u305B\u3093", "\u591C\u4E2D\u3084\u671D\u306E\u6DF7\u96D1\u3001\u5C06\u6765\u306E\u4ECB\u8B77\u3092\u8003\u3048\u308B\u3068\u30012F\u306B\u3082\u3042\u308B\u3068\u4FBF\u5229\u3067\u3059\uFF08\u7D0420\u301C40\u4E07\u5186\uFF09\u3002");
+    const ldk = all.filter((r) => ["LDK", "\u30EA\u30D3\u30F3\u30B0", "\u30C0\u30A4\u30CB\u30F3\u30B0", "\u30AD\u30C3\u30C1\u30F3"].includes(r.type) && r.fi === 0);
+    if (ldk.length) {
+      const j = ldk.reduce((a, r) => a + jo(r), 0);
+      add(j < 16 ? "info" : "ok", `LDK \u307E\u308F\u308A\u5408\u8A08 ${fmt(j)}\u5E16`, j < 16 ? "4\u4EBA\u5BB6\u65CF\u306A\u3089\u30C0\u30A4\u30CB\u30F3\u30B0\u30C6\u30FC\u30D6\u30EB\u3068\u30BD\u30D5\u30A1\u3092\u4E21\u65B9\u7F6E\u304F\u306B\u306F16\u5E16\u4EE5\u4E0A\u304C\u76EE\u5B89\u3067\u3059\u3002" : "4\u4EBA\u5BB6\u65CF\u3067\u3082\u3086\u3063\u305F\u308A\u4F7F\u3048\u308B\u5E83\u3055\u3067\u3059\u3002");
+    }
+    const store = all.filter((r) => rt(r.type).cat === "store").reduce((a, r) => a + r.w * r.h, 0);
+    if (s.total > 0) {
+      const sr = store / s.total * 100;
+      add(sr < 8 ? "warn" : sr < 12 ? "info" : "ok", `\u53CE\u7D0D\u7387 ${fmt(sr)}%\uFF08\u53CE\u7D0D ${fmt(store / JO)}\u5E16\uFF09`, sr < 12 ? "\u4E00\u822C\u7684\u306B\u306F\u5EF6\u5E8A\u306E10\u301C15%\u304C\u76EE\u5B89\u3002\u5C11\u306A\u3044\u3068\u7269\u304C\u90E8\u5C4B\u306B\u3042\u3075\u308C\u304C\u3061\u3067\u3059\u3002" : "\u53CE\u7D0D\u306F\u5341\u5206\u306A\u91CF\u3067\u3059\u3002");
+    }
+    p.floors.forEach((f, fi) => {
+      const fs = f.furn.filter((o) => !["car", "carK", "bike"].includes(o.kind));
+      for (const o of fs) {
+        const b = fbox(o);
+        const room = f.rooms.find((r) => o.x >= r.x && o.x <= r.x + r.w && o.y >= r.y && o.y <= r.y + r.h);
+        if (room && overlap(b, room) < b.w * b.h - 0.01) add("warn", `${fi + 1}F\u300C${fdim(o).n}\u300D\u304C\u300C${room.name}\u300D\u304B\u3089\u306F\u307F\u51FA\u3057\u3066\u3044\u307E\u3059`, "", { fi, t: "furn", id: o.id });
+      }
+      for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
+        if (overlap(fbox(fs[i]), fbox(fs[j])) > 0.02) add("warn", `${fi + 1}F\u300C${fdim(fs[i]).n}\u300D\u3068\u300C${fdim(fs[j]).n}\u300D\u304C\u91CD\u306A\u3063\u3066\u3044\u307E\u3059`, "", { fi, t: "furn", id: fs[j].id });
+      }
+      for (const o of f.open) {
+        const sb2 = swingBox(o);
+        if (!sb2) continue;
+        const hit = fs.find((x) => overlap(fbox(x), sb2) > 0.02);
+        if (hit) add("warn", `${fi + 1}F \u30C9\u30A2\u3092\u958B\u3051\u308B\u3068\u300C${fdim(hit).n}\u300D\u306B\u5F53\u305F\u308A\u307E\u3059`, "\u30C9\u30A2\u306E\u5411\u304D\u3092\u53CD\u8EE2\u3059\u308B\u304B\u3001\u5F15\u304D\u6238\u306B\u3059\u308B\u304B\u3001\u5BB6\u5177\u3092\u305A\u3089\u3057\u307E\u3057\u3087\u3046\u3002", { fi, t: "open", id: o.id });
+      }
+    });
+    const cars = p.floors[0].furn.filter((o) => ["car", "carK"].includes(o.kind));
+    if (!cars.length) add("info", "\u99D0\u8ECA\u30B9\u30DA\u30FC\u30B9\u304C\u7F6E\u304B\u308C\u3066\u3044\u307E\u305B\u3093", "\u300C\u5BB6\u5177\u300D\u306E\u300C\u5916\u300D\u304B\u3089\u8ECA\u3092\u7F6E\u304F\u3068\u3001\u6577\u5730\u306B\u505C\u3081\u3089\u308C\u308B\u304B\u78BA\u304B\u3081\u3089\u308C\u307E\u3059\uFF08\u666E\u901A\u8ECA\u306F\u5E452.5m\xD7\u9577\u30555m\u304C\u76EE\u5B89\uFF09\u3002");
+    for (const c of cars) {
+      const b = fbox(c);
+      if (b.x < 0 || b.y < 0 || b.x + b.w > st.w || b.y + b.h > st.d) add("warn", `${fdim(c).n}\u304C\u6577\u5730\u304B\u3089\u306F\u307F\u51FA\u3057\u3066\u3044\u307E\u3059`, "", { fi: 0, t: "furn", id: c.id });
+      if (p.floors[0].rooms.some((r) => isBuild(r) && !isOut(r) && r.type !== "\u30AC\u30EC\u30FC\u30B8" && overlap(r, b) > 0.05)) add("warn", `${fdim(c).n}\u304C\u5EFA\u7269\u306B\u91CD\u306A\u3063\u3066\u3044\u307E\u3059`, "", { fi: 0, t: "furn", id: c.id });
+      else if (b.x >= 0 && b.x + b.w <= st.w) {
+        const side = Math.min(b.x, st.w - (b.x + b.w));
+        if (side < 0.4 && b.w < 2.2) add("info", `${fdim(c).n}\u306E\u6A2A\u306E\u3059\u304D\u9593\u304C ${fmt(side, 2)}m`, "\u30C9\u30A2\u3092\u958B\u3051\u3066\u4E57\u308A\u964D\u308A\u3059\u308B\u306B\u306F\u3001\u8ECA\u306E\u6A2A\u306B60cm\u304F\u3089\u3044\u3042\u308B\u3068\u5B89\u5FC3\u3067\u3059\u3002");
+      }
+    }
+    const allF = p.floors.flatMap((f) => f.furn);
+    if (!allF.some((o) => o.kind === "fridge")) add("info", "\u51B7\u8535\u5EAB\u306E\u5834\u6240\u304C\u6C7A\u307E\u3063\u3066\u3044\u307E\u305B\u3093", "\u7F6E\u304D\u5834\u6240\u3068\u5E45\u3092\u6C7A\u3081\u3066\u304A\u304F\u3068\u3001\u30B3\u30F3\u30BB\u30F3\u30C8\u3084\u8CB7\u3044\u66FF\u3048\u6642\u306E\u30B5\u30A4\u30BA\u306E\u5931\u6557\u3092\u9632\u3052\u307E\u3059\u3002");
+    if (!allF.some((o) => o.kind === "washer")) add("info", "\u6D17\u6FEF\u6A5F\u306E\u5834\u6240\u304C\u6C7A\u307E\u3063\u3066\u3044\u307E\u305B\u3093", "\u9632\u6C34\u30D1\u30F3\u30FB\u6392\u6C34\u30FB\u30B3\u30F3\u30BB\u30F3\u30C8\u306E\u4F4D\u7F6E\u306B\u95A2\u308F\u308A\u307E\u3059\u3002");
+    add("info", "\u3053\u306E\u30A2\u30D7\u30EA\u3067\u78BA\u8A8D\u3057\u3066\u3044\u306A\u3044\u3053\u3068", "\u5317\u5074\u659C\u7DDA\u30FB\u9053\u8DEF\u659C\u7DDA\u30FB\u9AD8\u3055\u5236\u9650\u3001\u5730\u533A\u8A08\u753B\u30FB\u5EFA\u7BC9\u5354\u5B9A\u3001\u9632\u706B\u898F\u5236\u3001\u65E5\u5F71\u898F\u5236\u3001\u69CB\u9020\uFF08\u8010\u9707\u7B49\u7D1A\uFF09\u306F\u3001\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306B\u5FC5\u305A\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002");
+    const order = { ng: 0, warn: 1, info: 2, ok: 3 };
+    return out.sort((a, b) => order[a.lv] - order[b.lv]);
+  }
+  function furnIssues(p, fi) {
+    var _a, _b, _c;
+    const f = p.floors[fi];
+    const out = {};
+    const fs = f.furn.filter((o) => !["car", "carK", "bike"].includes(o.kind));
+    for (const o of fs) {
+      const b = fbox(o);
+      const room = f.rooms.find((r) => o.x >= r.x && o.x <= r.x + r.w && o.y >= r.y && o.y <= r.y + r.h);
+      if (!room) {
+        out[o.id] = `${fdim(o).n}\u304C\u90E8\u5C4B\u306E\u5916\u306B\u3042\u308A\u307E\u3059`;
+        continue;
+      }
+      if (overlap(b, room) < b.w * b.h - 5e-3) out[o.id] = `${fdim(o).n}\u304C\u90E8\u5C4B\u304B\u3089\u306F\u307F\u51FA\u3057\u3066\u3044\u307E\u3059`;
+    }
+    for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
+      if (overlap(fbox(fs[i]), fbox(fs[j])) > 0.02) {
+        out[_a = fs[j].id] || (out[_a] = `${fdim(fs[j]).n}\u3068${fdim(fs[i]).n}\u304C\u91CD\u306A\u3063\u3066\u3044\u307E\u3059`);
+        out[_b = fs[i].id] || (out[_b] = `${fdim(fs[i]).n}\u3068${fdim(fs[j]).n}\u304C\u91CD\u306A\u3063\u3066\u3044\u307E\u3059`);
+      }
+    }
+    for (const op of f.open) {
+      const sb2 = swingBox(op);
+      if (!sb2) continue;
+      const hit = fs.find((x) => overlap(fbox(x), sb2) > 0.02);
+      if (hit) out[_c = hit.id] || (out[_c] = `\u30C9\u30A2\u3092\u958B\u3051\u308B\u3068${fdim(hit).n}\u306B\u5F53\u305F\u308A\u307E\u3059`);
+    }
+    return out;
+  }
+  function planSVG(p, fi, o = {}) {
+    var _a, _b, _c, _d, _e;
+    const st = p.site, k = o.k || 30, fs = (o.fs || 12) / k, f = p.floors[fi];
+    const ns = 'vector-effect="non-scaling-stroke"';
+    let h = "";
+    h += `<rect x="0" y="0" width="${st.w}" height="${st.d}" fill="#f6f7f1" stroke="#a9bf8c" stroke-width="1.5" stroke-dasharray="6 4" ${ns}/>`;
+    if (o.grid !== false) {
+      let g = "";
+      for (let x = 0.91; x < st.w - 1e-6; x += 0.91) g += `M${r3(x)} 0V${st.d}`;
+      for (let y = 0.91; y < st.d - 1e-6; y += 0.91) g += `M0 ${r3(y)}H${st.w}`;
+      h += `<path d="${g}" stroke="#e6eadb" stroke-width="1" fill="none" ${ns}/>`;
+    }
+    h += `<rect x="-2" y="${st.d}" width="${st.w + 4}" height="${st.road}" fill="#e7e6ec"/>`;
+    h += `<text class="t" x="${st.w / 2}" y="${st.d + st.road / 2}" font-size="${fs}" fill="#6f6f6a" text-anchor="middle" dominant-baseline="central">\u524D\u9762\u9053\u8DEF \u5E45\u54E1 ${st.road}m\uFF08${esc(st.roadDir)}\uFF09</text>`;
+    const [sx, sy] = southVec(st.roadDir);
+    const nx = -sx, ny = -sy;
+    const ax = -0.9, ay = -0.9, al = 0.55;
+    h += `<g><circle cx="${ax}" cy="${ay}" r="${al}" fill="#fff" stroke="#888" stroke-width="1" ${ns}/><path d="M${ax + nx * al * 0.85} ${ay + ny * al * 0.85}L${ax - ny * al * 0.35} ${ay + nx * al * 0.35}L${ax + ny * al * 0.35} ${ay - nx * al * 0.35}Z" fill="#c0392b"/><text class="t" x="${ax + nx * al * 1.5}" y="${ay + ny * al * 1.5}" font-size="${fs}" font-weight="700" fill="#c0392b" text-anchor="middle" dominant-baseline="central">N</text></g>`;
+    h += `<text class="t" x="${st.w / 2}" y="${-0.35}" font-size="${fs}" fill="#5f7d42" text-anchor="middle" dominant-baseline="central">${fmm(st.w)}</text>`;
+    h += `<text class="t" transform="translate(${st.w + 0.4},${st.d / 2}) rotate(90)" font-size="${fs}" fill="#5f7d42" text-anchor="middle" dominant-baseline="central">${fmm(st.d)}</text>`;
+    if (o.under !== false && ((_a = f.under) == null ? void 0 : _a.src)) {
+      const u = f.under;
+      h += `<image href="${u.src}" x="${u.x}" y="${u.y}" width="${u.w}" height="${u.w * u.ar}" opacity="${(_b = u.op) != null ? _b : 0.5}" preserveAspectRatio="none" pointer-events="none"/>`;
+    }
+    if (o.ghost) {
+      const og = p.floors[1 - fi];
+      for (const r of og.rooms) h += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="#9a948a" stroke-dasharray="4 3" stroke-width="1" ${ns} pointer-events="none"/>`;
+    }
+    const selId = (_c = o.sel) == null ? void 0 : _c.id;
+    const dim = ((_d = f.under) == null ? void 0 : _d.src) && o.under !== false;
+    for (const r of f.rooms) {
+      const t = rt(r.type), on = selId === r.id, out = isOut(r);
+      h += `<g data-id="${r.id}" data-t="room"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${t.c}" fill-opacity="${dim ? 0.55 : 1}" stroke="${on ? "#f5b62a" : out ? "#9a98a8" : "#cfc6b4"}" stroke-width="${on ? 3 : out ? 1.2 : 0.6}" ${ns} ${r.type === "\u5439\u629C" || out ? 'stroke-dasharray="5 4"' : ""}/>`;
+      if (r.type === "\u5439\u629C") h += `<path d="M${r.x} ${r.y}L${r.x + r.w} ${r.y + r.h}M${r.x + r.w} ${r.y}L${r.x} ${r.y + r.h}" stroke="#c9c7d4" stroke-width="1" ${ns}/>`;
+      if (r.type === "\u968E\u6BB5") {
+        let sp = "";
+        const n = Math.max(2, Math.round(Math.max(r.w, r.h) / 0.23));
+        const ax2 = r.w >= r.h;
+        for (let i = 1; i < n; i++) sp += ax2 ? `M${r3(r.x + r.w * i / n)} ${r.y}V${r.y + r.h}` : `M${r.x} ${r3(r.y + r.h * i / n)}H${r.x + r.w}`;
+        h += `<path d="${sp}" stroke="#bfae92" stroke-width="0.8" ${ns}/>`;
+      }
+      h += `</g>`;
+    }
+    const segs = wallSegs(f.rooms.filter((r) => !isOut(r)));
+    let wp = "";
+    for (const s of segs) wp += s.dir === "h" ? `M${r3(s.s)} ${s.c}H${r3(s.e)}` : `M${s.c} ${r3(s.s)}V${r3(s.e)}`;
+    h += `<path d="${wp}" stroke="#1d1d22" stroke-width="${WT + 0.02}" stroke-linecap="square" fill="none" pointer-events="none"/>`;
+    for (const op of f.open) {
+      const d = odim(op), w = d.w, on = selId === op.id, s = op.flip ? -1 : 1;
+      const col = on ? "#e09a00" : "#55555f";
+      h += `<g data-id="${op.id}" data-t="open" transform="translate(${op.x},${op.y}) rotate(${op.rot || 0})">`;
+      h += `<rect x="${-w / 2}" y="${-WT / 2 - 0.03}" width="${w}" height="${WT + 0.06}" fill="#ffffff"/>`;
+      if (d.t === "win") {
+        h += `<rect x="${-w / 2}" y="${-WT / 2}" width="${w}" height="${WT}" fill="#ffffff" stroke="${on ? col : "#8a8a96"}" stroke-width="${on ? 2.5 : 1}" ${ns}/>`;
+        h += `<path d="M${-w / 2} 0H${w / 2}" stroke="#8a8a96" stroke-width="1" ${ns}/>`;
+        if (op.kind === "tall_window") h += `<path d="M${-w / 2} ${WT / 2 + 0.07}H${w / 2}" stroke="#8a8a96" stroke-width="1" stroke-dasharray="3 2" ${ns}/>`;
+      } else if (d.t === "slide") {
+        h += `<path d="M${-w / 2} ${-0.025}H${w * 0.15}M${-w * 0.15} ${0.025}H${w / 2}" stroke="${col}" stroke-width="${on ? 2.5 : 1.5}" ${ns}/>`;
+        h += `<rect x="${-w / 2}" y="${-WT / 2}" width="${w}" height="${WT}" fill="transparent"/>`;
+      } else {
+        h += `<path d="M${-w / 2} 0L${-w / 2} ${s * w}M${w / 2} 0A${w} ${w} 0 0 ${s > 0 ? 1 : 0} ${-w / 2} ${s * w}" fill="none" stroke="${col}" stroke-width="${on ? 2.5 : 1}" ${ns}/>`;
+        h += `<path d="M${-w / 2} 0L${w / 2} 0L${-w / 2} ${s * w}Z" fill="${on ? "rgba(245,182,42,.15)" : "rgba(0,0,0,.015)"}"/>`;
+      }
+      h += `</g>`;
+    }
+    const bad = o.interactive ? furnIssues(p, fi) : {};
+    if (o.furn !== false) for (const it of f.furn) {
+      const d = fdim(it), on = selId === it.id, ng = bad[it.id];
+      const lab = Math.min(d.w, d.d) * k > 24;
+      h += `<g data-id="${it.id}" data-t="furn" transform="translate(${it.x},${it.y}) rotate(${it.rot || 0})">`;
+      h += `<rect x="${-d.w / 2}" y="${-d.d / 2}" width="${d.w}" height="${d.d}" rx="${Math.min(0.06, Math.min(d.w, d.d) * 0.1)}" fill="${ng ? "url(#hatch)" : "#ffffff"}" stroke="${ng ? "#d63c34" : on ? "#f5b62a" : "#55555f"}" stroke-width="${on ? 3 : ng ? 2 : 1.2}" ${ns}/>`;
+      if (["sofa", "bed", "tv", "toilet", "car", "kitchen", "dining"].includes(d.s) || d.inv) h += `<path d="M${-d.w * 0.3} ${d.d / 2 - Math.min(0.08, d.d * 0.15)}H${d.w * 0.3}" stroke="#55555f" stroke-width="1.6" ${ns}/>`;
+      if (lab) h += `<text class="t" x="0" y="0" font-size="${Math.min(fs * 0.78, d.w * 0.9 / Math.max(1, [...d.n].length))}" font-weight="600" fill="#2b2b33" text-anchor="middle" dominant-baseline="central">${esc(d.n)}</text>`;
+      h += `</g>`;
+    }
+    for (const r of f.rooms) {
+      if (r.type === "\u5439\u629C" && Math.min(r.w, r.h) * k < 30) continue;
+      const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+      const j = r.w * r.h / JO;
+      const nm = String(r.name || "");
+      const len = [...nm].reduce((a, ch) => a + (/[\x00-\x7f]/.test(ch) ? 0.6 : 1), 0) || 1;
+      const f1 = Math.min(fs, r.w * 0.8 / len);
+      if (f1 < fs * 0.45) continue;
+      const two = isFloor(r) && r.h * k > 40 && r.w * k > 34;
+      const bw = Math.max(len * f1, two ? 4 * fs * 0.82 : 0) + fs * 0.9, bh = two ? fs * 2.6 : fs * 1.6;
+      h += `<rect x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx="${fs * 0.4}" fill="#ffffff" fill-opacity=".85" pointer-events="none"/>`;
+      if (two) {
+        h += `<text class="t" x="${cx}" y="${cy - fs * 0.6}" font-size="${f1}" font-weight="700" fill="#1d1d22" text-anchor="middle" dominant-baseline="central">${esc(nm)}</text>`;
+        h += `<text class="t" x="${cx}" y="${cy + fs * 0.65}" font-size="${fs * 0.88}" fill="#3a3a44" text-anchor="middle" dominant-baseline="central">${fmt(j)}\u5E16</text>`;
+      } else h += `<text class="t" x="${cx}" y="${cy}" font-size="${f1}" font-weight="600" fill="#3a3a44" text-anchor="middle" dominant-baseline="central">${esc(nm)}</text>`;
+    }
+    if (o.sel && o.interactive) {
+      const it = (_e = f[{ room: "rooms", furn: "furn", open: "open" }[o.sel.t]]) == null ? void 0 : _e.find((x) => x.id === o.sel.id);
+      if (it && o.sel.t === "room") {
+        const hs = 18 / k;
+        h += `<text class="t" x="${it.x + it.w / 2}" y="${it.y - fs * 0.9}" font-size="${fs * 0.95}" font-weight="800" fill="#b07800" text-anchor="middle" dominant-baseline="central">${fmm(it.w)}</text>`;
+        h += `<text class="t" transform="translate(${it.x - fs * 0.9},${it.y + it.h / 2}) rotate(-90)" font-size="${fs * 0.95}" font-weight="800" fill="#b07800" text-anchor="middle" dominant-baseline="central">${fmm(it.h)}</text>`;
+        for (const [hx, hy, hn] of [[it.x + it.w, it.y + it.h, "br"], [it.x, it.y, "tl"], [it.x + it.w, it.y, "tr"], [it.x, it.y + it.h, "bl"]])
+          h += `<circle data-id="${it.id}" data-t="room" data-h="${hn}" cx="${hx}" cy="${hy}" r="${hs / 2}" fill="#f5b62a" stroke="#fff" stroke-width="2" ${ns}/>`;
+      }
+      if (it && o.sel.t === "furn") {
+        const b = fbox(it);
+        const room = f.rooms.find((r) => it.x >= r.x && it.x <= r.x + r.w && it.y >= r.y && it.y <= r.y + r.h);
+        if (room) {
+          const badge = (x1, y1, x2, y2, v) => {
+            if (v < 0.01) return "";
+            const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, t = String(Math.round(v * 100)), bw = (t.length * 0.62 + 1.2) * fs * 0.9, bh = fs * 1.35;
+            return `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#1d1d22" stroke-width="1.2" ${ns}/><rect x="${mx - bw / 2}" y="${my - bh / 2}" width="${bw}" height="${bh}" rx="${bh / 2}" fill="#f5b62a" pointer-events="none"/><text class="t" x="${mx}" y="${my}" font-size="${fs * 0.9}" font-weight="800" fill="#1d1d22" text-anchor="middle" dominant-baseline="central">${t}</text>`;
+          };
+          const cy = it.y, cx = it.x;
+          h += badge(room.x, cy, b.x, cy, b.x - room.x);
+          h += badge(b.x + b.w, cy, room.x + room.w, cy, room.x + room.w - (b.x + b.w));
+          h += badge(cx, room.y, cx, b.y, b.y - room.y);
+          h += badge(cx, b.y + b.h, cx, room.y + room.h, room.y + room.h - (b.y + b.h));
+        }
+      }
+    }
+    if (calib == null ? void 0 : calib.pts) for (const q of calib.pts) h += `<circle cx="${q.x}" cy="${q.y}" r="${6 / k}" fill="#c0392b" stroke="#fff" stroke-width="2" ${ns}/>`;
+    return h;
+  }
+  var svg = $("#plan");
+  var world = $("#world");
+  var V = { k: 30, tx: 20, ty: 20, fitted: false };
+  function renderPlan() {
+    world.setAttribute("transform", `translate(${V.tx},${V.ty}) scale(${V.k})`);
+    world.innerHTML = planSVG(P, cur, { k: V.k, sel, ghost, interactive: true, furn: showFurn });
+    renderWarn();
+    renderAct();
+  }
+  function renderWarn() {
+    const bad = furnIssues(P, cur);
+    const el = $("#warnPill");
+    const msg = (sel == null ? void 0 : sel.t) === "furn" && bad[sel.id] || Object.values(bad)[0];
+    if (!msg) {
+      el.classList.add("hidden");
+      return;
+    }
+    const n = Object.keys(bad).length;
+    el.textContent = `\u26A0 ${msg}${n > 1 && !((sel == null ? void 0 : sel.t) === "furn" && bad[sel.id]) ? `\uFF08\u307B\u304B${n - 1}\u4EF6\uFF09` : ""}`;
+    el.classList.remove("hidden");
+  }
+  function renderAct() {
+    const el = $("#actbar");
+    const o = getSel();
+    if (!o || (drag == null ? void 0 : drag.moved)) {
+      el.classList.add("hidden");
+      return;
+    }
+    const b = (a, t, c = "") => `<button data-ac="${a}" class="${c}">${t}</button>`;
+    el.innerHTML = sel.t === "furn" ? b("rot", "\u21BB \u56DE\u8EE2") + b("edit", "\u270E \u7DE8\u96C6") + b("dup", "\u8907\u88FD") + b("del", "\u5916\u3059", "del") : sel.t === "room" ? b("redit", "\u270E \u540D\u524D\u30FB\u5BF8\u6CD5") + b("dup", "\u8907\u88FD") + b("del", "\u524A\u9664", "del") : b("flip", "\u21C4 \u5411\u304D") + b("redit", "\u270E \u5BF8\u6CD5") + b("del", "\u524A\u9664", "del");
+    el.classList.remove("hidden");
+    $$("[data-ac]", el).forEach((x) => x.onclick = (e) => {
+      e.stopPropagation();
+      const a = x.dataset.ac;
+      if (a === "edit") openEditor({ place: o.id });
+      else if (a === "redit") showSheet("sel");
+      else if (a === "del" && sel.t === "furn") {
+        commit();
+        F().furn.splice(F().furn.indexOf(o), 1);
+        sel = null;
+        changed();
+        toast("\u65B0\u5C45\u304B\u3089\u5916\u3057\u307E\u3057\u305F\uFF08\u6301\u3061\u7269\u306B\u306F\u6B8B\u3063\u3066\u3044\u307E\u3059\uFF09");
+      } else selAction(a);
+    });
+  }
+  function fit() {
+    const b = svg.getBoundingClientRect();
+    if (!b.width || !b.height) return;
+    const st = P.site;
+    const x0 = -1.7, y0 = -1.7, x1 = st.w + 1, y1 = st.d + st.road + 0.3;
+    V.k = Math.min(b.width / (x1 - x0), b.height / (y1 - y0));
+    V.tx = (b.width - (x1 - x0) * V.k) / 2 - x0 * V.k;
+    V.ty = (b.height - (y1 - y0) * V.k) / 2 - y0 * V.k;
+    V.fitted = true;
+    renderPlan();
+  }
+  function zoomAt(cx, cy, f) {
+    const b = svg.getBoundingClientRect();
+    const sx = cx - b.left, sy = cy - b.top;
+    const wx = (sx - V.tx) / V.k, wy = (sy - V.ty) / V.k;
+    V.k = clamp(V.k * f, 4, 400);
+    V.tx = sx - wx * V.k;
+    V.ty = sy - wy * V.k;
+    renderPlan();
+  }
+  var wpt = (e) => {
+    const b = svg.getBoundingClientRect();
+    return { x: (e.clientX - b.left - V.tx) / V.k, y: (e.clientY - b.top - V.ty) / V.k };
+  };
+  var ptrs = /* @__PURE__ */ new Map();
+  var drag = null;
+  var pinch = null;
+  function snapOpening(o, p) {
+    const d = odim(o);
+    const segs = wallSegs(F().rooms.filter((r) => !isOut(r)));
+    let best = null;
+    for (const s of segs) {
+      const hz = s.dir === "h", along = hz ? p.x : p.y, perp = hz ? p.y : p.x;
+      const a = clamp(along, s.s + Math.min(d.w / 2, (s.e - s.s) / 2), s.e - Math.min(d.w / 2, (s.e - s.s) / 2));
+      const dist = Math.hypot(along - a, perp - s.c);
+      if (!best || dist < best.dist) best = { s, a, dist };
+    }
+    if (best && best.dist < 0.6) {
+      const hz = best.s.dir === "h";
+      const a = snapTo(best.a, 0.05);
+      o.rot = hz ? 0 : 90;
+      if (hz) {
+        o.x = a;
+        o.y = best.s.c;
+      } else {
+        o.y = a;
+        o.x = best.s.c;
+      }
+    } else {
+      o.x = snapTo(p.x, 0.05);
+      o.y = snapTo(p.y, 0.05);
+    }
+  }
+  svg.addEventListener("pointerdown", (e) => {
+    try {
+      svg.setPointerCapture(e.pointerId);
+    } catch (_) {
+    }
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 2) {
+      drag = null;
+      const [a, b] = [...ptrs.values()];
+      const r = svg.getBoundingClientRect();
+      const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+      pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, k0: V.k, wx: (mx - V.tx) / V.k, wy: (my - V.ty) / V.k };
+      return;
+    }
+    const p = wpt(e);
+    if (calib) {
+      calibPoint(p);
+      return;
+    }
+    const el = e.target.closest("[data-id]");
+    if (el) {
+      const was = (sel == null ? void 0 : sel.id) === el.dataset.id;
+      sel = { t: el.dataset.t, id: el.dataset.id };
+      const o = getSel();
+      if (!o) {
+        sel = null;
+        return;
+      }
+      drag = { mode: el.dataset.h ? "resize" : "move", h: el.dataset.h, o, p0: p, orig: { ...o }, snap: JSON.stringify(P), moved: false, was };
+      renderPlan();
+      renderSel();
+    } else {
+      const u = F().under;
+      if (underMove && (u == null ? void 0 : u.src)) drag = { mode: "under", p0: p, orig: { ...u }, snap: JSON.stringify(P), moved: false };
+      else {
+        if (sel) {
+          sel = null;
+          renderPlan();
+          renderSel();
+        }
+        drag = { mode: "pan", sx: e.clientX, sy: e.clientY, tx: V.tx, ty: V.ty };
+      }
+    }
+  });
+  svg.addEventListener("pointermove", (e) => {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && ptrs.size >= 2) {
+      const [a, b] = [...ptrs.values()];
+      const r = svg.getBoundingClientRect();
+      V.k = clamp(pinch.k0 * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0, 4, 400);
+      const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+      V.tx = mx - pinch.wx * V.k;
+      V.ty = my - pinch.wy * V.k;
+      renderPlan();
+      return;
+    }
+    if (!drag) return;
+    if (drag.mode === "pan") {
+      V.tx = drag.tx + e.clientX - drag.sx;
+      V.ty = drag.ty + e.clientY - drag.sy;
+      renderPlan();
+      return;
+    }
+    const p = wpt(e), dx = p.x - drag.p0.x, dy = p.y - drag.p0.y;
+    if (!drag.moved && Math.hypot(dx, dy) * V.k < 5) return;
+    if (!drag.moved) {
+      hist.push(drag.snap);
+      fut = [];
+      updUndo();
+      drag.moved = true;
+    }
+    const o = drag.o, O = drag.orig;
+    if (drag.mode === "under") {
+      const u = F().under;
+      u.x = r3(O.x + dx);
+      u.y = r3(O.y + dy);
+      renderPlan();
+      return;
+    }
+    const gs = snapOn ? MOD : 0.01;
+    if (drag.mode === "move") {
+      if (sel.t === "room") {
+        o.x = snapTo(O.x + dx, gs);
+        o.y = snapTo(O.y + dy, gs);
+      } else if (sel.t === "furn") {
+        const fsn = snapOn ? 0.05 : 0.01;
+        o.x = snapTo(O.x + dx, fsn);
+        o.y = snapTo(O.y + dy, fsn);
+      } else snapOpening(o, { x: O.x + dx, y: O.y + dy });
+    } else {
+      const hn = drag.h;
+      let x0 = O.x, y0 = O.y, x1 = O.x + O.w, y1 = O.y + O.h;
+      if (hn.includes("l")) x0 = Math.min(snapTo(O.x + dx, gs), x1 - gs);
+      else x1 = Math.max(snapTo(x1 + dx, gs), x0 + gs);
+      if (hn.includes("t")) y0 = Math.min(snapTo(O.y + dy, gs), y1 - gs);
+      else y1 = Math.max(snapTo(y1 + dy, gs), y0 + gs);
+      o.x = r3(x0);
+      o.y = r3(y0);
+      o.w = r3(x1 - x0);
+      o.h = r3(y1 - y0);
+    }
+    renderPlan();
+    renderChips();
+  });
+  function endPtr(e) {
+    ptrs.delete(e.pointerId);
+    if (ptrs.size < 2) pinch = null;
+    if (ptrs.size === 0) {
+      const d = drag;
+      drag = null;
+      if (d == null ? void 0 : d.moved) changed();
+      else if (d && d.was && d.mode === "move" && (sel == null ? void 0 : sel.t) === "furn") openEditor({ place: sel.id });
+      else renderAct();
+    }
+  }
+  svg.addEventListener("pointerup", endPtr);
+  svg.addEventListener("pointercancel", endPtr);
+  svg.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.01));
+    else {
+      V.tx -= e.deltaX;
+      V.ty -= e.deltaY;
+      renderPlan();
+    }
+  }, { passive: false });
+  new ResizeObserver(() => {
+    if (view === "plan") {
+      if (!V.fitted) fit();
+      else renderPlan();
+    }
+  }).observe(svg);
+  function startCalib() {
+    var _a;
+    if (!((_a = F().under) == null ? void 0 : _a.src)) return toast("\u5148\u306B\u4E0B\u7D75\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u304F\u3060\u3055\u3044");
+    calib = { pts: [] };
+    setView("plan");
+    showCalib("\u4E0B\u7D75\u306E\u4E0A\u3067\u3001\u9577\u3055\u304C\u308F\u304B\u308B2\u70B9\u3092\u30BF\u30C3\u30D7\uFF081\u70B9\u76EE\uFF09");
+  }
+  function showCalib(msg) {
+    const c = $("#calib");
+    c.innerHTML = `<span>${msg}</span><button id="calibX">\u3084\u3081\u308B</button>`;
+    c.classList.remove("hidden");
+    $("#calibX").onclick = endCalib;
+  }
+  function endCalib() {
+    calib = null;
+    $("#calib").classList.add("hidden");
+    renderPlan();
+  }
+  function calibPoint(p) {
+    calib.pts.push(p);
+    renderPlan();
+    if (calib.pts.length === 1) {
+      showCalib("2\u70B9\u76EE\u3092\u30BF\u30C3\u30D7");
+      return;
+    }
+    const [a, b] = calib.pts;
+    const dist = Math.hypot(b.x - a.x, b.y - a.y);
+    setTimeout(() => {
+      const v = prompt("2\u70B9\u306E\u9593\u306E\u672C\u5F53\u306E\u9577\u3055\u306F\uFF1F\uFF08mm\uFF09\n\u4F8B\uFF1A\u5BF8\u6CD5\u7DDA\u306B 3640 \u3068\u66F8\u3044\u3066\u3042\u308C\u3070 3640", "3640");
+      const real = +String(v != null ? v : "").replace(/[^\d.]/g, "") / 1e3;
+      if (real > 0 && dist > 0.01) {
+        commit();
+        const u = F().under;
+        const f = real / dist;
+        u.x = r3(a.x - (a.x - u.x) * f);
+        u.y = r3(a.y - (a.y - u.y) * f);
+        u.w = r3(u.w * f);
+        changed();
+        toast("\u4E0B\u7D75\u306E\u7E2E\u5C3A\u3092\u5408\u308F\u305B\u307E\u3057\u305F\u3002\u300C\u4F4D\u7F6E\u3092\u52D5\u304B\u3059\u300D\u3067\u5EFA\u7269\u306E\u4F4D\u7F6E\u306B\u5408\u308F\u305B\u3066\u304F\u3060\u3055\u3044");
+      }
+      endCalib();
+    }, 50);
+  }
+  function showSheet(n) {
+    $$(".stabs button[data-s]").forEach((b) => b.classList.toggle("on", b.dataset.s === n));
+    $$(".spane").forEach((p) => p.classList.toggle("on", p.id === "s-" + n));
+    $("#sheet").classList.remove("min");
+    $("#grip").textContent = "\u25BE";
+    if (n === "under") renderUnder();
+    if (n === "tray") renderTray();
+  }
+  function viewCenter() {
+    const b = svg.getBoundingClientRect();
+    return { x: (b.width / 2 - V.tx) / V.k, y: (b.height / 2 - V.ty) / V.k };
+  }
+  function addRoom(type) {
+    commit();
+    const t = rt(type), c = viewCenter();
+    const r = { id: uid(), type, name: type, x: snapTo(c.x - t.w / 2, MOD), y: snapTo(c.y - t.h / 2, MOD), w: t.w, h: t.h };
+    F().rooms.push(r);
+    sel = { t: "room", id: r.id };
+    changed();
+    showSheet("sel");
+  }
+  function addFurn(kind) {
+    var _a;
+    const custom = String(kind).startsWith("custom:") ? kind.slice(7) : null;
+    const k = fdef(kind) || FURN.other;
+    const inv = newInv({ kind: custom ? ((_a = TYPES.find((t) => {
+      var _a2;
+      return t[1] === ((_a2 = CUSTOM[custom]) == null ? void 0 : _a2.category);
+    })) == null ? void 0 : _a[0]) || "other" : kind, name: k.n, w: k.w, d: k.d, h: k.h, sort: "\u672A\u5B9A", model: custom || void 0 });
+    placeInv(inv.id);
+  }
+  function newInv(o) {
+    const it = { id: uid(), kind: "other", name: "", w: 0.8, d: 0.4, h: 0.8, sort: "\u672A\u5B9A", owner: "\u5171\u6709", memo: "", photo: "", updated: Date.now(), ...o };
+    DB.inv[it.id] = it;
+    INV[it.id] = it;
+    saveDB();
+    pushInv(it.id);
+    return it;
+  }
+  function placedIn(p, invId) {
+    for (let fi = 0; fi < p.floors.length; fi++) {
+      const o = p.floors[fi].furn.find((x) => x.inv === invId);
+      if (o) return { fi, o };
+    }
+    return null;
+  }
+  function placeInv(invId, pt) {
+    const it = INV[invId];
+    if (!it) return;
+    const c = pt || viewCenter();
+    commit();
+    const o = { id: uid(), inv: invId, kind: it.kind, x: snapTo(c.x, 0.05), y: snapTo(c.y, 0.05), rot: 0 };
+    F().furn.push(o);
+    sel = { t: "furn", id: o.id };
+    if (!showFurn) toggleFurn();
+    changed();
+    if (view !== "plan") setView("plan");
+  }
+  function addOpen(kind) {
+    commit();
+    const c = viewCenter();
+    const it = { id: uid(), kind, x: c.x, y: c.y, rot: 0, flip: false };
+    snapOpening(it, c);
+    F().open.push(it);
+    sel = { t: "open", id: it.id };
+    changed();
+    showSheet("sel");
+  }
+  function renderPickers() {
+    $("#s-room").innerHTML = `<div class="pick">${RT_GROUPS.map(([g, ts]) => `<h4>${g}</h4>` + ts.map((t) => `<button data-room="${t}"><span><i style="background:${RT[t].c}"></i>${t}</span><small>${fmt(RT[t].w * RT[t].h / JO)}\u5E16 ${fmm(RT[t].w)}\xD7${fmm(RT[t].h)}</small></button>`).join("")).join("")}</div>
+  <p class="hint">\u8FFD\u52A0\u3059\u308B\u3068\u753B\u9762\u306E\u771F\u3093\u4E2D\u306B\u7F6E\u304B\u308C\u307E\u3059\u3002\u30C9\u30E9\u30C3\u30B0\u3067\u79FB\u52D5\u3001\u89D2\u306E\u25CF\u3067\u5927\u304D\u3055\u3092\u5909\u3048\u307E\u3059\u3002\u7A7A\u3044\u3066\u3044\u308B\u6240\u3092\u30C9\u30E9\u30C3\u30B0\u3067\u753B\u9762\u79FB\u52D5\u30012\u672C\u6307\uFF08Mac\u306F\u30D4\u30F3\u30C1\uFF09\u3067\u62E1\u5927\u7E2E\u5C0F\u3002</p>`;
+    $("#s-open").innerHTML = `<div class="pick">${Object.entries(OPEN).map(([k, o]) => `<button data-open="${k}"><span>${o.n}</span><small>\u5E45 ${fmm(o.w)}${o.t === "win" ? `\u30FB\u9AD8\u3055 ${fmm(o.sill)}\u301C${fmm(o.head)}` : ""}</small></button>`).join("")}</div>
+  <p class="hint">\u58C1\u306E\u8FD1\u304F\u306B\u52D5\u304B\u3059\u3068\u3001\u81EA\u52D5\u3067\u58C1\u306B\u304F\u3063\u3064\u3044\u3066\u5411\u304D\u3082\u305D\u308D\u3044\u307E\u3059\u3002\u7A93\u306F3D\u3067\u672C\u5F53\u306B\u7A74\u304C\u3042\u304D\u3001\u63A1\u5149\u30C1\u30A7\u30C3\u30AF\uFF08\u5E8A\u9762\u7A4D\u306E1/7\uFF09\u306B\u3082\u4F7F\u308F\u308C\u307E\u3059\u3002</p>`;
+    renderFurnPane();
+  }
+  function renderFurnPane() {
+    var _a;
+    const groups = {};
+    for (const [k, f] of Object.entries(FURN)) (groups[_a = f.g] || (groups[_a] = [])).push([k, f]);
+    const mine = Object.entries(CUSTOM);
+    $("#s-furn").innerHTML = `
+  <div class="pick"><h4>\u308F\u304C\u5BB6\u306E\u5BB6\u5177\uFF08\u5199\u771F\u304B\u30893D\uFF09</h4>
+    <button id="mkFurn" style="border-color:var(--acc);color:var(--acc)"><span>\u{1F4F7}\uFF0B \u5199\u771F\u304B\u3089\u5BB6\u5177\u3092\u3064\u304F\u308B</span><small>AI\u304C\u5927\u304D\u3055\u3068\u5F62\u3092\u8AAD\u307F\u53D6\u308A\u307E\u3059</small></button>
+    ${mine.map(([id, c]) => `<button data-furn="custom:${id}" style="flex-direction:row;align-items:center;gap:6px">${c.thumb ? `<img src="${c.thumb}" style="width:34px;height:34px;border-radius:6px;object-fit:cover">` : ""}<span style="display:flex;flex-direction:column"><span>${esc(c.name)}</span><small>${fmm(c.w)}\xD7${fmm(c.d)}</small></span></button>`).join("")}
+  ${Object.entries(groups).map(([g, list]) => `<h4>${g}</h4>` + list.map(([k, f]) => `<button data-furn="${k}">${iconSvg(iconOf(k))}<span>${f.n}</span><small>${Math.round(f.w * 100)} \xD7 ${Math.round(f.d * 100)}</small></button>`).join("")).join("")}</div>
+  <p class="hint">\u8FFD\u52A0\u3057\u305F\u5BB6\u5177\u306F\u300C\u6301\u3061\u7269\u300D\u306B\u3082\u5165\u308A\u307E\u3059\u3002\u7F6E\u3044\u305F\u5BB6\u5177\u3092\u3082\u3046\u4E00\u5EA6\u30BF\u30C3\u30D7\u3059\u308B\u3068\u300C\u5BB6\u5177\u3092\u7DE8\u96C6\u300D\u304C\u958B\u304D\u307E\u3059\u3002</p>`;
+    $("#mkFurn").onclick = () => makeFurnFlow();
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-room],[data-furn],[data-open]");
+    if (!b) return;
+    if (b.dataset.room) addRoom(b.dataset.room);
+    else if (b.dataset.furn) addFurn(b.dataset.furn);
+    else addOpen(b.dataset.open);
+  });
+  function renderSel() {
+    var _a;
+    const box = $("#s-sel"), o = getSel();
+    if (!o) {
+      box.innerHTML = `<p class="hint">\u56F3\u306E\u90E8\u5C4B\u30FB\u7A93\u30FB\u30C9\u30A2\u30FB\u5BB6\u5177\u3092\u30BF\u30C3\u30D7\u3059\u308B\u3068\u3001\u3053\u3053\u3067\u540D\u524D\u3084\u5927\u304D\u3055\u3092\u6570\u5B57\u3067\u5909\u3048\u3089\u308C\u307E\u3059\u3002</p>`;
+      return;
+    }
+    const st = P.site;
+    if (sel.t === "room") {
+      const area = o.w * o.h;
+      box.innerHTML = `
+      <div class="row2"><div><label>\u7A2E\u985E</label><select data-f="type">${Object.keys(RT).map((t) => `<option ${t === o.type ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div><label>\u540D\u524D</label><input data-f="name" value="${esc(o.name)}"></div></div>
+      <div class="row2"><div><label>\u6A2A (mm)</label><input type="number" inputmode="numeric" step="455" data-f="w" data-mm value="${mm(o.w)}"></div><div><label>\u7E26 (mm)</label><input type="number" inputmode="numeric" step="455" data-f="h" data-mm value="${mm(o.h)}"></div></div>
+      <div class="row2"><div><label>\u5DE6\u304B\u3089\u306E\u4F4D\u7F6E (mm)</label><input type="number" inputmode="numeric" step="455" data-f="x" data-mm value="${mm(o.x)}"></div><div><label>\u4E0A\u304B\u3089\u306E\u4F4D\u7F6E (mm)</label><input type="number" inputmode="numeric" step="455" data-f="y" data-mm value="${mm(o.y)}"></div></div>
+      <div class="info">${fmt(area, 2)}\u33A1 \u30FB ${fmt(area / JO)}\u5E16 \u30FB ${fmt(area / TSUBO, 2)}\u576A${isFloor(o) ? "" : "\uFF08\u5EF6\u5E8A\u9762\u7A4D\u306B\u5165\u308A\u307E\u305B\u3093\uFF09"}</div>
+      <div class="sub">\u6577\u5730\u306E\u7AEF\u307E\u3067\uFF1A\u5DE6 ${fmt(o.x, 2)}m \uFF0F \u4E0A ${fmt(o.y, 2)}m \uFF0F \u53F3 ${fmt(st.w - o.x - o.w, 2)}m \uFF0F \u9053\u8DEF\u5074 ${fmt(st.d - o.y - o.h, 2)}m</div>
+      <div class="btns"><button class="btn" data-a="dup">\u8907\u88FD</button><button class="btn" data-a="copy">${cur ? "1F" : "2F"}\u306B\u3082\u30B3\u30D4\u30FC</button><button class="btn" data-a="move">${cur ? "1F" : "2F"}\u3078\u79FB\u3059</button><button class="btn danger" data-a="del">\u524A\u9664</button></div>
+      ${isFloor(o) && !["\u5ECA\u4E0B", "\u30DB\u30FC\u30EB", "\u968E\u6BB5", "\u5439\u629C"].includes(o.type) ? `<div class="btns"><button class="btn" id="aiFurnRoom">\u{1F916} \u3053\u306E\u90E8\u5C4B\u306BAI\u3067\u5BB6\u5177\u3092\u7F6E\u304F</button><button class="btn" id="walkRoom">\u{1F6B6} \u3053\u306E\u90E8\u5C4B\u30923D\u3067\u6B69\u304F</button></div>` : ""}`;
+    } else if (sel.t === "furn") {
+      const d = fdim(o);
+      box.innerHTML = `
+      <div class="row2"><div><label>\u540D\u524D</label><input data-f="name" value="${esc(d.n)}"></div><div><label>\u7A2E\u985E</label><input value="${esc(((_a = fdef(o.kind)) == null ? void 0 : _a.n) || "")}" disabled></div></div>
+      <div class="row3"><div><label>\u5E45 (mm)</label><input type="number" inputmode="numeric" data-f="w" data-mm value="${mm(d.w)}"></div><div><label>\u5965\u884C (mm)</label><input type="number" inputmode="numeric" data-f="d" data-mm value="${mm(d.d)}"></div><div><label>\u9AD8\u3055 (mm)</label><input type="number" inputmode="numeric" data-f="h" data-mm value="${mm(d.h)}"></div></div>
+      <div class="btns"><button class="btn pri" data-a="rot">\u21BB 90\xB0\u56DE\u8EE2</button><button class="btn" data-a="dup">\u8907\u88FD</button><button class="btn" data-a="move">${cur ? "1F" : "2F"}\u3078\u79FB\u3059</button><button class="btn danger" data-a="del">\u524A\u9664</button></div>
+      ${String(o.kind).startsWith("custom:") ? `<p class="hint">\u5199\u771F\u304B\u3089\u4F5C\u3063\u305F\u5BB6\u5177\u3067\u3059\u3002</p><button class="btn danger" id="delCustom">\u3053\u306E\u5BB6\u5177\u3092\u300C\u308F\u304C\u5BB6\u306E\u5BB6\u5177\u300D\u304B\u3089\u6D88\u3059</button>` : ""}`;
+    } else {
+      const d = odim(o);
+      box.innerHTML = `
+      <div class="row2"><div><label>\u7A2E\u985E</label><select data-f="kind">${Object.entries(OPEN).map(([k, v]) => `<option value="${k}" ${k === o.kind ? "selected" : ""}>${v.n}</option>`).join("")}</select></div><div><label>\u5E45 (mm)</label><input type="number" inputmode="numeric" step="50" data-f="w" data-mm value="${mm(d.w)}"></div></div>
+      ${d.t === "win" ? `<div class="row2"><div><label>\u5E8A\u304B\u3089\u7A93\u306E\u4E0B\u307E\u3067 (mm)</label><input type="number" inputmode="numeric" step="50" data-f="sill" data-mm value="${mm(d.sill)}"></div><div><label>\u5E8A\u304B\u3089\u7A93\u306E\u4E0A\u307E\u3067 (mm)</label><input type="number" inputmode="numeric" step="50" data-f="head" data-mm value="${mm(d.head)}"></div></div><div class="sub">\u7A93\u306E\u9762\u7A4D ${fmt(d.w * (d.head - d.sill), 2)}\u33A1</div>` : ""}
+      <div class="btns">${d.t === "door" ? `<button class="btn pri" data-a="flip">\u958B\u304F\u5411\u304D\u3092\u53CD\u8EE2</button>` : ""}<button class="btn" data-a="dup">\u8907\u88FD</button><button class="btn danger" data-a="del">\u524A\u9664</button></div>`;
+    }
+    $$("[data-f]", box).forEach((inp) => {
+      inp.onchange = () => {
+        const f = inp.dataset.f;
+        let v = inp.value;
+        if (inp.dataset.mm !== void 0) {
+          v = +v / 1e3;
+          if (!(v >= 0) || ["w", "h", "d"].includes(f) && v <= 0) {
+            renderSel();
+            return;
+          }
+          v = r3(v);
+        }
+        commit();
+        if (sel.t === "room" && f === "type" && (o.name === o.type || !o.name)) o.name = v;
+        if (sel.t === "open" && f === "kind") {
+          delete o.w;
+          delete o.sill;
+          delete o.head;
+        }
+        o[f] = v;
+        changed();
+      };
+    });
+    $$("[data-a]", box).forEach((b) => b.onclick = () => selAction(b.dataset.a));
+    const dc = $("#delCustom", box);
+    if (dc) dc.onclick = () => delCustom(o.kind.slice(7));
+    const af = $("#aiFurnRoom", box);
+    if (af) af.onclick = () => doFurnish(`${cur + 1}F \u306E\u300C${o.name}\u300D`);
+    const wr = $("#walkRoom", box);
+    if (wr) wr.onclick = () => {
+      const fi = cur, id = o.id;
+      setView("3d");
+      setTimeout(() => {
+        if (V3) {
+          $("#eyeSel").value = `${fi}:${id}`;
+          startWalk(fi, id);
+        }
+      }, 120);
+    };
+  }
+  function selAction(a) {
+    const o = getSel();
+    if (!o) return;
+    commit();
+    const list = listOf(sel.t);
+    if (a === "del") {
+      list.splice(list.indexOf(o), 1);
+      sel = null;
+    } else if (a === "dup") {
+      const c = { ...o, id: uid() };
+      if (sel.t === "room") c.x = r3(o.x + o.w);
+      else {
+        c.x = r3(o.x + 0.3);
+        c.y = r3(o.y + 0.3);
+      }
+      list.push(c);
+      sel = { t: sel.t, id: c.id };
+    } else if (a === "copy") {
+      P.floors[1 - cur].rooms.push({ ...o, id: uid() });
+      toast(`${cur ? "1F" : "2F"}\u306B\u3082\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F`);
+    } else if (a === "move") {
+      list.splice(list.indexOf(o), 1);
+      P.floors[1 - cur][{ room: "rooms", furn: "furn", open: "open" }[sel.t]].push(o);
+      setFloor(1 - cur);
+      sel = { t: sel.t, id: o.id };
+    } else if (a === "rot") o.rot = ((o.rot || 0) + 90) % 360;
+    else if (a === "flip") o.flip = !o.flip;
+    changed();
+  }
+  function renderUnder() {
+    var _a;
+    const u = F().under;
+    const box = $("#s-under");
+    box.innerHTML = `
+    <p class="hint">\u9593\u53D6\u308A\u56F3\u306E\u5199\u771F\u30FBPDF\u30FB\u30B9\u30AF\u30B7\u30E7\u3092\u3001${cur + 1}F\u306E\u4E0B\u306B\u8584\u304F\u6577\u3044\u3066\u3001\u306A\u305E\u308B\u3088\u3046\u306B\u90E8\u5C4B\u3092\u7F6E\u3051\u307E\u3059\uFF08AI\u306A\u3057\u3067\u4F7F\u3048\u307E\u3059\uFF09\u3002</p>
+    <label class="drop"><input type="file" id="underIn" accept="image/*,application/pdf">\u{1F4C4} ${(u == null ? void 0 : u.src) ? "\u5225\u306E\u4E0B\u7D75\u306B\u66FF\u3048\u308B" : "\u4E0B\u7D75\u3092\u9078\u3076\uFF08\u5199\u771F\u30FBPDF\uFF09"}</label>
+    ${(u == null ? void 0 : u.src) ? `
+      <div class="btns"><button class="btn pri" id="calibBtn">2\u70B9\u3067\u7E2E\u5C3A\u3092\u5408\u308F\u305B\u308B</button><button class="btn ${underMove ? "pri" : ""}" id="umBtn">${underMove ? "\u2713 \u4E0B\u7D75\u3092\u52D5\u304B\u3057\u4E2D" : "\u4F4D\u7F6E\u3092\u52D5\u304B\u3059"}</button><button class="btn danger" id="udel">\u4E0B\u7D75\u3092\u6D88\u3059</button></div>
+      <div class="row" style="margin-top:10px"><label>\u6FC3\u3055</label><input type="range" id="uop" min="0.1" max="1" step="0.05" value="${(_a = u.op) != null ? _a : 0.5}"></div>
+      <p class="hint">\u2460 \u5BF8\u6CD5\u304C\u308F\u304B\u308B2\u70B9\uFF08\u4F8B\uFF1A\u5EFA\u7269\u306E\u7AEF\u304B\u3089\u7AEF\uFF09\u3092\u30BF\u30C3\u30D7\u3057\u3066\u9577\u3055\u3092\u5165\u308C\u308B \u2192 \u2461 \u300C\u4F4D\u7F6E\u3092\u52D5\u304B\u3059\u300D\u3092\u30AA\u30F3\u306B\u3057\u3066\u5EFA\u7269\u306B\u91CD\u306D\u308B \u2192 \u2462 \u90E8\u5C4B\u3092\u8FFD\u52A0\u3057\u3066\u5F62\u3092\u5408\u308F\u305B\u308B\u3002</p>` : ""}`;
+    $("#underIn").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (f) await setUnder(f);
+    };
+    if (u == null ? void 0 : u.src) {
+      $("#calibBtn").onclick = startCalib;
+      $("#umBtn").onclick = () => {
+        underMove = !underMove;
+        renderUnder();
+        toast(underMove ? "\u7A7A\u3044\u3066\u3044\u308B\u6240\u3092\u30C9\u30E9\u30C3\u30B0\u3059\u308B\u3068\u4E0B\u7D75\u304C\u52D5\u304D\u307E\u3059" : "\u4E0B\u7D75\u306E\u79FB\u52D5\u3092\u3084\u3081\u307E\u3057\u305F");
+      };
+      $("#udel").onclick = () => {
+        commit();
+        delete F().under;
+        underMove = false;
+        changed();
+        renderUnder();
+      };
+      $("#uop").oninput = (e) => {
+        F().under.op = +e.target.value;
+        renderPlan();
+      };
+      $("#uop").onchange = () => touch();
+    }
+  }
+  async function setUnder(file, fi = cur) {
+    busy("\u4E0B\u7D75\u3092\u8AAD\u307F\u8FBC\u307F\u4E2D\u2026");
+    try {
+      let srcs = [];
+      if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) srcs = await pdfToJpegs(file, 2, 1800, 0.75);
+      else srcs = [await imgToJpeg(file, 1800, 0.75)];
+      commit();
+      const put = (src, f) => new Promise((res) => {
+        const im = new Image();
+        im.onload = () => {
+          const ar = im.naturalHeight / im.naturalWidth;
+          const st = P.site;
+          P.floors[f].under = { src, x: 0, y: 0, w: st.w, ar, op: 0.5 };
+          res();
+        };
+        im.src = src;
+      });
+      await put("data:image/jpeg;base64," + srcs[0], fi);
+      if (srcs[1] && fi === 0 && confirm("PDF\u306E2\u30DA\u30FC\u30B8\u76EE\u30922F\u306E\u4E0B\u7D75\u306B\u3057\u307E\u3059\u304B\uFF1F")) await put("data:image/jpeg;base64," + srcs[1], 1);
+      changed();
+      renderUnder();
+      setView("plan");
+      showSheet("under");
+      toast("\u4E0B\u7D75\u3092\u6577\u304D\u307E\u3057\u305F\u3002\u6B21\u306F\u300C2\u70B9\u3067\u7E2E\u5C3A\u3092\u5408\u308F\u305B\u308B\u300D");
+    } catch (e) {
+      toast(e.message || "\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F", "ng");
+    } finally {
+      unbusy();
+    }
+  }
+  function renderChips() {
+    const s = stats(), L = limitState(s);
+    const c = (cls, html) => `<span class="chip ${cls}">${html}</span>`;
+    $("#chips").innerHTML = [
+      c(L.ngB ? "ng" : L.warnB ? "warn" : "", `\u5EFA\u853D\u7387 <b>${fmt(s.kr)}%</b> / ${s.kl}%`),
+      c(L.ngY ? "ng" : L.warnY ? "warn" : "", `\u5BB9\u7A4D\u7387 <b>${fmt(s.yr)}%</b> / ${fmt(s.yl, 0)}%`),
+      c("n", `\u5EF6\u5E8A <b>${fmt(s.total)}\u33A1</b>\uFF08${fmt(s.tsubo)}\u576A\uFF09`),
+      c("n", `${cur + 1}F <b>${fmt(s.fa[cur])}\u33A1</b>`),
+      c("n", `\u5EFA\u7BC9\u9762\u7A4D ${fmt(s.build)}\u33A1`)
+    ].join("");
+    renderAlert(s, L);
+  }
+  function renderAlert(s = stats(), L = limitState(s)) {
+    var _a;
+    const el = $("#alert");
+    if (!L.ng) {
+      el.classList.add("hidden");
+      lastLimitNG = false;
+      return;
+    }
+    const parts = [];
+    if (L.ngB) parts.push(`\u5EFA\u853D\u7387 <b>${fmt(s.kr)}%</b>\uFF08\u4E0A\u9650${s.kl}%\u30FB\u3042\u3068${fmt(s.build - s.maxB, 2)}\u33A1\u6E1B\u3089\u3059\uFF09`);
+    if (L.ngY) parts.push(`\u5BB9\u7A4D\u7387 <b>${fmt(s.yr)}%</b>\uFF08\u4E0A\u9650${fmt(s.yl, 0)}%\u30FB\u3042\u3068${fmt(s.yArea - s.maxF, 2)}\u33A1\u6E1B\u3089\u3059\uFF09`);
+    el.innerHTML = `\u26A0 ${parts.join("\uFF0F")} \u30AA\u30FC\u30D0\u30FC<button id="alertGo">\u8A73\u3057\u304F</button>`;
+    el.classList.remove("hidden");
+    $("#alertGo").onclick = () => setView("chk");
+    if (!lastLimitNG) {
+      toast(`\u26A0 ${L.ngY ? "\u5BB9\u7A4D\u7387" : "\u5EFA\u853D\u7387"}\u304C\u30AA\u30FC\u30D0\u30FC\u3057\u307E\u3057\u305F\uFF01`, "ng");
+      try {
+        (_a = navigator.vibrate) == null ? void 0 : _a.call(navigator, 200);
+      } catch (e) {
+      }
+    }
+    lastLimitNG = true;
+  }
+  function renderCkDot() {
+    const n = runChecks().filter((c) => c.lv === "ng" || c.lv === "warn").length;
+    const d = $("#ckDot");
+    d.textContent = n;
+    d.classList.toggle("hidden", !n);
+  }
+  var ckT = null;
+  function changed(save = true) {
+    if (save) touch();
+    $("#planName").textContent = P.name;
+    renderPlan();
+    renderChips();
+    renderSel();
+    renderTray();
+    clearTimeout(ckT);
+    ckT = setTimeout(renderCkDot, 250);
+    if (view === "num") renderNums();
+    if (view === "chk") renderChecks();
+    if (view === "3d") show3d();
+    if (view === "set") renderSettings();
+    if (view === "items") renderItems();
+  }
+  function setFloor(f) {
+    cur = f;
+    sel = null;
+    underMove = false;
+    $$("#floorSeg button").forEach((b) => b.classList.toggle("on", +b.dataset.f === f));
+    renderPlan();
+    renderChips();
+    renderSel();
+    if ($("#s-under").classList.contains("on")) renderUnder();
+  }
+  function toggleFurn() {
+    showFurn = !showFurn;
+    $("#furnBtn").classList.toggle("on", showFurn);
+    renderPlan();
+    closeMenu();
+  }
+  var V3 = null;
+  var o3 = { levels: 2, walls: "full", labels: true, roof: false };
+  function show3d() {
+    if (!V3) {
+      V3 = create3D($("#three"), { getPlan: () => P });
+      if (!V3) {
+        $("#three").innerHTML = `<p class="hint" style="padding:20px">3D\u8868\u793A\u306E\u90E8\u54C1\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u901A\u4FE1\u3067\u304D\u308B\u72B6\u614B\u3067\u958B\u304D\u76F4\u3057\u3066\u304F\u3060\u3055\u3044\u3002</p>`;
+        return;
+      }
+      V3.overview();
+      V3.onRoom((r, fi) => {
+        const b = $("#eyeBadge");
+        if (r && V3.mode === "walk") {
+          b.textContent = `${fi + 1}F ${r.name}\uFF08${fmt(r.w * r.h / JO)}\u5E16\uFF09`;
+        }
+        updWalkFloor(fi);
+      });
+    }
+    V3.build(o3);
+    fillEye();
+    V3.start();
+    updSun();
+  }
+  function fillEye() {
+    const s = $("#eyeSel");
+    const v = s.value;
+    s.innerHTML = `<option value="">\u90E8\u5C4B\u3092\u9078\u3093\u3067\u5165\u308B\u2026</option>` + P.floors.map((f, fi) => f.rooms.filter((r) => !isOut(r) && r.type !== "\u5439\u629C").map((r) => `<option value="${fi}:${r.id}">${fi + 1}F ${esc(r.name)}</option>`).join("")).join("");
+    s.value = v;
+  }
+  function updSun() {
+    if (!V3) return;
+    const season = $("#season").value, hour = +$("#hour").value;
+    const hh = Math.floor(hour), mi = Math.round((hour - hh) * 60);
+    $("#hourLbl").textContent = `${hh}:${String(mi).padStart(2, "0")}`;
+    const r = V3.setSun(season, hour);
+    if (r.alt <= 0) {
+      $("#sunInfo").textContent = "\u65E5\u306E\u51FA\u524D\uFF0F\u65E5\u6CA1\u5F8C";
+      return;
+    }
+    const dirs = ["\u5357", "\u5357\u897F", "\u897F", "\u5317\u897F", "\u5317", "\u5317\u6771", "\u6771", "\u5357\u6771"];
+    const az = (r.az % 360 + 360) % 360;
+    const name = dirs[Math.round(az / 45) % 8];
+    $("#sunInfo").textContent = `\u592A\u967D ${name}\u30FB\u9AD8\u3055${Math.round(r.alt)}\xB0`;
+  }
+  $("#season").onchange = updSun;
+  $("#hour").oninput = updSun;
+  $$("#lvSeg button").forEach((b) => b.onclick = () => {
+    o3.levels = +b.dataset.l;
+    $$("#lvSeg button").forEach((x) => x.classList.toggle("on", x === b));
+    V3 == null ? void 0 : V3.build(o3);
+  });
+  $$("#wallSeg button").forEach((b) => b.onclick = () => {
+    o3.walls = b.dataset.w;
+    $$("#wallSeg button").forEach((x) => x.classList.toggle("on", x === b));
+    V3 == null ? void 0 : V3.build(o3);
+  });
+  $("#lblBtn").onclick = (e) => {
+    o3.labels = !o3.labels;
+    e.currentTarget.classList.toggle("on", o3.labels);
+    V3 == null ? void 0 : V3.build(o3);
+  };
+  $("#roofBtn").onclick = (e) => {
+    o3.roof = !o3.roof;
+    e.currentTarget.classList.toggle("on", o3.roof);
+    V3 == null ? void 0 : V3.build(o3);
+  };
+  $("#eyeSel").onchange = (e) => {
+    const v = e.target.value;
+    if (!V3) return;
+    if (!v) {
+      exitWalk();
+      return;
+    }
+    const [fi, id] = v.split(":");
+    startWalk(+fi, id);
+  };
+  var walkSaved = null;
+  function startWalk(fi, id) {
+    walkSaved = { ...o3 };
+    o3.walls = "full";
+    o3.levels = 2;
+    $$("#wallSeg button").forEach((x) => x.classList.toggle("on", x.dataset.w === "full"));
+    $$("#lvSeg button").forEach((x) => x.classList.toggle("on", x.dataset.l === "2"));
+    if (!V3.walk(fi, id)) return toast("\u3053\u306E\u968E\u306B\u90E8\u5C4B\u304C\u3042\u308A\u307E\u305B\u3093");
+    V3.build(o3);
+    $("#walkui").classList.remove("hidden");
+    const b = $("#eyeBadge");
+    b.classList.remove("hidden");
+    b.textContent = matchMedia("(pointer:fine)").matches ? "\u30C9\u30E9\u30C3\u30B0\u3067\u898B\u56DE\u3059\u30FBW A S D\uFF0F\u77E2\u5370\u30AD\u30FC\u3067\u6B69\u304F" : "\u5DE6\u306E\u30B9\u30C6\u30A3\u30C3\u30AF\u3067\u6B69\u304F\u30FB\u753B\u9762\u3092\u306A\u305E\u3063\u3066\u898B\u56DE\u3059";
+    updWalkFloor(fi);
+    setViewSeg("walk");
+  }
+  function updWalkFloor(fi) {
+    $$("#wFloor button").forEach((x) => x.classList.toggle("on", +x.dataset.wf === fi));
+  }
+  function exitWalk() {
+    if (walkSaved) Object.assign(o3, walkSaved);
+    walkSaved = null;
+    $$("#wallSeg button").forEach((x) => x.classList.toggle("on", x.dataset.w === o3.walls));
+    $$("#lvSeg button").forEach((x) => x.classList.toggle("on", +x.dataset.l === o3.levels));
+    V3.overview();
+    V3.build(o3);
+    $("#eyeSel").value = "";
+    $("#walkui").classList.add("hidden");
+    $("#eyeBadge").classList.add("hidden");
+    setViewSeg("over");
+  }
+  function setViewSeg(w) {
+    $$("#viewSeg button").forEach((x) => x.classList.toggle("on", x.dataset.vw === w));
+  }
+  $$("#viewSeg button").forEach((b) => b.onclick = () => {
+    if (!V3) return;
+    if (b.dataset.vw === "over") {
+      if (V3.mode === "walk") exitWalk();
+      return;
+    }
+    const fi = Math.min(cur, (o3.levels || 2) - 1);
+    const rooms = P.floors[fi].rooms.filter((r2) => !isOut(r2) && r2.type !== "\u5439\u629C");
+    const r = rooms.filter((x) => ["live", "room"].includes(rt(x.type).cat)).sort((a, c) => c.w * c.h - a.w * a.h)[0] || rooms[0];
+    if (!r) return toast("\u3053\u306E\u968E\u306B\u90E8\u5C4B\u304C\u3042\u308A\u307E\u305B\u3093");
+    $("#eyeSel").value = `${fi}:${r.id}`;
+    startWalk(fi, r.id);
+  });
+  $("#ovBtn").onclick = () => V3 && (V3.mode === "walk" ? exitWalk() : (V3.overview(), V3.build(o3)));
+  $$("#wFloor button").forEach((b) => b.onclick = () => {
+    V3.walkFloor(+b.dataset.wf);
+    updWalkFloor(+b.dataset.wf);
+  });
+  $$("#wEye button").forEach((b) => b.onclick = () => {
+    V3.setEye(+b.dataset.eh);
+    $$("#wEye button").forEach((x) => x.classList.toggle("on", x === b));
+  });
+  (() => {
+    const joy = $("#joy"), knob = $("#knob");
+    let id = null;
+    const set = (e) => {
+      const r = joy.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      let dx = (e.clientX - cx) / (r.width / 2), dy = (e.clientY - cy) / (r.height / 2);
+      const l = Math.hypot(dx, dy);
+      if (l > 1) {
+        dx /= l;
+        dy /= l;
+      }
+      knob.style.transform = `translate(${dx * 36}px,${dy * 36}px)`;
+      V3 == null ? void 0 : V3.setJoy(dx, dy);
+    };
+    joy.addEventListener("pointerdown", (e) => {
+      id = e.pointerId;
+      try {
+        joy.setPointerCapture(id);
+      } catch (_) {
+      }
+      set(e);
+      e.stopPropagation();
+    });
+    joy.addEventListener("pointermove", (e) => {
+      if (e.pointerId === id) set(e);
+    });
+    const end = (e) => {
+      if (e.pointerId !== id) return;
+      id = null;
+      knob.style.transform = "";
+      V3 == null ? void 0 : V3.setJoy(0, 0);
+    };
+    joy.addEventListener("pointerup", end);
+    joy.addEventListener("pointercancel", end);
+  })();
+  var WALK_KEYS = { ArrowUp: "f", w: "f", W: "f", ArrowDown: "b", s: "b", S: "b", ArrowLeft: "l", ArrowRight: "r", a: "sl", A: "sl", d: "sr", D: "sr" };
+  document.addEventListener("keyup", (e) => {
+    if ((V3 == null ? void 0 : V3.mode) === "walk" && WALK_KEYS[e.key]) V3.key(WALK_KEYS[e.key], false);
+  });
+  $("#shotBtn").onclick = async () => {
+    if (!V3) return;
+    const url = V3.shot();
+    await shareImage(url, `${P.name}_3D.png`);
+  };
+  $("#renderBtn").onclick = () => renderFlow();
+  document.addEventListener("keydown", (e) => {
+    var _a;
+    if (/INPUT|TEXTAREA|SELECT/.test((_a = document.activeElement) == null ? void 0 : _a.tagName)) return;
+    if (view === "3d" && (V3 == null ? void 0 : V3.mode) === "walk") {
+      const m = WALK_KEYS[e.key];
+      if (m) {
+        V3.key(m, true);
+        e.preventDefault();
+        return;
+      }
+    }
+    if (view !== "plan") return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      e.shiftKey ? redo() : undo();
+      return;
+    }
+    if ((e.key === "Delete" || e.key === "Backspace") && sel) {
+      e.preventDefault();
+      selAction("del");
+      return;
+    }
+    if (e.key === "r" && (sel == null ? void 0 : sel.t) === "furn") selAction("rot");
+    if (sel && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+      e.preventDefault();
+      const o = getSel();
+      const st = sel.t === "room" ? snapOn ? MOD : 0.05 : 0.05;
+      commit();
+      const dx = { ArrowLeft: -st, ArrowRight: st }[e.key] || 0, dy = { ArrowUp: -st, ArrowDown: st }[e.key] || 0;
+      if (sel.t === "open") snapOpening(o, { x: o.x + dx, y: o.y + dy });
+      else {
+        o.x = r3(o.x + dx);
+        o.y = r3(o.y + dy);
+      }
+      changed();
+    }
+  });
+  function renderNums() {
+    const s = stats(), st = P.site, L = limitState(s);
+    const bar = (v, lim) => {
+      const r = v / lim * 100;
+      return `<div class="bar"><div class="${r > 100 + 1e-6 ? "ng" : r > 95 ? "warn" : ""}" style="width:${Math.min(100, r)}%"></div></div>`;
+    };
+    const stt = (ng, warn, okText, ngText) => `<div class="status ${ng ? "ng" : warn ? "warn" : "ok"}">${ng ? "\u2715 " + ngText : warn ? "\u25B3 \u4E0A\u9650\u306B\u8FD1\u3044\uFF1A" + okText : "\u25CB " + okText}</div>`;
+    const makers = (st.makers || []).filter((m) => +m.price > 0);
+    const extraArea = s.extra;
+    const construct = s.total + extraArea;
+    const pct = +st.extraPct || 0;
+    const priceRow = (name, pr) => {
+      const body = s.tsubo * pr, bodyC = construct / TSUBO * pr;
+      return `<tr><td>${esc(name)}</td><td>${fmt(pr, 0)}\u4E07</td><td>${fmt(body, 0)}\u4E07</td><td>${fmt(bodyC, 0)}\u4E07</td><td><b>${fmt(body * (1 + pct / 100), 0)}\u4E07</b></td></tr>`;
+    };
+    const rooms = (fi) => P.floors[fi].rooms.map((r) => `<tr><td>${esc(r.name)}${isFloor(r) ? "" : ' <span class="sub">(\u5EF6\u5E8A\u5916)</span>'}</td><td>${fmm(r.w)}\xD7${fmm(r.h)}</td><td>${fmt(r.w * r.h, 2)}</td><td>${fmt(r.w * r.h / JO)}</td></tr>`).join("");
+    const perim1 = s.per[0].perim, perim2 = s.per[1].perim;
+    $("#nums").innerHTML = `
+  <div class="grid2">
+    <div class="card"><h3>\u5EFA\u853D\u7387\uFF08\u5EFA\u7269\u3092\u771F\u4E0A\u304B\u3089\u898B\u305F\u5E83\u3055\uFF09</h3>
+      <div class="big-n">${fmt(s.kr)}%<small>/ \u4E0A\u9650 ${s.kl}%${st.corner ? "\uFF08\u89D2\u5730\u7DE9\u548C\u8FBC\u307F\uFF09" : ""}</small></div>${bar(s.kr, s.kl)}
+      ${stt(L.ngB, L.warnB, `\u3042\u3068 ${fmt(s.maxB - s.build, 2)}\u33A1 \u5E83\u3052\u3089\u308C\u307E\u3059`, `${fmt(s.build - s.maxB, 2)}\u33A1 \u30AA\u30FC\u30D0\u30FC`)}
+      <div class="kv"><span>\u5EFA\u7BC9\u9762\u7A4D</span><span>${fmt(s.build, 2)}\u33A1\uFF08${fmt(s.build / TSUBO, 2)}\u576A\uFF09</span></div>
+      <div class="kv"><span>\u5EFA\u3066\u3089\u308C\u308B\u4E0A\u9650</span><span>${fmt(s.maxB, 2)}\u33A1</span></div></div>
+    <div class="card"><h3>\u5BB9\u7A4D\u7387\uFF08\u5EF6\u5E8A\u9762\u7A4D\u306E\u5272\u5408\uFF09</h3>
+      <div class="big-n">${fmt(s.yr)}%<small>/ \u4E0A\u9650 ${fmt(s.yl, 0)}%</small></div>${bar(s.yr, s.yl)}
+      ${stt(L.ngY, L.warnY, `\u3042\u3068 ${fmt(s.maxF - s.yArea, 2)}\u33A1\uFF08${fmt((s.maxF - s.yArea) / JO)}\u5E16\uFF09`, `${fmt(s.yArea - s.maxF, 2)}\u33A1 \u30AA\u30FC\u30D0\u30FC`)}
+      <div class="kv"><span>\u6307\u5B9A\u5BB9\u7A4D\u7387</span><span>${st.youseki}%</span></div>
+      <div class="kv"><span>\u9053\u8DEF\u5E45\u306B\u3088\u308B\u4E0A\u9650</span><span>${isFinite(s.roadLim) ? `${st.road}m \xD7 ${st.coef * 10}/10 = ${fmt(s.roadLim, 0)}%` : "\u306A\u3057\uFF0812m\u4EE5\u4E0A\uFF09"}</span></div>
+      ${s.relief > 0 ? `<div class="kv"><span>\u8ECA\u5EAB\u306E\u7DE9\u548C</span><span>\u2212${fmt(s.relief, 2)}\u33A1</span></div>` : ""}
+      <div class="kv"><span>\u5EF6\u5E8A\u306E\u4E0A\u9650</span><span>${fmt(s.maxF, 2)}\u33A1\uFF08${fmt(s.maxF / TSUBO, 1)}\u576A\uFF09</span></div></div>
+  </div>
+  <div class="card"><h3>\u9762\u7A4D</h3>
+    <div class="big-n">${fmt(s.total, 2)}\u33A1<small>${fmt(s.tsubo, 2)}\u576A \u30FB ${fmt(s.total / JO, 1)}\u5E16</small></div>
+    <div class="kv"><span>\u6577\u5730\u9762\u7A4D</span><span>${fmt(s.site, 2)}\u33A1\uFF08${fmt(s.site / TSUBO, 2)}\u576A\uFF09${+st.area > 0 ? "\u30FB\u767B\u8A18\u306E\u5024" : `\u30FB${st.w}m\xD7${st.d}m`}</span></div>
+    <div class="kv"><span>1F \u5E8A\u9762\u7A4D</span><span>${fmt(s.fa[0], 2)}\u33A1\uFF08${fmt(s.fa[0] / TSUBO, 2)}\u576A\uFF09</span></div>
+    <div class="kv"><span>2F \u5E8A\u9762\u7A4D</span><span>${fmt(s.fa[1], 2)}\u33A1\uFF08${fmt(s.fa[1] / TSUBO, 2)}\u576A\uFF09</span></div>
+    <div class="kv"><span>\u5439\u629C\u30FB\u30D0\u30EB\u30B3\u30CB\u30FC\u30FB\u30DD\u30FC\u30C1\u306A\u3069\uFF08\u5EF6\u5E8A\u5916\uFF09</span><span>${fmt(extraArea, 2)}\u33A1</span></div>
+    <div class="kv"><span>\u65BD\u5DE5\u5E8A\u9762\u7A4D\u306E\u76EE\u5B89\uFF08\u5EF6\u5E8A\uFF0B\u5EF6\u5E8A\u5916\uFF09</span><span>${fmt(construct, 2)}\u33A1\uFF08${fmt(construct / TSUBO, 2)}\u576A\uFF09</span></div>
+    <div class="kv"><span>\u5916\u5468\u306E\u9577\u3055 1F / 2F</span><span>${fmt(perim1, 2)}m / ${fmt(perim2, 2)}m</span></div>
+    <div class="kv"><span>\u5916\u58C1\u9762\u7A4D\u306E\u76EE\u5B89</span><span>\u7D04 ${fmt((perim1 + perim2) * 2.9 * 0.85, 0)}\u33A1\uFF08\u7A93\u309215%\u5F15\u3044\u305F\u5024\uFF09</span></div></div>
+  <div class="card"><h3>\u8CBB\u7528\u306E\u76EE\u5B89</h3>
+    <table class="t"><tr><th></th><th>\u576A\u5358\u4FA1</th><th>\u5EF6\u5E8A\xD7\u5358\u4FA1</th><th>\u65BD\u5DE5\u5E8A\xD7\u5358\u4FA1</th><th>\u7DCF\u984D\u76EE\u5B89(+${pct}%)</th></tr>
+    ${makers.map((m) => priceRow(m.name, +m.price)).join("")}${priceRow("\u76EE\u5B89\uFF08\u8A2D\u5B9A\u306E\u576A\u5358\u4FA1\uFF09", +st.tsubo || 0)}</table>
+    <p class="hint">\u576A\u5358\u4FA1\u306F\u4F1A\u793E\u306B\u3088\u3063\u3066\u300C\u5EF6\u5E8A\u300D\u3067\u5272\u308B\u304B\u300C\u65BD\u5DE5\u5E8A\uFF08\u5439\u629C\u30FB\u30D0\u30EB\u30B3\u30CB\u30FC\u8FBC\u307F\uFF09\u300D\u3067\u5272\u308B\u304B\u304C\u9055\u3044\u307E\u3059\u3002\u898B\u7A4D\u3082\u308A\u3068\u6BD4\u3079\u308B\u3068\u304D\u306F\u3001\u3069\u3061\u3089\u306E\u9762\u7A4D\u3067\u5272\u3063\u3066\u3044\u308B\u304B\u3092\u62C5\u5F53\u8005\u306B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u7DCF\u984D\u76EE\u5B89\u306F\u672C\u4F53\u4FA1\u683C\u306B\u3001\u4ED8\u5E2F\u5DE5\u4E8B\u30FB\u8AF8\u8CBB\u7528\u3068\u3057\u3066 ${pct}% \u3092\u8DB3\u3057\u305F\u5024\u3067\u3059\uFF08\u300C\u6577\u5730\u30FB\u6848\u300D\u3067\u5909\u66F4\u3067\u304D\u307E\u3059\uFF09\u3002</p></div>
+  <div class="card"><h3>\u90E8\u5C4B\u306E\u4E00\u89A7</h3>
+    <table class="t"><tr><th>1F</th><th>\u5BF8\u6CD5(mm)</th><th>\u33A1</th><th>\u5E16</th></tr>${rooms(0)}</table>
+    <table class="t" style="margin-top:10px"><tr><th>2F</th><th>\u5BF8\u6CD5(mm)</th><th>\u33A1</th><th>\u5E16</th></tr>${rooms(1)}</table>
+    <p class="hint">\u5E16\u6570\u306F 1\u5E16\uFF1D1.62\u33A1\uFF08\u4E0D\u52D5\u7523\u306E\u8868\u793A\u30EB\u30FC\u30EB\uFF09\u3067\u8A08\u7B97\u3002\u9762\u7A4D\u306F\u58C1\u306E\u4E2D\u5FC3\u7DDA\u3067\u6E2C\u3063\u305F\u5024\u3067\u3001\u78BA\u8A8D\u7533\u8ACB\u306E\u9762\u7A4D\u306F\u8A2D\u8A08\u8005\u304C\u6700\u7D42\u7684\u306B\u6C7A\u3081\u307E\u3059\u3002</p></div>`;
+  }
+  var ckFilter = "all";
+  function renderChecks() {
+    const list = runChecks();
+    const cnt = (lv) => list.filter((c) => c.lv === lv).length;
+    const shown = list.filter((c) => ckFilter === "all" ? true : ckFilter === "prob" ? c.lv === "ng" || c.lv === "warn" : c.lv === ckFilter);
+    const ic = { ng: "\u2715", warn: "!", info: "i", ok: "\u2713" };
+    const rv = P.review;
+    $("#checks").innerHTML = `
+    <div class="card"><h3>\u5931\u6557\u3057\u306A\u3044\u305F\u3081\u306E\u30C1\u30A7\u30C3\u30AF</h3>
+      <div class="sub">\u8981\u6CE8\u610F ${cnt("ng")} \u30FB \u78BA\u8A8D ${cnt("warn")} \u30FB \u53C2\u8003 ${cnt("info")} \u30FB OK ${cnt("ok")}</div>
+      <div class="btns"><button class="btn pri" id="goReview">\u{1F916} AI\u306B\u9593\u53D6\u308A\u3092\u898B\u3066\u3082\u3089\u3046</button></div></div>
+    <div class="filt">${[["all", "\u3059\u3079\u3066"], ["prob", "\u8981\u6CE8\u610F\u30FB\u78BA\u8A8D"], ["info", "\u53C2\u8003"], ["ok", "OK"]].map(([k, n]) => `<button class="tb ${ckFilter === k ? "on" : ""}" data-ck="${k}">${n}</button>`).join("")}</div>
+    ${shown.map((c, i) => `<div class="ck ${c.lv}"><div class="ic">${ic[c.lv]}</div><div><b>${esc(c.title)}</b>${c.detail ? `<p>${esc(c.detail)}</p>` : ""}</div>${c.go ? `<button class="btn go" data-go="${i}">\u898B\u308B</button>` : ""}</div>`).join("")}
+    ${rv ? reviewHTML(rv) : ""}`;
+    $$("[data-ck]").forEach((b) => b.onclick = () => {
+      ckFilter = b.dataset.ck;
+      renderChecks();
+    });
+    $$("[data-go]").forEach((b) => b.onclick = () => {
+      const g = shown[+b.dataset.go].go;
+      setFloor(g.fi);
+      sel = { t: g.t, id: g.id };
+      setView("plan");
+      renderPlan();
+      renderSel();
+      showSheet("sel");
+    });
+    $("#goReview").onclick = () => {
+      setView("ai");
+      setTimeout(() => {
+        var _a;
+        return (_a = $("#aiReview")) == null ? void 0 : _a.scrollIntoView({ behavior: "smooth" });
+      }, 50);
+    };
+  }
+  function reviewHTML(rv) {
+    var _a, _b;
+    const d = rv.data;
+    const lvN = { high: "\u8981\u6CE8\u610F", mid: "\u78BA\u8A8D", low: "\u597D\u307F" };
+    return `<div class="card"><h3>AI\u306E\u30C1\u30A7\u30C3\u30AF <span class="sub">${new Date(rv.at).toLocaleString("ja-JP")}</span></h3>
+    <p>${esc(d.overall)}</p>
+    ${((_a = d.good) == null ? void 0 : _a.length) ? `<b>\u3088\u3044\u3068\u3053\u308D</b><ul class="tight">${d.good.map((g) => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}
+    ${(d.issues || []).map((x) => `<div class="ck ${x.level === "high" ? "ng" : x.level === "mid" ? "warn" : "info"}"><div class="ic">${x.level === "high" ? "\u2715" : x.level === "mid" ? "!" : "i"}</div><div><b><span class="lv ${x.level}">${lvN[x.level] || ""}</span>${esc(x.category)}\uFF5C${esc(x.title)}</b><p>${esc(x.detail)}</p><p>\u{1F449} ${esc(x.suggestion)}</p></div></div>`).join("")}
+    ${((_b = d.ask_builder) == null ? void 0 : _b.length) ? `<b>\u6253\u3061\u5408\u308F\u305B\u3067\u805E\u304F\u3053\u3068</b><ul class="tight">${d.ask_builder.map((g) => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}
+    ${rv.stale ? `<p class="hint">\u203B \u3053\u306E\u30C1\u30A7\u30C3\u30AF\u306E\u3042\u3068\u306B\u9593\u53D6\u308A\u3092\u5909\u3048\u3066\u3044\u307E\u3059\u3002\u3082\u3046\u4E00\u5EA6\u898B\u3066\u3082\u3089\u3046\u3068\u6700\u65B0\u306E\u5185\u5BB9\u306B\u306A\u308A\u307E\u3059\u3002</p>` : ""}</div>`;
+  }
+  function drawJpeg(src, w, h, max = 1568, q = 0.85) {
+    const s = Math.min(1, max / Math.max(w, h));
+    const c = document.createElement("canvas");
+    c.width = Math.round(w * s);
+    c.height = Math.round(h * s);
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", q).split(",")[1];
+  }
+  function imgToJpeg(file, max = 1568, q = 0.85) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const im = new Image();
+      im.onload = () => {
+        try {
+          res(drawJpeg(im, im.naturalWidth, im.naturalHeight, max, q));
+        } catch (e) {
+          rej(e);
+        }
+        URL.revokeObjectURL(url);
+      };
+      im.onerror = () => {
+        URL.revokeObjectURL(url);
+        rej(new Error(`\u300C${file.name}\u300D\u3092\u753B\u50CF\u3068\u3057\u3066\u8AAD\u3081\u307E\u305B\u3093\u3067\u3057\u305F`));
+      };
+      im.src = url;
+    });
+  }
+  var pdfjs = null;
+  async function loadPdfJs() {
+    if (pdfjs) return pdfjs;
+    await new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+      s.onload = res;
+      s.onerror = () => rej(new Error("PDF\u306E\u90E8\u54C1\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F"));
+      document.head.appendChild(s);
+    });
+    pdfjs = window.pdfjsLib;
+    pdfjs.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    return pdfjs;
+  }
+  async function pdfToJpegs(file, maxPages = 4, max = 1568, q = 0.85) {
+    const lib = await loadPdfJs();
+    const doc = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const out = [];
+    for (let i = 1; i <= Math.min(doc.numPages, maxPages); i++) {
+      const page = await doc.getPage(i);
+      const vp0 = page.getViewport({ scale: 1 });
+      const scale = Math.min(3, max * 1.3 / Math.max(vp0.width, vp0.height));
+      const vp = page.getViewport({ scale });
+      const c = document.createElement("canvas");
+      c.width = vp.width;
+      c.height = vp.height;
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: vp }).promise;
+      out.push(drawJpeg(c, c.width, c.height, max, q));
+    }
+    return out;
+  }
+  async function videoFrames(file, want = 8) {
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    v.setAttribute("playsinline", "");
+    const url = URL.createObjectURL(file);
+    v.src = url;
+    await new Promise((res, rej) => {
+      v.onloadedmetadata = res;
+      v.onerror = () => rej(new Error("\u52D5\u753B\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\uFF08.mov / .mp4 \u306B\u5BFE\u5FDC\uFF09"));
+      setTimeout(() => rej(new Error("\u52D5\u753B\u306E\u8AAD\u307F\u8FBC\u307F\u306B\u6642\u9593\u304C\u304B\u304B\u308A\u3059\u304E\u307E\u3057\u305F")), 2e4);
+    });
+    const dur = v.duration && isFinite(v.duration) ? v.duration : 10;
+    const n = clamp(Math.round(dur / 3), 4, want);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const t = Math.min(dur - 0.05, dur * (i + 0.5) / n);
+      await new Promise((res) => {
+        const to = setTimeout(res, 4e3);
+        v.onseeked = () => {
+          clearTimeout(to);
+          res();
+        };
+        v.currentTime = t;
+      });
+      if (v.videoWidth) out.push(drawJpeg(v, v.videoWidth, v.videoHeight, 1280, 0.8));
+    }
+    URL.revokeObjectURL(url);
+    if (!out.length) throw new Error("\u52D5\u753B\u304B\u3089\u30B3\u30DE\u3092\u53D6\u308A\u51FA\u305B\u307E\u305B\u3093\u3067\u3057\u305F");
+    return out;
+  }
+  async function prepFiles(files, onStep) {
+    const out = [];
+    for (const f of files) {
+      onStep == null ? void 0 : onStep(`\u300C${f.name}\u300D\u3092\u6E96\u5099\u4E2D\u2026`);
+      if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) (await pdfToJpegs(f, 4)).forEach((b) => out.push({ b64: b, kind: "PDF" }));
+      else if (f.type.startsWith("video/") || /\.(mov|mp4|m4v)$/i.test(f.name)) (await videoFrames(f)).forEach((b, i) => out.push({ b64: b, kind: `\u52D5\u753B\u306E\u30B3\u30DE${i + 1}` }));
+      else out.push({ b64: await imgToJpeg(f), kind: "\u5199\u771F" });
+    }
+    return out.slice(0, 12);
+  }
+  async function callAI(body) {
+    if (!sb) throw new Error("\u901A\u4FE1\u306E\u6E96\u5099\u304C\u3067\u304D\u3066\u3044\u307E\u305B\u3093\u3002\u30CD\u30C3\u30C8\u306B\u3064\u306A\u304C\u3063\u3066\u3044\u308B\u304B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044");
+    const { data } = await sb.auth.getSession();
+    const ses = data.session;
+    if (!ses) throw new Error("AI\u3092\u4F7F\u3046\u306B\u306F\u300C\u6577\u5730\u30FB\u6848\u300D\u30BF\u30D6\u3067\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044");
+    const r = await fetch(`${CFG.url}/functions/v1/${CFG.fn}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${ses.access_token}`, apikey: CFG.key },
+      body: JSON.stringify(body)
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `\u30A8\u30E9\u30FC\uFF08${r.status}\uFF09`);
+    return d;
+  }
+  function compact(p = P) {
+    const M = (v) => Math.round(v * 1e3);
+    return {
+      roadDir: p.site.roadDir,
+      floors: p.floors.map((f, fi) => ({
+        floor: fi + 1,
+        rooms: f.rooms.map((r) => ({ type: r.type, name: r.name, x: M(r.x), y: M(r.y), w: M(r.w), h: M(r.h), jo: +(r.w * r.h / JO).toFixed(1) })),
+        openings: f.open.map((o) => ({ kind: o.kind, x: M(o.x), y: M(o.y), w: M(odim(o).w), dir: (o.rot || 0) % 180 === 0 ? "h" : "v" })),
+        furniture: f.furn.map((o) => ({ kind: o.kind, name: fdim(o).n, x: M(o.x), y: M(o.y), rot: o.rot || 0 }))
+      }))
+    };
+  }
+  function siteInfo(p = P) {
+    const s = stats(p), st = p.site;
+    return { lot_w_mm: Math.round(st.w * 1e3), lot_d_mm: Math.round(st.d * 1e3), road: `${st.roadDir}\u5074\u30FB\u5E45\u54E1${st.road}m`, kenpei_limit: s.kl, youseki_limit: Math.round(s.yl), max_build_area_m2: +s.maxB.toFixed(2), max_floor_area_m2: +s.maxF.toFixed(2), now_build_area_m2: +s.build.toFixed(2), now_floor_area_m2: +s.total.toFixed(2) };
+  }
+  function normType(t) {
+    return RT[t] ? t : "\u6D0B\u5BA4";
+  }
+  function openFromAI(o, conv) {
+    const k = OPEN[o.kind] ? o.kind : "window";
+    const it = { id: uid(), kind: k, x: conv.x(o.x), y: conv.y(o.y), rot: o.dir === "v" ? 90 : 0, flip: false };
+    const w = (+o.w || 0) / 1e3;
+    if (w > 0.2 && Math.abs(w - OPEN[k].w) > 0.05) it.w = r3(w);
+    return it;
+  }
+  function planFromAI(ai, base, { snap, rel }) {
+    const p = fixPlan(JSON.parse(JSON.stringify(base)));
+    p.floors = [{ rooms: [], furn: [], open: [], under: base.floors[0].under }, { rooms: [], furn: [], open: [], under: base.floors[1].under }];
+    const rooms = (ai.rooms || []).filter((r) => +r.w > 100 && +r.h > 100);
+    let ox = 0, oy = 0, mx = 0, my = 0;
+    if (rel && rooms.length) {
+      mx = Math.min(...rooms.map((r) => +r.x));
+      my = Math.min(...rooms.map((r) => +r.y));
+      const bw = (Math.max(...rooms.map((r) => +r.x + +r.w)) - mx) / 1e3, bd = (Math.max(...rooms.map((r) => +r.y + +r.h)) - my) / 1e3;
+      const st = p.site;
+      ox = Math.max(0.455, (st.w - bw) / 2);
+      oy = st.d - bd >= 1.82 + 3 ? 1.82 : Math.max(0.455, (st.d - bd) / 2);
+      if (snap) {
+        ox = snapTo(ox, MOD);
+        oy = snapTo(oy, MOD);
+      }
+    }
+    const conv = { x: (v) => r3((+v - mx) / 1e3 + ox), y: (v) => r3((+v - my) / 1e3 + oy) };
+    for (const r of rooms) {
+      const fi = +r.floor === 2 ? 1 : 0;
+      let x0 = conv.x(r.x), y0 = conv.y(r.y), x1 = conv.x(+r.x + +r.w), y1 = conv.y(+r.y + +r.h);
+      if (snap) {
+        x0 = snapTo(x0, MOD);
+        y0 = snapTo(y0, MOD);
+        x1 = Math.max(x0 + MOD, snapTo(x1, MOD));
+        y1 = Math.max(y0 + MOD, snapTo(y1, MOD));
+      }
+      const type = normType(r.type);
+      p.floors[fi].rooms.push({ id: uid(), type, name: String(r.name || type).slice(0, 30), x: r3(x0), y: r3(y0), w: r3(x1 - x0), h: r3(y1 - y0) });
+    }
+    for (const o of ai.openings || []) {
+      const fi = +o.floor === 2 ? 1 : 0;
+      const it = openFromAI(o, conv);
+      const keep = cur;
+      cur = fi;
+      snapOpening(it, { x: it.x, y: it.y });
+      cur = keep;
+      p.floors[fi].open.push(it);
+    }
+    for (const o of ai.furniture || []) {
+      if (!fdef(o.kind) || String(o.kind).startsWith("custom:") && !CUSTOM[o.kind.slice(7)]) continue;
+      const fi = +o.floor === 2 ? 1 : 0;
+      p.floors[fi].furn.push({ id: uid(), kind: o.kind, x: conv.x(o.x), y: conv.y(o.y), rot: [0, 90, 180, 270].includes(+o.rot) ? +o.rot : 0 });
+    }
+    return p;
+  }
+  function withPlan(tmp, fn) {
+    const keep = P;
+    P = tmp;
+    try {
+      return fn();
+    } finally {
+      P = keep;
+    }
+  }
+  var AI = { read: [], ref: [], gen: [], readNote: "", refNote: "", genNote: "", furnNote: "", busy: false };
+  function renderAI() {
+    const th = (list) => list.length ? `<div class="thumbs">${list.map((x) => `<img src="data:image/jpeg;base64,${x.b64}" alt="">`).join("")}</div><div class="sub">${list.length}\u679A\uFF08${[...new Set(list.map((x) => x.kind.replace(/\d+$/, "")))].join("\u30FB")}\uFF09</div>` : "";
+    const loggedIn = !!session;
+    $("#ai").innerHTML = `
+    ${loggedIn ? "" : `<div class="card" style="border-color:#f0dcb4;background:var(--warn-bg)"><b>AI\u6A5F\u80FD\u3092\u4F7F\u3046\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u304C\u5FC5\u8981\u3067\u3059</b><p class="hint">\u300C\u6577\u5730\u30FB\u6848\u300D\u30BF\u30D6\u306E\u4E00\u756A\u4E0B\u304B\u3089\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u4E0B\u7D75\uFF08\u306A\u305E\u308A\u66F8\u304D\uFF09\u306F\u30ED\u30B0\u30A4\u30F3\u306A\u3057\u3067\u3082\u4F7F\u3048\u307E\u3059\u3002</p></div>`}
+    <div class="card"><h3>\u2460 \u9593\u53D6\u308A\u56F3\u3092\u8AAD\u307F\u8FBC\u3080</h3>
+      <p class="hint">\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306E\u56F3\u9762\uFF08\u5199\u771F\u30FBPDF\u30FB\u30B9\u30AF\u30B7\u30E7\uFF09\u3084\u3001\u6C17\u306B\u5165\u3063\u305F\u9593\u53D6\u308A\u56F3\u3092AI\u304C\u8AAD\u307F\u53D6\u3063\u3066\u3001\u90E8\u5C4B\u30FB\u7A93\u30FB\u30C9\u30A2\u3092\u7F6E\u304D\u307E\u3059\u3002\u8AAD\u307F\u53D6\u3063\u305F\u3042\u3068\u3001\u81EA\u7531\u306B\u5909\u3048\u3089\u308C\u307E\u3059\u3002</p>
+      <label class="drop"><input type="file" id="readIn" accept="image/*,application/pdf" multiple>\u{1F4F7} \u5199\u771F\u30FBPDF\u30FB\u30B9\u30AF\u30B7\u30E7\u3092\u9078\u3076</label>${th(AI.read)}
+      <div class="row" style="margin-top:10px"><label>\u30E1\u30E2\uFF08\u4EFB\u610F\uFF09</label><textarea id="readNote" placeholder="\u4F8B\uFF1A1\u679A\u76EE\u304C1F\u30012\u679A\u76EE\u304C2F\u3002\u5DE6\u304C\u5317\u3002">${esc(AI.readNote)}</textarea></div>
+      <button class="btn pri big" id="readGo" ${AI.read.length ? "" : "disabled"}>AI\u3067\u8AAD\u307F\u53D6\u308B</button></div>
+    <div class="card"><h3>\u2461 Instagram \u306A\u3069\u306E\u53C2\u8003\u3092\u3001\u4ECA\u306E\u9593\u53D6\u308A\u306B\u53CD\u6620</h3>
+      <p class="hint">Instagram \u3067\u898B\u3064\u3051\u305F\u9593\u53D6\u308A\u30FB\u30EB\u30FC\u30E0\u30C4\u30A2\u30FC\u52D5\u753B\u30FB\u90E8\u5C4B\u306E\u5199\u771F\u3092\u4FDD\u5B58\u3057\u3066\u9078\u3076\u3068\u3001\u3088\u3044\u3068\u3053\u308D\u3092AI\u304C\u8AAD\u307F\u53D6\u308A\u3001\u300C${esc(P.name)}\u300D\u306B\u53D6\u308A\u5165\u308C\u305F\u65B0\u3057\u3044\u6848\u3092\u4F5C\u308A\u307E\u3059\u3002\u5143\u306E\u6848\u306F\u305D\u306E\u307E\u307E\u6B8B\u308A\u307E\u3059\u3002</p>
+      <label class="drop"><input type="file" id="refIn" accept="image/*,video/*,application/pdf" multiple>\u{1F39E} \u753B\u50CF\u30FB\u52D5\u753B\u3092\u9078\u3076\uFF08\u30B9\u30AF\u30B7\u30E7\u30FB\u753B\u9762\u53CE\u9332OK\uFF09</label>${th(AI.ref)}
+      <div class="row" style="margin-top:10px"><label>\u53D6\u308A\u5165\u308C\u305F\u3044\u3053\u3068\uFF08\u4EFB\u610F\u30FB\u753B\u50CF\u306A\u3057\u3067\u3082OK\uFF09</label><textarea id="refNote" placeholder="\u4F8B\uFF1A\u6D17\u9762\u6240\u3068\u30D5\u30A1\u30DF\u30EA\u30FC\u30AF\u30ED\u30FC\u30BC\u30C3\u30C8\u3092\u3064\u306A\u3052\u3066\u3001\u6D17\u6FEF\u52D5\u7DDA\u3092\u77ED\u304F\u3057\u305F\u3044\uFF0F\u7384\u95A2\u306B\u571F\u9593\u53CE\u7D0D\u3092\u5E83\u304F">${esc(AI.refNote)}</textarea></div>
+      <button class="btn pri big" id="refGo" ${AI.ref.length || AI.refNote ? "" : "disabled"}>\u4ECA\u306E\u9593\u53D6\u308A\u306B\u53CD\u6620\u3057\u305F\u6848\u3092\u4F5C\u308B</button>
+      <p class="hint">\u52D5\u753B\u306F\u6570\u79D2\u3054\u3068\u306E\u30B3\u30DE\uFF08\u6700\u59278\u679A\uFF09\u3092\u5207\u308A\u51FA\u3057\u3066\u9001\u308A\u307E\u3059\u3002Instagram \u306E\u6295\u7A3FURL\u304B\u3089\u76F4\u63A5\u306F\u8AAD\u3081\u306A\u3044\u306E\u3067\u3001\u753B\u50CF\u306E\u4FDD\u5B58\u304B\u753B\u9762\u53CE\u9332\u3092\u3057\u3066\u304B\u3089\u9078\u3093\u3067\u304F\u3060\u3055\u3044\u3002</p></div>
+    <div class="card" id="aiReview"><h3>\u2462 AI\u306B\u9593\u53D6\u308A\u3092\u898B\u3066\u3082\u3089\u3046</h3>
+      <p class="hint">\u52D5\u7DDA\u30FB\u53CE\u7D0D\u30FB\u65E5\u5F53\u305F\u308A\u30FB\u97F3\u30FB\u5BB6\u5177\u306E\u7F6E\u304D\u65B9\u30FB\u30B3\u30B9\u30C8\u306A\u3069\u3001\u4F4F\u3093\u3067\u304B\u3089\u5F8C\u6094\u3057\u3084\u3059\u3044\u70B9\u3092\u4E00\u7D1A\u5EFA\u7BC9\u58EB\u76EE\u7DDA\u3067\u30C1\u30A7\u30C3\u30AF\u3057\u307E\u3059\u3002\u7D50\u679C\u306F\u300C\u30C1\u30A7\u30C3\u30AF\u300D\u30BF\u30D6\u306B\u3082\u6B8B\u308A\u307E\u3059\u3002</p>
+      <div class="row"><label>\u5BB6\u65CF\u30FB\u66AE\u3089\u3057\u65B9\uFF08\u300C\u6577\u5730\u30FB\u6848\u300D\u30BF\u30D6\u3068\u5171\u901A\uFF09</label><textarea id="famNote">${esc(P.family || "")}</textarea></div>
+      <button class="btn pri big" id="revGo">\u300C${esc(P.name)}\u300D\u3092\u30C1\u30A7\u30C3\u30AF\u3057\u3066\u3082\u3089\u3046</button>
+      ${P.review ? reviewHTML(P.review) : ""}</div>
+    <div class="card"><h3>\u2463 \u8981\u671B\u304B\u3089\u9593\u53D6\u308A\u3092\u3064\u304F\u3063\u3066\u3082\u3089\u3046</h3>
+      <p class="hint">\u6577\u5730\uFF08${P.site.w}m\xD7${P.site.d}m\u30FB${esc(P.site.roadDir)}\u9053\u8DEF\uFF09\u3068\u5EFA\u853D\u7387\u30FB\u5BB9\u7A4D\u7387\u3092\u5B88\u3063\u3066\u3001AI\u304C1\u6848\u3064\u304F\u308A\u307E\u3059\u3002\u4F55\u56DE\u304B\u4F5C\u3063\u3066\u898B\u6BD4\u3079\u308B\u306E\u3082\u304A\u3059\u3059\u3081\u3002</p>
+      <div class="row"><label>\u5BB6\u65CF\u30FB\u8981\u671B</label><textarea id="genNote" placeholder="\u4F8B\uFF1A4\u4EBA\u5BB6\u65CF\uFF08\u5C0F\u5B66\u751F2\u4EBA\uFF09\u3002\u5EF6\u5E8A32\u576A\u304F\u3089\u3044\u3002LDK20\u5E16\u4EE5\u4E0A\u3001\u548C\u5BA4\u304B\u30BF\u30BF\u30DF\u30B3\u30FC\u30CA\u30FC\u3001\u30D5\u30A1\u30DF\u30AF\u30ED\u3001\u6D17\u6FEF\u306F\u5BA4\u5185\u5E72\u3057\u3001\u8ECA2\u53F0\u3001\u66F8\u658E1.5\u5E16">${esc(AI.genNote || P.family || "")}</textarea></div>
+      <label class="drop" style="margin-top:6px"><input type="file" id="genIn" accept="image/*,video/*" multiple>\u{1F5BC} \u597D\u307F\u306E\u96F0\u56F2\u6C17\u306E\u753B\u50CF\uFF08\u4EFB\u610F\uFF09</label>${th(AI.gen)}
+      <button class="btn pri big" id="genGo" style="margin-top:10px">AI\u306B\u9593\u53D6\u308A\u3092\u8003\u3048\u3066\u3082\u3089\u3046</button></div>
+    <div class="card"><h3>\u2464 \u5BB6\u5177\u3092AI\u306B\u7F6E\u3044\u3066\u3082\u3089\u3046</h3>
+      <p class="hint">\u901A\u8DEF\u5E45\u30FB\u30C9\u30A2\u306E\u958B\u304D\u30FB\u7A93\u306E\u524D\u306A\u3069\u3092\u8003\u3048\u3066\u3001\u5BB6\u5177\u3092\u7F6E\u304D\u307E\u3059\u3002\u300C\u308F\u304C\u5BB6\u306E\u5BB6\u5177\u300D\uFF08\u5199\u771F\u304B\u3089\u4F5C\u3063\u305F\u5BB6\u5177\uFF09\u3082\u4F7F\u3044\u307E\u3059\u3002</p>
+      <div class="row"><label>\u8981\u671B\uFF08\u4EFB\u610F\uFF09</label><textarea id="furnNote" placeholder="\u4F8B\uFF1A\u30BD\u30D5\u30A1\u306F\u30C6\u30EC\u30D3\u306E\u6B63\u9762\u3001\u30C0\u30A4\u30CB\u30F3\u30B0\u306F6\u4EBA\u639B\u3051\u3001\u5B50\u3069\u3082\u90E8\u5C4B\u306F\u30D9\u30C3\u30C9\u3068\u673A">${esc(AI.furnNote)}</textarea></div>
+      <button class="btn pri big" id="furnGo">\u5BB6\u5177\u3092\u5168\u90E8\u306E\u90E8\u5C4B\u306B\u7F6E\u3044\u3066\u3082\u3089\u3046</button></div>
+    <div class="card"><h3>\u2465 \u5199\u771F\u304B\u3089\u5BB6\u5177\u30923D\u306B</h3>
+      <p class="hint">\u4ECA\u306E\u5BB6\u5177\u30FB\u8CB7\u3044\u305F\u3044\u5BB6\u5177\u306E\u5199\u771F\u304B\u3089\u3001\u5927\u304D\u3055\u30FB\u5F62\u30FB\u8272\u3092\u8AAD\u307F\u53D6\u3063\u30663D\u306B\u3057\u307E\u3059\u3002\u9593\u53D6\u308A\u306B\u7F6E\u3044\u3066\u30013D\u3067\u6B69\u3044\u3066\u78BA\u304B\u3081\u3089\u308C\u307E\u3059\u3002</p>
+      <button class="btn pri big" id="mkFurn2">\u{1F4F7} \u5199\u771F\u304B\u3089\u5BB6\u5177\u3092\u3064\u304F\u308B</button>
+      ${Object.keys(CUSTOM).length ? `<div class="sub" style="margin-top:8px">\u308F\u304C\u5BB6\u306E\u5BB6\u5177\uFF1A${Object.values(CUSTOM).map((c) => esc(c.name)).join("\u3001")}</div>` : ""}</div>
+    <div class="card"><h3>\u2466 \u5B8C\u6210\u30A4\u30E1\u30FC\u30B8\uFF08\u5199\u771F\u306E\u3088\u3046\u306A\u30D1\u30FC\u30B9\uFF09</h3>
+      <p class="hint">\u300C3D\u300D\u30BF\u30D6\u3067\u5916\u89B3\u3092\u898B\u305F\u308A\u3001\u4E2D\u3092\u6B69\u3044\u3066\u597D\u304D\u306A\u89D2\u5EA6\u306B\u3057\u3066\u304B\u3089\u300C\u2728 \u5B8C\u6210\u30A4\u30E1\u30FC\u30B8(AI)\u300D\u3092\u62BC\u3059\u3068\u3001AI\u304C\u30EA\u30A2\u30EB\u306A\u5199\u771F\u306E\u3088\u3046\u306B\u63CF\u304D\u76F4\u3057\u307E\u3059\u3002</p>
+      <button class="btn" id="goRender">3D\u3092\u958B\u304F</button></div>
+    <div class="card"><h3>\u2467 \u4E0B\u7D75\u3068\u3057\u3066\u306A\u305E\u308B\uFF08AI\u306A\u3057\uFF09</h3>
+      <p class="hint">\u56F3\u9762\u3092\u8584\u304F\u6577\u3044\u3066\u3001\u305D\u306E\u4E0A\u306B\u90E8\u5C4B\u3092\u7F6E\u3044\u3066\u3044\u304F\u65B9\u6CD5\u3067\u3059\u3002\u5BF8\u6CD5\u3092\u6B63\u78BA\u306B\u5408\u308F\u305B\u305F\u3044\u3068\u304D\u306B\u3002</p>
+      <button class="btn" id="goUnder">${cur + 1}F\u306E\u4E0B\u7D75\u3092\u8A2D\u5B9A\u3059\u308B</button></div>`;
+    const pick = (id, key) => $(id).onchange = async (e) => {
+      const files = [...e.target.files];
+      if (!files.length) return;
+      busy("\u753B\u50CF\u3092\u6E96\u5099\u4E2D\u2026");
+      try {
+        AI[key] = await prepFiles(files, (m) => busyMsg(m));
+      } catch (err) {
+        toast(err.message, "ng");
+      } finally {
+        unbusy();
+        renderAI();
+      }
+    };
+    pick("#readIn", "read");
+    pick("#refIn", "ref");
+    pick("#genIn", "gen");
+    $("#genNote").oninput = (e) => AI.genNote = e.target.value;
+    $("#furnNote").oninput = (e) => AI.furnNote = e.target.value;
+    $("#genGo").onclick = doGenerate;
+    $("#furnGo").onclick = () => doFurnish();
+    $("#mkFurn2").onclick = () => makeFurnFlow();
+    $("#goRender").onclick = () => setView("3d");
+    $("#readNote").oninput = (e) => AI.readNote = e.target.value;
+    $("#refNote").oninput = (e) => {
+      AI.refNote = e.target.value;
+      $("#refGo").disabled = !(AI.ref.length || AI.refNote.trim());
+    };
+    $("#famNote").onchange = (e) => {
+      P.family = e.target.value;
+      touch();
+    };
+    $("#readGo").onclick = doRead;
+    $("#refGo").onclick = doApply;
+    $("#revGo").onclick = doReview;
+    $("#goUnder").onclick = () => {
+      setView("plan");
+      showSheet("under");
+    };
+  }
+  async function doRead() {
+    busy("AI\u304C\u9593\u53D6\u308A\u3092\u8AAD\u307F\u53D6\u3063\u3066\u3044\u307E\u3059\u2026\uFF0830\u79D2\u301C1\u5206\u307B\u3069\uFF09");
+    try {
+      const d = await callAI({ action: "read", images: AI.read.map((x) => x.b64), kinds: AI.read.map((x) => x.kind), note: AI.readNote });
+      unbusy();
+      readResult(d.plan);
+    } catch (e) {
+      unbusy();
+      toast(e.message, "ng");
+    }
+  }
+  function miniSVG(p, fi) {
+    const st = p.site;
+    const k = 22;
+    return `<svg class="mini" viewBox="${-1.6} ${-1.6} ${st.w + 2.4} ${st.d + st.road + 1.8}" xmlns="http://www.w3.org/2000/svg">${planSVG(p, fi, { k, fs: 11, grid: false, ghost: false, under: false })}</svg>`;
+  }
+  function readResult(ai) {
+    let snap = ai.confidence !== "low";
+    const build = () => {
+      var _a;
+      const tmp = (_a = withPlan(P, () => null)) != null ? _a : null;
+      return planFromAIWith(ai, snap);
+    };
+    const render = () => {
+      var _a;
+      const np = build();
+      const s = stats(np);
+      const box = modal(
+        `\u8AAD\u307F\u53D6\u308A\u7D50\u679C\uFF1A${esc(ai.title || "")}`,
+        `
+      <div class="minis"><figure>${miniSVG(np, 0)}<figcaption>1F</figcaption></figure><figure>${miniSVG(np, 1)}<figcaption>2F</figcaption></figure></div>
+      <div class="kv"><span>\u5EF6\u5E8A\u9762\u7A4D</span><span>${fmt(s.total, 2)}\u33A1\uFF08${fmt(s.tsubo, 2)}\u576A\uFF09</span></div>
+      <div class="kv"><span>\u5EFA\u853D\u7387 / \u5BB9\u7A4D\u7387\uFF08\u4ECA\u306E\u6577\u5730\u3067\uFF09</span><span>${fmt(s.kr)}% / ${fmt(s.yr)}%</span></div>
+      <div class="kv"><span>\u5BF8\u6CD5\u306E\u78BA\u304B\u3055</span><span>${{ high: "\u9AD8\u3044", mid: "\u3075\u3064\u3046", low: "\u4F4E\u3044\uFF08\u63A8\u5B9A\uFF09" }[ai.confidence] || "\u2014"}\u30FB${esc(ai.scale_basis || "")}</span></div>
+      ${((_a = ai.features) == null ? void 0 : _a.length) ? `<b>\u3053\u306E\u9593\u53D6\u308A\u306E\u7279\u5FB4</b><ul class="tight">${ai.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
+      ${ai.notes ? `<p class="hint">\u{1F4DD} ${esc(ai.notes)}</p>` : ""}
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="snapCk" ${snap ? "checked" : ""}> 910mm\u306E\u30DE\u30B9\u76EE\u306B\u305D\u308D\u3048\u308B</label>
+      <p class="hint">\u5EFA\u7269\u306F\u6577\u5730\u306E\u4E2D\u592E\u4ED8\u8FD1\u306B\u7F6E\u304D\u307E\u3059\u3002\u3042\u3068\u3067\u90E8\u5C4B\u3092\u307E\u3068\u3081\u3066\u52D5\u304B\u3059\u306B\u306F\u3001\u5168\u90E8\u3092\u9078\u3073\u76F4\u3059\u3088\u308A\u300C\u4E0B\u7D75\u300D\u3068\u540C\u3058\u3088\u3046\u306B1\u90E8\u5C4B\u305A\u3064\u52D5\u304B\u3059\u304B\u3001\u6577\u5730\u306E\u5BF8\u6CD5\u3092\u8ABF\u6574\u3057\u3066\u304F\u3060\u3055\u3044\u3002</p>`,
+        [["new", "\u65B0\u3057\u3044\u6848\u3068\u3057\u3066\u4FDD\u5B58", "pri"], ["replace", `\u300C${esc(P.name)}\u300D\u3092\u7F6E\u304D\u63DB\u3048`, ""]],
+        (act) => {
+          if (act === "new") {
+            const p2 = build();
+            p2.id = uid();
+            p2.name = ai.title || "\u8AAD\u307F\u8FBC\u3093\u3060\u9593\u53D6\u308A";
+            p2.updated = Date.now();
+            DB.plans.push(p2);
+            setPlan(p2.id);
+            markDirty(p2.id);
+            toast("\u65B0\u3057\u3044\u6848\u3068\u3057\u3066\u4FDD\u5B58\u3057\u307E\u3057\u305F");
+            setView("plan");
+          }
+          if (act === "replace") {
+            commit();
+            const p2 = build();
+            P.floors = p2.floors;
+            changed();
+            toast("\u7F6E\u304D\u63DB\u3048\u307E\u3057\u305F\uFF08\u21B6\u3067\u5143\u306B\u623B\u305B\u307E\u3059\uFF09");
+            setView("plan");
+          }
+        }
+      );
+      $("#snapCk", box).onchange = (e) => {
+        snap = e.target.checked;
+        closeModal();
+        render();
+      };
+    };
+    render();
+  }
+  function planFromAIWith(ai, snap) {
+    const tmp = planFromAI({ ...ai, openings: [] }, P, { snap, rel: true });
+    const rooms = (ai.rooms || []).filter((r) => +r.w > 100 && +r.h > 100);
+    const mx = rooms.length ? Math.min(...rooms.map((r) => +r.x)) : 0, my = rooms.length ? Math.min(...rooms.map((r) => +r.y)) : 0;
+    const allR = [...tmp.floors[0].rooms, ...tmp.floors[1].rooms];
+    const ox = allR.length ? Math.min(...allR.map((r) => r.x)) : 0, oy = allR.length ? Math.min(...allR.map((r) => r.y)) : 0;
+    const conv = { x: (v) => r3((+v - mx) / 1e3 + ox), y: (v) => r3((+v - my) / 1e3 + oy) };
+    withPlan(tmp, () => {
+      for (const o of ai.openings || []) {
+        const fi = +o.floor === 2 ? 1 : 0;
+        const it = openFromAI(o, conv);
+        const keep = cur;
+        cur = fi;
+        snapOpening(it, { x: it.x, y: it.y });
+        cur = keep;
+        tmp.floors[fi].open.push(it);
+      }
+    });
+    return tmp;
+  }
+  async function doApply() {
+    busy("AI\u304C\u53C2\u8003\u3092\u8AAD\u307F\u53D6\u308A\u3001\u4ECA\u306E\u9593\u53D6\u308A\u306B\u53CD\u6620\u3057\u3066\u3044\u307E\u3059\u2026\uFF081\u301C2\u5206\u307B\u3069\uFF09");
+    try {
+      const d = await callAI({ action: "apply", images: AI.ref.map((x) => x.b64), note: AI.refNote, current: compact(), site: siteInfo() });
+      unbusy();
+      applyResult(d.plan);
+    } catch (e) {
+      unbusy();
+      toast(e.message, "ng");
+    }
+  }
+  function applyResult(ai, opt = {}) {
+    if (!ai.ok && !(ai.rooms || []).length) return toast("\u4F5C\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002" + (ai.summary || ""), "ng");
+    let snap = true;
+    const build = () => {
+      const tmp = planFromAI({ ...ai, openings: [] }, P, { snap, rel: false });
+      const conv = { x: (v) => r3(+v / 1e3), y: (v) => r3(+v / 1e3) };
+      withPlan(tmp, () => {
+        for (const o of ai.openings || []) {
+          const fi = +o.floor === 2 ? 1 : 0;
+          const it = openFromAI(o, conv);
+          const keep = cur;
+          cur = fi;
+          snapOpening(it, { x: it.x, y: it.y });
+          cur = keep;
+          tmp.floors[fi].open.push(it);
+        }
+      });
+      return tmp;
+    };
+    let fiv = cur;
+    const render = () => {
+      var _a, _b;
+      const np = build();
+      const a = stats(P), b = stats(np), La = limitState(b);
+      const row = (n, x, y, u = "", d = 1) => `<tr><td>${n}</td><td>${fmt(x, d)}${u}</td><td><b>${fmt(y, d)}${u}</b></td><td>${y - x >= 0 ? "+" : ""}${fmt(y - x, d)}</td></tr>`;
+      const pr = +P.site.tsubo || 0;
+      const box = modal(
+        opt.title || "\u4ECA\u306E\u9593\u53D6\u308A\u306B\u53CD\u6620\u3057\u305F\u6848",
+        `
+      <div class="seg" style="margin-bottom:8px;display:inline-flex"><button data-fv="0" class="${fiv === 0 ? "on" : ""}">1F</button><button data-fv="1" class="${fiv === 1 ? "on" : ""}">2F</button></div>
+      <div class="minis"><figure>${miniSVG(P, fiv)}<figcaption>\u3044\u307E\u306E\u6848</figcaption></figure><figure>${miniSVG(np, fiv)}<figcaption>${opt.onlyNew ? "AI\u306E\u6848" : "\u53CD\u6620\u5F8C"}</figcaption></figure></div>
+      ${La.ng ? `<div class="ck ng"><div class="ic">\u2715</div><div><b>\u53CD\u6620\u5F8C\u306E\u6848\u306F${La.ngY ? "\u5BB9\u7A4D\u7387" : "\u5EFA\u853D\u7387"}\u304C\u30AA\u30FC\u30D0\u30FC\u3057\u307E\u3059</b><p>\u4FDD\u5B58\u3057\u305F\u3042\u3068\u3067\u90E8\u5C4B\u3092\u5C0F\u3055\u304F\u3057\u3066\u304F\u3060\u3055\u3044\u3002</p></div></div>` : ""}
+      <table class="t"><tr><th></th><th>\u3044\u307E</th><th>${opt.onlyNew ? "AI\u306E\u6848" : "\u53CD\u6620\u5F8C"}</th><th>\u5DEE</th></tr>
+        ${row("\u5EF6\u5E8A\u9762\u7A4D", a.total, b.total, "\u33A1", 2)}${row("\u576A", a.tsubo, b.tsubo, "\u576A", 2)}${row("\u5EFA\u853D\u7387", a.kr, b.kr, "%")}${row("\u5BB9\u7A4D\u7387", a.yr, b.yr, "%")}${pr ? row("\u672C\u4F53\u4FA1\u683C\u306E\u76EE\u5B89", a.tsubo * pr, b.tsubo * pr, "\u4E07", 0) : ""}</table>
+      <p>${esc(ai.summary || "")}</p>
+      ${((_a = ai.changes) == null ? void 0 : _a.length) ? `<b>\u5909\u3048\u305F\u3068\u3053\u308D</b><ul class="tight">${ai.changes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      ${((_b = ai.cautions) == null ? void 0 : _b.length) ? `<b>\u6CE8\u610F\u70B9</b><ul class="tight">${ai.cautions.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="snapCk" ${snap ? "checked" : ""}> 910mm\u306E\u30DE\u30B9\u76EE\u306B\u305D\u308D\u3048\u308B</label>`,
+        opt.onlyNew ? [["new", "\u65B0\u3057\u3044\u6848\u3068\u3057\u3066\u4FDD\u5B58", "pri"]] : [["new", "\u65B0\u3057\u3044\u6848\u3068\u3057\u3066\u4FDD\u5B58\uFF08\u304A\u3059\u3059\u3081\uFF09", "pri"], ["over", "\u4ECA\u306E\u6848\u306B\u4E0A\u66F8\u304D", ""]],
+        (act) => {
+          if (act === "new") {
+            const p2 = build();
+            p2.id = uid();
+            p2.name = opt.name || `${P.name}\uFF0B\u53C2\u8003`;
+            p2.updated = Date.now();
+            p2.review = null;
+            DB.plans.push(p2);
+            setPlan(p2.id);
+            markDirty(p2.id);
+            toast("\u65B0\u3057\u3044\u6848\u3068\u3057\u3066\u4FDD\u5B58\u3057\u307E\u3057\u305F\u3002\u300C\u6577\u5730\u30FB\u6848\u300D\u3067\u898B\u6BD4\u3079\u3089\u308C\u307E\u3059");
+            setView("plan");
+          }
+          if (act === "over") {
+            commit();
+            P.floors = build().floors;
+            changed();
+            toast("\u4E0A\u66F8\u304D\u3057\u307E\u3057\u305F\uFF08\u21B6\u3067\u5143\u306B\u623B\u305B\u307E\u3059\uFF09");
+            setView("plan");
+          }
+        }
+      );
+      $$("[data-fv]", box).forEach((x) => x.onclick = () => {
+        fiv = +x.dataset.fv;
+        closeModal();
+        render();
+      });
+      $("#snapCk", box).onchange = (e) => {
+        snap = e.target.checked;
+        closeModal();
+        render();
+      };
+    };
+    render();
+  }
+  async function doReview() {
+    var _a, _b;
+    P.family = (_b = (_a = $("#famNote")) == null ? void 0 : _a.value) != null ? _b : P.family;
+    touch();
+    busy("AI\u304C\u9593\u53D6\u308A\u3092\u30C1\u30A7\u30C3\u30AF\u3057\u3066\u3044\u307E\u3059\u2026\uFF0830\u79D2\u307B\u3069\uFF09");
+    try {
+      const s = stats();
+      const local = runChecks().filter((c) => c.lv !== "ok").map((c) => c.title);
+      const d = await callAI({ action: "review", family: P.family, plan: { ...compact(), site: siteInfo(), stats: { total_m2: +s.total.toFixed(2), tsubo: +s.tsubo.toFixed(2) }, app_checks: local } });
+      P.review = { at: Date.now(), data: d.review, ver: P.updated };
+      touch();
+      unbusy();
+      renderAI();
+      setTimeout(() => {
+        var _a2;
+        return (_a2 = $("#aiReview")) == null ? void 0 : _a2.scrollIntoView({ behavior: "smooth" });
+      }, 50);
+    } catch (e) {
+      unbusy();
+      toast(e.message, "ng");
+    }
+  }
+  var SORTS = ["\u6301\u3063\u3066\u3044\u304F", "\u8CB7\u3046", "\u58F2\u308B", "\u6368\u3066\u308B", "\u672A\u5B9A"];
+  var SORT_CLS = { "\u6301\u3063\u3066\u3044\u304F": "keep", "\u8CB7\u3046": "buy", "\u58F2\u308B": "sell", "\u6368\u3066\u308B": "toss", "\u672A\u5B9A": "" };
+  var invIcon = (it) => it.photo ? `<img src="${it.photo}" alt="">` : iconSvg(iconOf(it.kind));
+  var cm = (m) => Math.round((m || 0) * 100);
+  function unplaced() {
+    return Object.values(INV).filter((it) => !["\u58F2\u308B", "\u6368\u3066\u308B"].includes(it.sort) && !placedIn(P, it.id)).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  }
+  function renderTray() {
+    const list = unplaced();
+    const box = $("#s-tray");
+    if (!box) return;
+    $("#trayN").textContent = list.length ? ` ${list.length}` : "";
+    box.innerHTML = `<div class="tray">
+    <button class="tcard add" id="trayAdd"><span class="ic">\uFF0B</span><span><b>\u6301\u3061\u7269\u3092\u8FFD\u52A0</b><small>\u5199\u771F\u30FB\u30B5\u30A4\u30BA\u3092\u767B\u9332</small></span></button>
+    ${list.map((it) => `<button class="tcard" data-inv="${it.id}"><span class="ic">${invIcon(it)}</span><span><b>${esc(it.name || "\u540D\u524D\u306A\u3057")}</b><small>${cm(it.w)} \xD7 ${cm(it.d)}</small></span></button>`).join("")}
+  </div>
+  <p class="hint">${list.length ? "\u30AB\u30FC\u30C9\u3092\u4E0A\u306B\u5F15\u3063\u3071\u3063\u3066\u9593\u53D6\u308A\u306B\u7F6E\u3051\u307E\u3059\uFF08\u30BF\u30C3\u30D7\u3059\u308B\u3068\u771F\u3093\u4E2D\u306B\u7F6E\u304D\u307E\u3059\uFF09\u3002" : "\u672A\u914D\u7F6E\u306E\u6301\u3061\u7269\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u300C\u6301\u3061\u7269\u300D\u30BF\u30D6\u3067\u4ECA\u306E\u5BB6\u5177\u3092\u767B\u9332\u3059\u308B\u3068\u3001\u3053\u3053\u304B\u3089\u7F6E\u3051\u307E\u3059\u3002"}</p>`;
+    $("#trayAdd").onclick = () => openEditor({ isNew: true, place: true });
+    $$(".tcard[data-inv]", box).forEach(trayDrag);
+  }
+  function trayDrag(card) {
+    let st = null, ghost2 = null;
+    card.addEventListener("pointerdown", (e) => {
+      st = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    });
+    card.addEventListener("pointermove", (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      const dx = e.clientX - st.x, dy = e.clientY - st.y;
+      if (!ghost2 && (dy < -12 && Math.abs(dy) > Math.abs(dx))) {
+        try {
+          card.setPointerCapture(e.pointerId);
+        } catch (_) {
+        }
+        ghost2 = document.createElement("div");
+        ghost2.className = "ghostdrag";
+        ghost2.textContent = card.querySelector("b").textContent;
+        document.body.appendChild(ghost2);
+      }
+      if (ghost2) {
+        ghost2.style.left = e.clientX + "px";
+        ghost2.style.top = e.clientY + "px";
+        e.preventDefault();
+      }
+    });
+    const end = (e) => {
+      if (!st) return;
+      const moved = Math.hypot(e.clientX - st.x, e.clientY - st.y) > 8;
+      if (ghost2) {
+        ghost2.remove();
+        ghost2 = null;
+        const r = svg.getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) placeInv(card.dataset.inv, wpt(e));
+      } else if (!moved && e.type === "pointerup") placeInv(card.dataset.inv);
+      st = null;
+    };
+    card.addEventListener("pointerup", end);
+    card.addEventListener("pointercancel", () => {
+      ghost2 == null ? void 0 : ghost2.remove();
+      ghost2 = null;
+      st = null;
+    });
+  }
+  function openEditor(opt = {}) {
+    let placed = null, it;
+    if (opt.place && typeof opt.place === "string") {
+      placed = F().furn.find((x) => x.id === opt.place);
+      if (!placed) return;
+      if (placed.inv && INV[placed.inv]) it = { ...INV[placed.inv] };
+      else {
+        const d = fdim(placed);
+        it = { id: null, kind: FURN[placed.kind] ? placed.kind : "other", name: d.n, w: d.w, d: d.d, h: d.h, sort: "\u6301\u3063\u3066\u3044\u304F", owner: "\u5171\u6709", memo: "", photo: "", model: String(placed.kind).startsWith("custom:") ? placed.kind.slice(7) : void 0 };
+      }
+    } else if (opt.inv) it = { ...INV[opt.inv] };
+    else it = { id: null, kind: "sofa3", name: "", w: FURN.sofa3.w, d: FURN.sofa3.d, h: FURN.sofa3.h, sort: "\u6301\u3063\u3066\u3044\u304F", owner: "\u5171\u6709", memo: "", photo: "" };
+    if (!it) return;
+    let touchedSize = !!it.id || !!placed;
+    const m = document.createElement("div");
+    m.className = "modal";
+    const where = it.id ? placedIn(P, it.id) : placed ? { fi: cur } : null;
+    const draw = () => {
+      m.innerHTML = `<div class="box"><div class="mh"><button class="l" data-x>\u30AD\u30E3\u30F3\u30BB\u30EB</button><span class="ttl">${it.id || placed ? "\u5BB6\u5177\u3092\u7DE8\u96C6" : "\u5BB6\u5177\u3092\u8FFD\u52A0"}</span><button class="sv" data-save>\u4FDD\u5B58</button></div><div class="mb form">
+      <div class="photo">${it.photo ? `<img src="${it.photo}" alt="">` : ""}
+        <div class="pb"><label><input type="file" accept="image/*" capture="environment" data-ph>\u{1F4F7} \u64AE\u5F71</label><label><input type="file" accept="image/*" data-ph>\u{1F5BC} \u5199\u771F\u3092\u9078\u3076</label></div>
+        ${it.photo ? `<div style="margin-top:10px"><button class="btn pri" data-ai>\u{1F4D0} AI\u3067\u5927\u304D\u3055\u3068\u5F62\u3092\u8AAD\u307F\u53D6\u3063\u30663D\u306B\u3059\u308B</button></div><div class="sub" style="margin-top:6px">${it.model && CUSTOM[it.model] ? "\u2713 3D\u306E\u5F62\u3092\u4F5C\u6210\u6E08\u307F" : "3D\u3067\u306F\u5199\u771F\u304C\u5BB6\u5177\u306E\u6B63\u9762\u306B\u8CBC\u3089\u308C\u307E\u3059"}</div>` : `<div class="sub" style="margin-top:8px">\u5546\u54C1\u30DA\u30FC\u30B8\u306E\u30B9\u30AF\u30B7\u30E7\u3067\u3082OK\u3002\u5199\u771F\u304B\u3089\u5927\u304D\u3055\u3068\u5F62\u3092AI\u304C\u8AAD\u307F\u53D6\u308C\u307E\u3059</div>`}
+      </div>
+      <div class="fsec" style="background:none;padding:0"><h5>\u7A2E\u985E</h5><div class="typechips">${TYPES.map(([k, n, ic]) => `<button data-ty="${k}" class="${it.kind === k ? "on" : ""}">${iconSvg(ic)}${n}</button>`).join("")}</div></div>
+      <div class="row"><input data-f="name" placeholder="\u540D\u524D\uFF08\u4F8B\uFF1A\u51B7\u8535\u5EAB\uFF09" value="${esc(it.name)}"></div>
+      <h5 style="margin:0 0 6px;font-size:12px;color:var(--mu);display:flex">\u30B5\u30A4\u30BA<span style="margin-left:auto">cm</span></h5>
+      <div class="sizes" style="margin-bottom:14px">${[["w", "\u5E45"], ["d", "\u5965\u884C"], ["h", "\u9AD8\u3055"]].map(([k, n]) => `<label><span>\u2B21 ${n}</span><input type="number" inputmode="numeric" data-sz="${k}" value="${cm(it[k])}"></label>`).join("")}</div>
+      <h5 style="margin:0 0 6px;font-size:12px;color:var(--mu)">\u4ED5\u5206\u3051</h5>
+      <div class="segw" style="margin-bottom:14px">${SORTS.map((x) => `<button data-so="${x}" class="${it.sort === x ? "on" : ""}">${x}</button>`).join("")}</div>
+      <h5 style="margin:0 0 6px;font-size:12px;color:var(--mu)">\u6301\u3061\u4E3B</h5>
+      <div class="owners" style="margin-bottom:14px">${DB.owners.map((x) => `<button data-ow="${esc(x)}" class="${it.owner === x ? "on" : ""}">${esc(x)}</button>`).join("")}<button class="add" data-owadd>\uFF0B \u8FFD\u52A0</button></div>
+      <div class="row"><textarea data-f="memo" placeholder="\u30E1\u30E2\uFF08\u8CB7\u3046\u4E88\u5B9A\u306E\u5E97\u30FB\u578B\u756A\u30FB\u7F6E\u304D\u305F\u3044\u5834\u6240\u306A\u3069\uFF09">${esc(it.memo || "")}</textarea></div>
+      ${it.id ? where ? `<button class="btn big" data-unplace style="margin-bottom:10px">\u65B0\u5C45\u304B\u3089\u5916\u3059\uFF08\u6301\u3061\u7269\u306B\u306F\u6B8B\u3059\uFF09</button>` : `<button class="btn big pri" data-placebtn style="margin-bottom:10px">\u65B0\u5C45\u306B\u7F6E\u304F</button>` : ""}
+      ${it.id ? `<button class="btn redbig" data-del>\u3053\u306E\u5BB6\u5177\u3092\u524A\u9664</button>` : ""}
+    </div></div>`;
+      bind();
+    };
+    const readForm = () => {
+      it.name = $("[data-f=name]", m).value.trim();
+      it.memo = $("[data-f=memo]", m).value;
+      $$("[data-sz]", m).forEach((x) => {
+        const v = +x.value;
+        if (v > 0) it[x.dataset.sz] = r3(v / 100);
+      });
+    };
+    const bind = () => {
+      $("[data-x]", m).onclick = () => m.remove();
+      m.addEventListener("click", (e) => {
+        if (e.target === m) m.remove();
+      });
+      $$("[data-ty]", m).forEach((b) => b.onclick = () => {
+        var _a;
+        readForm();
+        const k = b.dataset.ty;
+        const prevN = (_a = FURN[it.kind]) == null ? void 0 : _a.n;
+        it.kind = k;
+        if (!it.name || it.name === prevN || TYPES.some((t) => t[1] === it.name)) it.name = TYPES.find((t) => t[0] === k)[1];
+        if (!touchedSize) {
+          it.w = FURN[k].w;
+          it.d = FURN[k].d;
+          it.h = FURN[k].h;
+        }
+        draw();
+      });
+      $$("[data-sz]", m).forEach((x) => x.oninput = () => {
+        touchedSize = true;
+      });
+      $$("[data-so]", m).forEach((b) => b.onclick = () => {
+        readForm();
+        it.sort = b.dataset.so;
+        draw();
+      });
+      $$("[data-ow]", m).forEach((b) => b.onclick = () => {
+        readForm();
+        it.owner = b.dataset.ow;
+        draw();
+      });
+      $("[data-owadd]", m).onclick = () => {
+        readForm();
+        const n = prompt("\u6301\u3061\u4E3B\u306E\u540D\u524D");
+        if (n && n.trim()) {
+          DB.owners.push(n.trim().slice(0, 12));
+          it.owner = n.trim().slice(0, 12);
+          saveDB();
+          pushMeta();
+          draw();
+        }
+      };
+      $$("[data-ph]", m).forEach((inp) => inp.onchange = async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        readForm();
+        try {
+          it.photo = "data:image/jpeg;base64," + await imgToJpeg(f, 640, 0.78);
+          it._b64 = await imgToJpeg(f, 1280, 0.85);
+        } catch (err) {
+          toast(err.message, "ng");
+        }
+        draw();
+      });
+      const ai = $("[data-ai]", m);
+      if (ai) ai.onclick = async () => {
+        readForm();
+        busy("AI\u304C\u5BB6\u5177\u306E\u5927\u304D\u3055\u3068\u5F62\u3092\u8AAD\u307F\u53D6\u3063\u3066\u3044\u307E\u3059\u2026\uFF0820\u301C40\u79D2\uFF09");
+        try {
+          const b64 = it._b64 || it.photo.split(",")[1];
+          const d = await callAI({ action: "furniture", images: [b64], note: [it.name, it.memo].filter(Boolean).join(" ") });
+          const mm3 = d.model3d;
+          const mid = it.model || uid();
+          const def = { name: String(mm3.name || it.name || "\u5BB6\u5177").slice(0, 30), category: mm3.category || "\u305D\u306E\u4ED6", w: r3(+mm3.w / 1e3), d: r3(+mm3.d / 1e3), h: r3(+mm3.h / 1e3), parts: mm3.parts, thumb: it.photo, notes: mm3.notes || "", basis: mm3.size_basis || "", updated: Date.now() };
+          DB.lib[mid] = def;
+          CUSTOM[mid] = def;
+          pushFurn(mid);
+          it.model = mid;
+          it.w = def.w;
+          it.d = def.d;
+          it.h = def.h;
+          touchedSize = true;
+          if (!it.name) it.name = def.name;
+          unbusy();
+          toast(`\u5927\u304D\u3055\uFF1A${cm(def.w)}\xD7${cm(def.d)}\xD7${cm(def.h)}cm\uFF08${def.basis || "\u5199\u771F\u304B\u3089\u63A8\u5B9A"}\uFF09`);
+          draw();
+        } catch (err) {
+          unbusy();
+          toast(err.message, "ng");
+        }
+      };
+      $("[data-save]", m).onclick = () => {
+        var _a;
+        readForm();
+        delete it._b64;
+        if (!it.name) it.name = ((_a = TYPES.find((t) => t[0] === it.kind)) == null ? void 0 : _a[1]) || "\u5BB6\u5177";
+        it.updated = Date.now();
+        if (!it.id) it.id = uid();
+        DB.inv[it.id] = { ...it };
+        INV[it.id] = DB.inv[it.id];
+        saveDB();
+        pushInv(it.id);
+        if (placed) {
+          commit();
+          placed.inv = it.id;
+          placed.kind = it.kind;
+          delete placed.w;
+          delete placed.d;
+          delete placed.h;
+          delete placed.name;
+          changed();
+        } else if (opt.isNew && opt.place) placeInv(it.id);
+        else changed(false);
+        m.remove();
+        if (view === "items") renderItems();
+        renderTray();
+      };
+      const up = $("[data-unplace]", m);
+      if (up) up.onclick = () => {
+        commit();
+        for (const f of P.floors) f.furn = f.furn.filter((x) => x.inv !== it.id);
+        sel = null;
+        changed();
+        m.remove();
+        toast("\u65B0\u5C45\u304B\u3089\u5916\u3057\u307E\u3057\u305F");
+      };
+      const pb = $("[data-placebtn]", m);
+      if (pb) pb.onclick = () => {
+        m.remove();
+        placeInv(it.id);
+      };
+      const del = $("[data-del]", m);
+      if (del) del.onclick = () => {
+        if (!confirm(`\u300C${it.name}\u300D\u3092\u6301\u3061\u7269\u304B\u3089\u524A\u9664\u3057\u307E\u3059\u304B\uFF1F\uFF08\u3069\u306E\u6848\u304B\u3089\u3082\u5916\u308C\u307E\u3059\uFF09`)) return;
+        commit();
+        for (const p of DB.plans) for (const f of p.floors) f.furn = f.furn.filter((x) => x.inv !== it.id);
+        delete DB.inv[it.id];
+        delete INV[it.id];
+        invDeleted.add(it.id);
+        saveDB();
+        pushInv(it.id);
+        sel = null;
+        changed();
+        m.remove();
+        if (view === "items") renderItems();
+      };
+    };
+    document.body.appendChild(m);
+    draw();
+  }
+  var invFilter = "\u3059\u3079\u3066";
+  var ownFilter = "";
+  function renderItems() {
+    const all = Object.values(INV).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    const list = all.filter((it) => (invFilter === "\u3059\u3079\u3066" || it.sort === invFilter) && (!ownFilter || it.owner === ownFilter));
+    const cnt = (s2) => all.filter((x) => x.sort === s2).length;
+    $("#items").innerHTML = `
+    <h1 class="pg">\u6301\u3061\u7269<small>${all.length}</small></h1>
+    <div class="btns" style="margin:0 0 12px"><button class="btn pri" id="invAdd">\uFF0B \u6301\u3061\u7269\u3092\u8FFD\u52A0</button><button class="btn" id="invPhoto">\u{1F4F7} \u5199\u771F\u304B\u3089AI\u3067\u767B\u9332</button></div>
+    <div class="filt">${["\u3059\u3079\u3066", ...SORTS].map((x) => `<button class="tb ${invFilter === x ? "on" : ""}" data-if="${x}">${x}${x === "\u3059\u3079\u3066" ? "" : ` ${cnt(x)}`}</button>`).join("")}</div>
+    <div class="filt">${["", ...DB.owners].map((x) => `<button class="tb ${ownFilter === x ? "on" : ""}" data-of="${esc(x)}">${x ? esc(x) : "\u6301\u3061\u4E3B\u3059\u3079\u3066"}</button>`).join("")}</div>
+    ${list.length ? `<div class="invgrid">${list.map((it) => {
+      const pl = placedIn(P, it.id);
+      return `<button class="inv" data-inv="${it.id}"><div class="ph">${invIcon(it)}</div><b>${esc(it.name || "\u540D\u524D\u306A\u3057")}</b><small>${cm(it.w)} \xD7 ${cm(it.d)} \xD7 ${cm(it.h)} cm</small><div><span class="tag ${SORT_CLS[it.sort] || ""}">${esc(it.sort)}</span> <span class="tag">${esc(it.owner || "")}</span> ${pl ? `<span class="tag placed">${pl.fi + 1}F\u306B\u914D\u7F6E</span>` : ""}</div></button>`;
+    }).join("")}</div>` : `<div class="card"><p class="hint">\u307E\u3060\u6301\u3061\u7269\u304C\u3042\u308A\u307E\u305B\u3093\u3002\u4ECA\u306E\u5BB6\u306E\u5BB6\u5177\uFF08\u51B7\u8535\u5EAB\u30FB\u30BD\u30D5\u30A1\u30FB\u30D9\u30C3\u30C9\u306A\u3069\uFF09\u3092\u767B\u9332\u3059\u308B\u3068\u3001\u65B0\u5C45\u306B\u7F6E\u3044\u3066\u30B5\u30A4\u30BA\u304C\u5408\u3046\u304B\u78BA\u304B\u3081\u3089\u308C\u307E\u3059\u3002\u300C\u6301\u3063\u3066\u3044\u304F\uFF0F\u8CB7\u3046\uFF0F\u58F2\u308B\uFF0F\u6368\u3066\u308B\u300D\u3067\u5F15\u3063\u8D8A\u3057\u306E\u4ED5\u5206\u3051\u3082\u3067\u304D\u307E\u3059\u3002</p></div>`}
+    <p class="hint" style="margin-top:12px">\u6301\u3061\u7269\u306F\u3059\u3079\u3066\u306E\u6848\u3067\u5171\u901A\u3067\u3059\u3002\u5BB6\u65CF\u306E\u30A2\u30AB\u30A6\u30F3\u30C8\u3068\u3082\u5171\u6709\u3055\u308C\u307E\u3059\u3002</p>`;
+    $("#invAdd").onclick = () => openEditor({ isNew: true });
+    $("#invPhoto").onclick = () => makeFurnFlow();
+    $$("[data-if]").forEach((b) => b.onclick = () => {
+      invFilter = b.dataset.if;
+      renderItems();
+    });
+    $$("[data-of]").forEach((b) => b.onclick = () => {
+      ownFilter = b.dataset.of;
+      renderItems();
+    });
+    $$(".inv[data-inv]").forEach((b) => b.onclick = () => openEditor({ inv: b.dataset.inv }));
+  }
+  function openPlanSheet() {
+    const all = DB.plans.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    const m = document.createElement("div");
+    m.className = "modal";
+    m.innerHTML = `<div class="box"><div class="mh"><span>\u6848\u3092\u9078\u3076</span><button class="x" data-x>\u9589\u3058\u308B</button></div><div class="mb">
+    <div class="list">${all.map((p) => `<button class="li ${p.id === P.id ? "cur" : ""}" data-pid="${p.id}"><span class="lic">\u{1F3E0}</span><span><b>${esc(p.name)}</b><small>\u5EF6\u5E8A ${fmt(stats(p).total, 1)}\u33A1\u30FB${fmt(stats(p).tsubo, 1)}\u576A</small></span><span class="chev">\u203A</span></button>`).join("")}</div>
+    <h5 style="margin:16px 4px 8px;font-size:13px">\u7269\u4EF6\u3092\u8FFD\u52A0</h5>
+    <div class="list">
+      <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="image/*" capture="environment" class="hidden" data-rd><span class="lic y">\u{1F4F7}</span><span><b>\u9593\u53D6\u308A\u56F3\u3092\u64AE\u308B</b><small>\u7D19\u306E\u56F3\u9762\u3092\u64AE\u5F71\u3002AI\u304C\u90E8\u5C4B\u30FB\u7A93\u30FB\u30C9\u30A2\u3092\u8AAD\u307F\u53D6\u308A\u307E\u3059</small></span><span class="chev">\u203A</span></label>
+      <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="image/*" multiple class="hidden" data-rd><span class="lic">\u{1F5BC}</span><span><b>\u5199\u771F\u304B\u3089\u9078\u3076</b><small>\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306E\u56F3\u9762\u3084Instagram\u306E\u30B9\u30AF\u30EA\u30FC\u30F3\u30B7\u30E7\u30C3\u30C8\u306A\u3069</small></span><span class="chev">\u203A</span></label>
+      <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="application/pdf,image/*" multiple class="hidden" data-rd><span class="lic">\u{1F4C4}</span><span><b>\u30D5\u30A1\u30A4\u30EB\u304B\u3089\u9078\u3076</b><small>PDF \u3084\u753B\u50CF\u30D5\u30A1\u30A4\u30EB</small></span><span class="chev">\u203A</span></label>
+      <button class="li" data-new="ai"><span class="lic">\u2728</span><span><b>\u8981\u671B\u304B\u3089AI\u3067\u3064\u304F\u308B</b><small>\u5BB6\u65CF\u69CB\u6210\u3084\u5E83\u3055\u3092\u66F8\u304F\u3068\u3001\u6577\u5730\u306B\u5408\u3046\u6848\u3092\u4F5C\u308A\u307E\u3059</small></span><span class="chev">\u203A</span></button>
+      <button class="li" data-new="empty"><span class="lic">\uFF0B</span><span><b>\u7A7A\u306E\u6848</b><small>\u540C\u3058\u6577\u5730\u3067\u3001\u90E8\u5C4B\u3092\u81EA\u5206\u3067\u7F6E\u3044\u3066\u3044\u304F</small></span><span class="chev">\u203A</span></button>
+      <button class="li" data-new="sample"><span class="lic">\u{1F4D0}</span><span><b>\u30B5\u30F3\u30D7\u30EB\u304B\u3089</b><small>4LDK \u7DCF\u4E8C\u968E\u306E\u30B5\u30F3\u30D7\u30EB\u3092\u5143\u306B\u3059\u308B</small></span><span class="chev">\u203A</span></button>
+    </div>
+    <button class="btn big" data-new="set">\u6577\u5730\u30FB\u6848\u30FB\u8CBB\u7528\u306E\u8A2D\u5B9A</button>
+  </div></div>`;
+    document.body.appendChild(m);
+    const close = () => m.remove();
+    $("[data-x]", m).onclick = close;
+    m.addEventListener("click", (e) => {
+      if (e.target === m) close();
+    });
+    $$("[data-pid]", m).forEach((b) => b.onclick = () => {
+      close();
+      setPlan(b.dataset.pid);
+      setView(lastMode);
+    });
+    $$("[data-rd]", m).forEach((inp) => inp.onchange = async (e) => {
+      const files = [...e.target.files];
+      if (!files.length) return;
+      close();
+      busy("\u753B\u50CF\u3092\u6E96\u5099\u4E2D\u2026");
+      try {
+        AI.read = await prepFiles(files, (t) => busyMsg(t));
+      } catch (err) {
+        unbusy();
+        toast(err.message, "ng");
+        return;
+      }
+      unbusy();
+      if (!session) {
+        toast("AI\u3067\u8AAD\u307F\u53D6\u308B\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u304C\u5FC5\u8981\u3067\u3059\u3002\u4E0B\u7D75\u3068\u3057\u3066\u6577\u304F\u3053\u3068\u3082\u3067\u304D\u307E\u3059", "ng");
+        setView("ai");
+        return;
+      }
+      doRead();
+    });
+    $$("[data-new]", m).forEach((b) => b.onclick = () => {
+      close();
+      const k = b.dataset.new;
+      if (k === "ai") {
+        setView("ai");
+        setTimeout(() => {
+          var _a;
+          return (_a = $("#genNote")) == null ? void 0 : _a.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 80);
+      }
+      if (k === "empty") {
+        const p = emptyPlan(P.site);
+        p.name = `\u65B0\u3057\u3044\u6848 ${DB.plans.length + 1}`;
+        DB.plans.push(p);
+        setPlan(p.id);
+        markDirty(p.id);
+        setView("plan");
+      }
+      if (k === "sample") {
+        const p = samplePlan();
+        p.site = JSON.parse(JSON.stringify(P.site));
+        DB.plans.push(p);
+        setPlan(p.id);
+        markDirty(p.id);
+        setView("plan");
+      }
+      if (k === "set") setView("set");
+    });
+  }
+  function makeFurnFlow(preFiles) {
+    const box = modal(
+      "\u5199\u771F\u304B\u3089\u5BB6\u5177\u3092\u3064\u304F\u308B",
+      `
+    <p class="hint">\u4ECA\u4F7F\u3063\u3066\u3044\u308B\u5BB6\u5177\u30FB\u8CB7\u3044\u305F\u3044\u5BB6\u5177\u306E\u5199\u771F\u3084\u3001\u5546\u54C1\u30DA\u30FC\u30B8\u306E\u30B9\u30AF\u30B7\u30E7\u3092\u9078\u3093\u3067\u304F\u3060\u3055\u3044\u3002AI\u304C\u5927\u304D\u3055\u30FB\u5F62\u30FB\u8272\u3092\u8AAD\u307F\u53D6\u3063\u3066\u30013D\u3067\u7F6E\u3051\u308B\u5BB6\u5177\u306B\u3057\u307E\u3059\u3002\u4F55\u679A\u304B\u89D2\u5EA6\u3092\u5909\u3048\u305F\u5199\u771F\u304C\u3042\u308B\u3068\u6B63\u78BA\u306B\u306A\u308A\u307E\u3059\u3002</p>
+    <label class="drop"><input type="file" id="fIn" accept="image/*" multiple>\u{1F4F7} \u5BB6\u5177\u306E\u5199\u771F\u3092\u9078\u3076</label><div id="fTh"></div>
+    <div class="form" style="margin-top:10px"><div class="row"><label>\u308F\u304B\u308C\u3070\u5BF8\u6CD5\u306A\u3069\uFF08\u4EFB\u610F\uFF09</label><textarea id="fNote" placeholder="\u4F8B\uFF1A\u5E452100 \u5965\u884C900 \u9AD8\u3055780\u3002\u30CB\u30C8\u30EA\u306E\u30BD\u30D5\u30A1"></textarea></div></div>`,
+      [["go", "AI\u30673D\u306B\u3059\u308B", "pri"]],
+      async (act) => {
+        if (act === "go") await doFurn();
+      }
+    );
+    let imgs = preFiles || [];
+    const show = () => {
+      $("#fTh", box).innerHTML = imgs.length ? `<div class="thumbs">${imgs.map((x) => `<img src="data:image/jpeg;base64,${x.b64}">`).join("")}</div>` : "";
+    };
+    show();
+    $("#fIn", box).onchange = async (e) => {
+      const fs = [...e.target.files];
+      if (!fs.length) return;
+      busy("\u5199\u771F\u3092\u6E96\u5099\u4E2D\u2026");
+      try {
+        imgs = await prepFiles(fs.slice(0, 4));
+      } catch (err) {
+        toast(err.message, "ng");
+      }
+      unbusy();
+      show();
+    };
+    let note = "";
+    $("#fNote", box).oninput = (e) => note = e.target.value;
+    async function doFurn() {
+      if (!imgs.length) {
+        toast("\u5199\u771F\u3092\u9078\u3093\u3067\u304F\u3060\u3055\u3044", "ng");
+        makeFurnFlow();
+        return;
+      }
+      busy("AI\u304C\u5BB6\u5177\u306E\u5F62\u3092\u8AAD\u307F\u53D6\u3063\u3066\u3044\u307E\u3059\u2026\uFF0820\u301C40\u79D2\uFF09");
+      try {
+        const d = await callAI({ action: "furniture", images: imgs.map((x) => x.b64), note });
+        const m = d.model3d;
+        unbusy();
+        const thumb = await thumbOf(imgs[0].b64);
+        const id = uid();
+        const def = { name: String(m.name || "\u5BB6\u5177").slice(0, 30), category: m.category || "\u305D\u306E\u4ED6", w: r3(+m.w / 1e3), d: r3(+m.d / 1e3), h: r3(+m.h / 1e3), parts: m.parts, thumb, notes: m.notes || "", basis: m.size_basis || "", updated: Date.now() };
+        const prev = modal(
+          `\u3067\u304D\u305F\u5BB6\u5177\uFF1A${esc(def.name)}`,
+          `<div id="fp" style="height:260px;border-radius:12px;background:#f3f0e8"></div>
+        <div class="kv"><span>\u5927\u304D\u3055</span><span>\u5E45${fmm(def.w)} \xD7 \u5965\u884C${fmm(def.d)} \xD7 \u9AD8\u3055${fmm(def.h)}mm</span></div>
+        <div class="sub">${esc(def.basis)}</div>${def.notes ? `<p class="hint">${esc(def.notes)}</p>` : ""}`,
+          [["save", "\u4FDD\u5B58\u3057\u3066\u9593\u53D6\u308A\u306B\u7F6E\u304F", "pri"], ["retry", "\u64AE\u308A\u76F4\u3059", ""]],
+          (act) => {
+            var _a;
+            pv == null ? void 0 : pv.stop();
+            if (act === "save") {
+              DB.lib[id] = def;
+              CUSTOM[id] = def;
+              saveDB();
+              pushFurn(id);
+              renderFurnPane();
+              const kind = ((_a = TYPES.find((t) => t[1] === def.category || def.name.includes(t[1]))) == null ? void 0 : _a[0]) || "other";
+              const inv = newInv({ kind, name: def.name, w: def.w, d: def.d, h: def.h, model: id, photo: thumb, sort: "\u672A\u5B9A" });
+              toast("\u6301\u3061\u7269\u306B\u767B\u9332\u3057\u307E\u3057\u305F\u3002\u4ED5\u5206\u3051\u3068\u6301\u3061\u4E3B\u3092\u9078\u3093\u3067\u304F\u3060\u3055\u3044");
+              openEditor({ inv: inv.id });
+            }
+            if (act === "retry") makeFurnFlow();
+          }
+        );
+        CUSTOM["_tmp"] = def;
+        const pv = furnPreview($("#fp", prev), { kind: "custom:_tmp" });
+        delete CUSTOM["_tmp"];
+        prev.querySelector(".mh button").addEventListener("click", () => pv == null ? void 0 : pv.stop());
+      } catch (e) {
+        unbusy();
+        toast(e.message, "ng");
+      }
+    }
+  }
+  function thumbOf(b64) {
+    return new Promise((res) => {
+      const im = new Image();
+      im.onload = () => res("data:image/jpeg;base64," + drawJpeg(im, im.naturalWidth, im.naturalHeight, 160, 0.7));
+      im.onerror = () => res("");
+      im.src = "data:image/jpeg;base64," + b64;
+    });
+  }
+  function delCustom(id) {
+    var _a;
+    if (!confirm(`\u300C${(_a = CUSTOM[id]) == null ? void 0 : _a.name}\u300D\u3092\u5BB6\u5177\u306E\u4E00\u89A7\u304B\u3089\u6D88\u3057\u307E\u3059\u304B\uFF1F\uFF08\u7F6E\u3044\u3066\u3042\u308B\u5BB6\u5177\u3082\u6D88\u3048\u307E\u3059\uFF09`)) return;
+    commit();
+    for (const p of DB.plans) for (const f of p.floors) f.furn = f.furn.filter((o) => o.kind !== "custom:" + id);
+    delete DB.lib[id];
+    delete CUSTOM[id];
+    libDeleted.add(id);
+    pushFurn(id);
+    sel = null;
+    changed();
+    renderFurnPane();
+  }
+  function renderFlow() {
+    if (!V3) return;
+    const presets = ["\u30CA\u30C1\u30E5\u30E9\u30EB\uFF08\u660E\u308B\u3044\u6728\u30FB\u767D\uFF09", "\u30DB\u30C6\u30EB\u30E9\u30A4\u30AF\uFF08\u30C0\u30FC\u30AF\u30FB\u9593\u63A5\u7167\u660E\uFF09", "\u5317\u6B27\uFF08\u767D\u30FB\u30B0\u30EC\u30FC\u30FB\u6728\uFF09", "\u548C\u30E2\u30C0\u30F3\uFF08\u6728\u30FB\u7573\u30FB\u969C\u5B50\uFF09", "\u30A4\u30F3\u30C0\u30B9\u30C8\u30EA\u30A2\u30EB\uFF08\u9ED2\u30A2\u30A4\u30A2\u30F3\u30FB\u30B3\u30F3\u30AF\u30EA\uFF09", "\u30AB\u30D5\u30A7\u98A8\uFF08\u7121\u57A2\u6750\u30FB\u30B0\u30EA\u30FC\u30F3\uFF09"];
+    const where = V3.mode === "walk" ? $("#eyeBadge").textContent : "\u5916\u89B3\u30FB\u5168\u4F53";
+    const box = modal(
+      "\u2728 \u5B8C\u6210\u30A4\u30E1\u30FC\u30B8\u3092\u3064\u304F\u308B",
+      `
+    <p class="hint">\u3044\u307E\u306E3D\u306E\u898B\u3048\u65B9\uFF08${esc(where)}\uFF09\u3092\u3001AI\u304C\u5199\u771F\u306E\u3088\u3046\u306A\u30EA\u30A2\u30EB\u306A\u5B8C\u6210\u30A4\u30E1\u30FC\u30B8\u306B\u63CF\u304D\u76F4\u3057\u307E\u3059\u3002\u90E8\u5C4B\u306E\u5F62\u30FB\u7A93\u30FB\u5BB6\u5177\u306E\u4F4D\u7F6E\u306F\u305D\u306E\u307E\u307E\u3067\u3059\u3002\u4E2D\u3092\u6B69\u3044\u3066\u597D\u304D\u306A\u89D2\u5EA6\u306B\u3057\u3066\u304B\u3089\u62BC\u3059\u306E\u304C\u304A\u3059\u3059\u3081\u3002</p>
+    <div class="filt">${presets.map((p) => `<button class="tb" data-ps="${esc(p)}">${esc(p.replace(/（.*/, ""))}</button>`).join("")}</div>
+    <div class="form"><div class="row"><label>\u96F0\u56F2\u6C17\u30FB\u7D20\u6750\u306E\u5E0C\u671B</label><textarea id="stIn" placeholder="\u4F8B\uFF1A\u5E8A\u306F\u30AA\u30FC\u30AF\u3001\u58C1\u306F\u767D\u3001\u30AD\u30C3\u30C1\u30F3\u306F\u9ED2\u3001\u89B3\u8449\u690D\u7269\u3092\u591A\u3081\u306B">${esc(P.style || "")}</textarea></div></div>
+    <p class="hint">1\u679A \u7D0410\u301C30\u5186\uFF08OpenAI\u306E\u753B\u50CFAI\uFF09\u300230\u79D2\u301C1\u5206\u307B\u3069\u304B\u304B\u308A\u307E\u3059\u3002</p>`,
+      [["go", "\u5B8C\u6210\u30A4\u30E1\u30FC\u30B8\u3092\u3064\u304F\u308B", "pri"]],
+      (act) => {
+        if (act === "go") go();
+      }
+    );
+    $$("[data-ps]", box).forEach((b) => b.onclick = () => {
+      $("#stIn", box).value = b.dataset.ps;
+    });
+    let style = P.style || "";
+    $("#stIn", box).oninput = (e) => style = e.target.value;
+    $$("[data-ps]", box).forEach((b) => b.addEventListener("click", () => style = b.dataset.ps));
+    async function go() {
+      P.style = style;
+      touch();
+      const url = V3.shot();
+      const im = new Image();
+      await new Promise((r) => {
+        im.onload = r;
+        im.src = url;
+      });
+      const sc = Math.min(1, 1536 / Math.max(im.width, im.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(im.width * sc);
+      c.height = Math.round(im.height * sc);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      const png = c.toDataURL("image/png").split(",")[1];
+      busy("AI\u304C\u5B8C\u6210\u30A4\u30E1\u30FC\u30B8\u3092\u63CF\u3044\u3066\u3044\u307E\u3059\u2026\uFF0830\u79D2\u301C1\u5206\uFF09");
+      try {
+        const d = await callAI({ action: "render", image: png, style, room: V3.mode === "walk" ? where : "exterior and site of the house", portrait: c.height > c.width });
+        unbusy();
+        const src = "data:image/png;base64," + d.image;
+        modal(
+          "\u2728 \u5B8C\u6210\u30A4\u30E1\u30FC\u30B8",
+          `<img class="render-img" src="${src}"><p class="hint">AI\u304C\u63CF\u3044\u305F\u30A4\u30E1\u30FC\u30B8\u3067\u3059\u3002\u7D30\u90E8\uFF08\u7A93\u306E\u6570\u30FB\u5BB6\u5177\u306E\u5F62\u306A\u3069\uFF09\u306F\u5B9F\u969B\u3068\u9055\u3046\u3053\u3068\u304C\u3042\u308A\u307E\u3059\u3002</p>`,
+          [["save", "\u753B\u50CF\u3092\u4FDD\u5B58", "pri"], ["again", "\u3082\u3046\u4E00\u5EA6", ""]],
+          (act) => {
+            if (act === "save") shareImage(src, `${P.name}_\u5B8C\u6210\u30A4\u30E1\u30FC\u30B8.png`);
+            if (act === "again") renderFlow();
+          }
+        );
+      } catch (e) {
+        unbusy();
+        toast(e.message, "ng");
+      }
+    }
+  }
+  async function doGenerate() {
+    const wish = $("#genNote").value.trim();
+    AI.genNote = wish;
+    if (!wish) return toast("\u5BB6\u65CF\u69CB\u6210\u3084\u8981\u671B\u3092\u66F8\u3044\u3066\u304F\u3060\u3055\u3044", "ng");
+    busy("AI\u304C\u9593\u53D6\u308A\u3092\u8003\u3048\u3066\u3044\u307E\u3059\u2026\uFF081\u301C2\u5206\u307B\u3069\uFF09");
+    try {
+      const d = await callAI({ action: "generate", wish, site: siteInfo(), images: AI.gen.map((x) => x.b64) });
+      unbusy();
+      applyResult(d.plan, { title: "AI\u304C\u3064\u304F\u3063\u305F\u9593\u53D6\u308A\u6848", name: "AI\u306E\u63D0\u6848", onlyNew: true });
+    } catch (e) {
+      unbusy();
+      toast(e.message, "ng");
+    }
+  }
+  async function doFurnish(target) {
+    busy("AI\u304C\u5BB6\u5177\u3092\u7F6E\u3044\u3066\u3044\u307E\u3059\u2026\uFF0830\u79D2\u301C1\u5206\uFF09");
+    try {
+      const custom = Object.entries(CUSTOM).filter(([k]) => k !== "_tmp").map(([id, c]) => ({ kind: "custom:" + id, name: c.name, w: mm(c.w), d: mm(c.d) }));
+      const d = await callAI({ action: "furnish", plan: compact(), custom, target: target || "", wish: AI.furnNote || "" });
+      unbusy();
+      const res = d.result;
+      const np = JSON.parse(JSON.stringify(P));
+      np.floors.forEach((f) => f.furn = []);
+      for (const o of res.furniture || []) {
+        if (!fdef(o.kind) || String(o.kind).startsWith("custom:") && !CUSTOM[o.kind.slice(7)]) continue;
+        const fi = +o.floor === 2 ? 1 : 0;
+        np.floors[fi].furn.push({ id: uid(), kind: o.kind, x: r3(+o.x / 1e3), y: r3(+o.y / 1e3), rot: [0, 90, 180, 270].includes(+o.rot) ? +o.rot : 0 });
+      }
+      let fiv = cur;
+      const show = () => {
+        var _a;
+        const box = modal(
+          "AI\u306E\u5BB6\u5177\u914D\u7F6E",
+          `
+        <div class="seg" style="margin-bottom:8px;display:inline-flex"><button data-fv="0" class="${fiv === 0 ? "on" : ""}">1F</button><button data-fv="1" class="${fiv === 1 ? "on" : ""}">2F</button></div>
+        <div class="minis"><figure>${miniSVG(P, fiv, true)}<figcaption>\u3044\u307E</figcaption></figure><figure>${miniSVG(np, fiv, true)}<figcaption>AI\u306E\u914D\u7F6E</figcaption></figure></div>
+        ${((_a = res.notes) == null ? void 0 : _a.length) ? `<b>\u30DD\u30A4\u30F3\u30C8</b><ul class="tight">${res.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`,
+          [["ok", "\u3053\u306E\u914D\u7F6E\u306B\u3059\u308B", "pri"]],
+          (act) => {
+            if (act === "ok") {
+              commit();
+              P.floors.forEach((f, i) => f.furn = np.floors[i].furn);
+              changed();
+              toast("\u5BB6\u5177\u3092\u7F6E\u304D\u307E\u3057\u305F\uFF08\u21B6\u3067\u5143\u306B\u623B\u305B\u307E\u3059\uFF09");
+              setView("3d");
+            }
+          }
+        );
+        $$("[data-fv]", box).forEach((x) => x.onclick = () => {
+          fiv = +x.dataset.fv;
+          closeModal();
+          show();
+        });
+      };
+      show();
+    } catch (e) {
+      unbusy();
+      toast(e.message, "ng");
+    }
+  }
+  function renderSettings() {
+    var _a;
+    const st = P.site;
+    const s = stats();
+    const all = DB.plans.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    const cmpRows = all.map((p) => {
+      const x = stats(p), L = limitState(x);
+      const pr = +p.site.tsubo || 0;
+      return `<tr><td>${p.id === P.id ? "\u25CF " : ""}${esc(p.name)}</td><td>${fmt(x.total, 1)}</td><td>${fmt(x.tsubo, 1)}</td><td style="color:${L.ngB ? "var(--ng)" : ""}">${fmt(x.kr)}%</td><td style="color:${L.ngY ? "var(--ng)" : ""}">${fmt(x.yr)}%</td><td>${pr ? fmt(x.tsubo * pr, 0) + "\u4E07" : "\u2014"}</td><td>${runChecks(p).filter((c) => c.lv === "ng" || c.lv === "warn").length}</td></tr>`;
+    }).join("");
+    $("#settings").innerHTML = `
+  <div class="card"><h3>\u6848\uFF08\u30D7\u30E9\u30F3\uFF09</h3>
+    ${all.map((p) => `<div class="pl ${p.id === P.id ? "cur" : ""}"><div><div class="nm">${esc(p.name)}</div><div class="sub">${fmt(stats(p).total, 1)}\u33A1\u30FB${new Date(p.updated || Date.now()).toLocaleDateString("ja-JP")}</div></div>
+      <div class="act">${p.id === P.id ? "" : `<button class="btn" data-pl="open" data-id="${p.id}">\u958B\u304F</button>`}<button class="btn" data-pl="dup" data-id="${p.id}">\u8907\u88FD</button><button class="btn" data-pl="ren" data-id="${p.id}">\u540D\u524D</button><button class="btn danger" data-pl="del" data-id="${p.id}">\u524A\u9664</button></div></div>`).join("")}
+    <div class="btns"><button class="btn pri" id="newPlan">\uFF0B \u65B0\u3057\u3044\u6848\uFF08\u540C\u3058\u6577\u5730\u30FB\u7A7A\uFF09</button><button class="btn" id="newSample">\uFF0B \u30B5\u30F3\u30D7\u30EB\u304B\u3089</button></div>
+    ${all.length > 1 ? `<h3 style="margin-top:14px">\u6848\u306E\u6BD4\u3079\u3063\u3053</h3><div style="overflow-x:auto"><table class="t"><tr><th>\u6848</th><th>\u5EF6\u5E8A\u33A1</th><th>\u576A</th><th>\u5EFA\u853D\u7387</th><th>\u5BB9\u7A4D\u7387</th><th>\u672C\u4F53\u76EE\u5B89</th><th>\u8981\u78BA\u8A8D</th></tr>${cmpRows}</table></div>` : ""}</div>
+
+  <div class="card"><h3>\u6577\u5730\uFF08\u300C${esc(P.name)}\u300D\uFF09</h3>
+    <div class="row2"><div><label>\u9593\u53E3\u30FB\u6A2A\uFF08m\uFF09</label><input type="number" inputmode="decimal" step="0.01" data-s="w" value="${st.w}"></div><div><label>\u5965\u884C\u30FB\u7E26\uFF08m\uFF09</label><input type="number" inputmode="decimal" step="0.01" data-s="d" value="${st.d}"></div></div>
+    <div class="row"><label>\u6577\u5730\u9762\u7A4D\uFF08\u767B\u8A18\u30FB\u6E2C\u91CF\u306E\u5024\u3002\u7A7A\u6B04\u306A\u3089 \u9593\u53E3\xD7\u5965\u884C = ${fmt(st.w * st.d, 2)}\u33A1\uFF09</label><input type="number" inputmode="decimal" step="0.01" data-s="area" value="${(_a = st.area) != null ? _a : ""}" placeholder="\u4F8B\uFF1A158.42"></div>
+    <div class="row"><label>\u7528\u9014\u5730\u57DF\uFF08\u9078\u3076\u3068\u3088\u304F\u3042\u308B\u5024\u304C\u5165\u308A\u307E\u3059\uFF09</label><select data-s="zone">${Object.keys(ZONES).map((z) => `<option ${z === st.zone ? "selected" : ""}>${z}</option>`).join("")}</select></div>
+    <div class="row3"><div><label>\u5EFA\u853D\u7387\uFF08%\uFF09</label><input type="number" inputmode="decimal" data-s="kenpei" value="${st.kenpei}"></div><div><label>\u5BB9\u7A4D\u7387\uFF08%\uFF09</label><input type="number" inputmode="decimal" data-s="youseki" value="${st.youseki}"></div><div><label>\u5916\u58C1\u5F8C\u9000\uFF08m\uFF09</label><input type="number" inputmode="decimal" step="0.1" data-s="setback" value="${st.setback || 0}"></div></div>
+    <div class="row3"><div><label>\u524D\u9762\u9053\u8DEF\u306E\u5E45\u54E1\uFF08m\uFF09</label><input type="number" inputmode="decimal" step="0.1" data-s="road" value="${st.road}"></div><div><label>\u9053\u8DEF\u306E\u4FC2\u6570</label><select data-s="coef"><option value="0.4" ${+st.coef === 0.4 ? "selected" : ""}>4/10\uFF08\u4F4F\u5C45\u7CFB\uFF09</option><option value="0.6" ${+st.coef === 0.6 ? "selected" : ""}>6/10\uFF08\u305D\u306E\u4ED6\uFF09</option></select></div><div><label>\u9053\u8DEF\u306E\u65B9\u89D2</label><select data-s="roadDir">${["\u5357", "\u5317", "\u6771", "\u897F"].map((d) => `<option ${d === st.roadDir ? "selected" : ""}>${d}</option>`).join("")}</select></div></div>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="corner" ${st.corner ? "checked" : ""}> \u89D2\u5730\u306E\u7DE9\u548C\u3042\u308A\uFF08\u5EFA\u853D\u7387 +10%\uFF09</label>
+    <p class="hint">\u5EFA\u853D\u7387\u30FB\u5BB9\u7A4D\u7387\u30FB\u5916\u58C1\u5F8C\u9000\u306F\u3001\u5E02\u306E\u90FD\u5E02\u8A08\u753B\u60C5\u5831\uFF08\u6A2A\u6D5C\u5E02\u306A\u3089\u300Ci\u30DE\u30C3\u30D4\u30FC\u300D\uFF09\u304B\u3001\u91CD\u8981\u4E8B\u9805\u8AAC\u660E\u66F8\u3067\u6B63\u78BA\u306A\u5024\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u56F3\u306E\u4E0A\u5074\u304C\u5965\u3001\u4E0B\u5074\u304C\u9053\u8DEF\u3067\u3059\u3002\u65B9\u89D2\u306F\u65E5\u5F53\u305F\u308A\u306E3D\u8868\u793A\u3068\u65B9\u4F4D\u30DE\u30FC\u30AF\u306B\u4F7F\u3044\u307E\u3059\u3002</p></div>
+
+  <div class="card"><h3>\u8CBB\u7528\uFF08\u576A\u5358\u4FA1\uFF09</h3>
+    ${(st.makers || []).map((m, i) => `<div class="row2"><div><label>\u4F1A\u793E\u540D</label><input data-mk="${i}" data-k="name" value="${esc(m.name)}"></div><div><label>\u576A\u5358\u4FA1\uFF08\u4E07\u5186\uFF09</label><input type="number" inputmode="decimal" data-mk="${i}" data-k="price" value="${m.price}" placeholder="\u898B\u7A4D\u3082\u308A \xF7 \u576A\u6570"></div></div>`).join("")}
+    <div class="btns"><button class="btn" id="addMk">\uFF0B \u4F1A\u793E\u3092\u8FFD\u52A0</button></div>
+    <div class="row2" style="margin-top:10px"><div><label>\u76EE\u5B89\u306E\u576A\u5358\u4FA1\uFF08\u4E07\u5186\uFF09</label><input type="number" inputmode="decimal" data-s="tsubo" value="${st.tsubo}"></div><div><label>\u4ED8\u5E2F\u5DE5\u4E8B\u30FB\u8AF8\u8CBB\u7528\uFF08\u672C\u4F53\u306E%\uFF09</label><input type="number" inputmode="decimal" data-s="extraPct" value="${st.extraPct}"></div></div>
+    <p class="hint">\u3044\u307E\u306E\u5EF6\u5E8A ${fmt(s.tsubo, 2)}\u576A \u3067\u3001\u300C\u6570\u5B57\u300D\u30BF\u30D6\u306B\u4F1A\u793E\u3054\u3068\u306E\u76EE\u5B89\u304C\u51FA\u307E\u3059\u3002\u898B\u7A4D\u3082\u308A\u306E\u672C\u4F53\u4FA1\u683C \xF7 \u898B\u7A4D\u3082\u308A\u306E\u576A\u6570 \u3067\u576A\u5358\u4FA1\u3092\u51FA\u3059\u3068\u6BD4\u3079\u3084\u3059\u3044\u3067\u3059\u3002</p></div>
+
+  <div class="card"><h3>\u5BB6\u65CF\u30FB\u66AE\u3089\u3057\u65B9</h3>
+    <textarea data-s2="family" placeholder="\u4F8B\uFF1A\u592B\u5A66\uFF0B\u5B50\u3069\u30822\u4EBA\u3002\u5171\u50CD\u304D\u3002\u5728\u5B85\u52E4\u52D9\u3042\u308A\u3002\u8ECA1\u53F0\uFF0B\u81EA\u8EE2\u8ECA2\u53F0\u3002">${esc(P.family || "")}</textarea>
+    <p class="hint">AI\u306E\u30C1\u30A7\u30C3\u30AF\u3067\u4F7F\u3044\u307E\u3059\u3002</p></div>
+
+  <div class="card"><h3>\u66F8\u304D\u51FA\u3057\u30FB\u8AAD\u307F\u8FBC\u307F</h3>
+    <div class="btns"><button class="btn pri" id="pngBtn">\u9593\u53D6\u308A\u56F3\u3092\u753B\u50CF\u3067\u4FDD\u5B58</button><button class="btn" id="jsonOut">\u30C7\u30FC\u30BF\u3092\u4FDD\u5B58\uFF08JSON\uFF09</button><button class="btn" id="jsonInBtn">\u30C7\u30FC\u30BF\u3092\u8AAD\u307F\u8FBC\u3080</button></div>
+    <p class="hint">\u753B\u50CF\u306F1F\u30FB2F\u3092\u4E26\u3079\u305F\u56F3\u306B\u3001\u9762\u7A4D\u3068\u5EFA\u853D\u7387\u30FB\u5BB9\u7A4D\u7387\u3092\u66F8\u304D\u8FBC\u307F\u307E\u3059\u3002\u6253\u3061\u5408\u308F\u305B\u3067\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306B\u898B\u305B\u308B\u306E\u306B\u3069\u3046\u305E\u3002</p></div>
+
+  <div class="card"><h3>\u30A2\u30AB\u30A6\u30F3\u30C8\u30FB\u540C\u671F</h3><div id="acct"></div></div>
+  <p class="hint">House builder \u306F\u81EA\u5206\u306E\u5BB6\u3065\u304F\u308A\u306E\u691C\u8A0E\u7528\u3067\u3059\u3002\u9762\u7A4D\u30FB\u6CD5\u898F\u306E\u6570\u5B57\u306F\u76EE\u5B89\u3067\u3001\u6700\u7D42\u7684\u306A\u5224\u65AD\u306F\u8A2D\u8A08\u8005\u30FB\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002</p>`;
+    $$("[data-s]").forEach((inp) => inp.onchange = () => {
+      const k = inp.dataset.s;
+      let v = inp.type === "checkbox" ? inp.checked : inp.value;
+      commit();
+      if (["w", "d", "kenpei", "youseki", "road", "coef", "tsubo", "extraPct", "setback"].includes(k)) {
+        v = +v;
+        if (!isFinite(v) || v < 0) {
+          renderSettings();
+          return;
+        }
+      }
+      if (k === "area") v = v === "" ? "" : +v;
+      st[k] = v;
+      if (k === "zone" && ZONES[v]) {
+        const [a, b, c] = ZONES[v];
+        st.kenpei = a;
+        st.youseki = b;
+        st.coef = c;
+      }
+      if (k === "w" || k === "d") V.fitted = false;
+      changed();
+      renderSettings();
+    });
+    $$("[data-mk]").forEach((inp) => inp.onchange = () => {
+      commit();
+      st.makers[+inp.dataset.mk][inp.dataset.k] = inp.dataset.k === "price" ? inp.value : inp.value.trim();
+      changed();
+    });
+    $("#addMk").onclick = () => {
+      commit();
+      st.makers.push({ name: "", price: "" });
+      changed();
+    };
+    $("[data-s2=family]").onchange = (e) => {
+      P.family = e.target.value;
+      touch();
+    };
+    $$("[data-pl]").forEach((b) => b.onclick = () => planAction(b.dataset.pl, b.dataset.id));
+    $("#newPlan").onclick = () => {
+      const p = emptyPlan(P.site);
+      p.name = `\u65B0\u3057\u3044\u6848 ${DB.plans.length + 1}`;
+      DB.plans.push(p);
+      setPlan(p.id);
+      markDirty(p.id);
+      setView("plan");
+    };
+    $("#newSample").onclick = () => {
+      const p = samplePlan();
+      p.site = JSON.parse(JSON.stringify(P.site));
+      DB.plans.push(p);
+      setPlan(p.id);
+      markDirty(p.id);
+      setView("plan");
+    };
+    $("#pngBtn").onclick = exportPNG;
+    $("#jsonOut").onclick = () => {
+      const blob = new Blob([JSON.stringify(P, null, 1)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${P.name}.json`;
+      a.click();
+    };
+    $("#jsonInBtn").onclick = () => $("#jsonIn").click();
+    renderAcct();
+  }
+  function planAction(a, id) {
+    const p = DB.plans.find((x) => x.id === id);
+    if (!p) return;
+    if (a === "open") {
+      setPlan(id);
+      setView("plan");
+    }
+    if (a === "dup") {
+      const c = JSON.parse(JSON.stringify(p));
+      c.id = uid();
+      c.name = p.name + " \u306E\u30B3\u30D4\u30FC";
+      c.updated = Date.now();
+      DB.plans.push(c);
+      saveDB();
+      markDirty(c.id);
+      renderSettings();
+      toast("\u8907\u88FD\u3057\u307E\u3057\u305F");
+    }
+    if (a === "ren") {
+      const n = prompt("\u6848\u306E\u540D\u524D", p.name);
+      if (n && n.trim()) {
+        p.name = n.trim().slice(0, 40);
+        p.updated = Date.now();
+        saveDB();
+        markDirty(p.id);
+        changed(false);
+        renderSettings();
+      }
+    }
+    if (a === "del") {
+      if (DB.plans.length === 1) return toast("\u6700\u5F8C\u306E\u6848\u306F\u6D88\u305B\u307E\u305B\u3093");
+      if (!confirm(`\u300C${p.name}\u300D\u3092\u524A\u9664\u3057\u307E\u3059\u304B\uFF1F\uFF08\u5143\u306B\u623B\u305B\u307E\u305B\u3093\uFF09`)) return;
+      DB.plans = DB.plans.filter((x) => x.id !== id);
+      deleted.add(id);
+      markDirty(id);
+      if (P.id === id) setPlan(DB.plans[0].id);
+      saveDB();
+      renderSettings();
+    }
+  }
+  $("#jsonIn").onchange = async (e) => {
+    var _a;
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const p = fixPlan(JSON.parse(await f.text()));
+      if (!((_a = p.floors) == null ? void 0 : _a.length)) throw new Error();
+      p.id = uid();
+      p.updated = Date.now();
+      DB.plans.push(p);
+      setPlan(p.id);
+      markDirty(p.id);
+      toast("\u8AAD\u307F\u8FBC\u307F\u307E\u3057\u305F");
+    } catch {
+      toast("\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\uFF08House builder \u306EJSON\u3092\u9078\u3093\u3067\u304F\u3060\u3055\u3044\uFF09", "ng");
+    }
+    e.target.value = "";
+  };
+  async function exportPNG() {
+    const st = P.site, s = stats();
+    const W = st.w + 3.2, Hh = st.d + st.road + 3.6, k = 70;
+    const head = 2.2;
+    const one = (fi, ox) => `<g transform="translate(${ox + 1.6},${head + 1.6})"><text x="${st.w / 2}" y="${-1.45}" font-size="0.5" font-weight="700" text-anchor="middle" fill="#26292e">${fi + 1}F\u3000${fmt(s.fa[fi], 2)}\u33A1\uFF08${fmt(s.fa[fi] / TSUBO, 2)}\u576A\uFF09</text>${planSVG(P, fi, { k, fs: 12, ghost: false, under: false, furn: showFurn })}</g>`;
+    const L = limitState(s);
+    const totalW = W * 2, totalH = Hh + head;
+    const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="${Math.round(totalW * k)}" height="${Math.round(totalH * k)}" font-family="-apple-system,'Hiragino Sans',sans-serif">
+    <rect width="100%" height="100%" fill="#ffffff"/>
+    <text x="0.6" y="0.85" font-size="0.62" font-weight="800" fill="#26292e">${esc(P.name)}</text>
+    <text x="0.6" y="1.6" font-size="0.36" fill="#55585e">\u5EF6\u5E8A ${fmt(s.total, 2)}\u33A1\uFF08${fmt(s.tsubo, 2)}\u576A\uFF09\u30FB\u5EFA\u7BC9\u9762\u7A4D ${fmt(s.build, 2)}\u33A1\u30FB\u5EFA\u853D\u7387 ${fmt(s.kr)}%/${s.kl}%${L.ngB ? "\uFF08\u8D85\u904E\uFF09" : ""}\u30FB\u5BB9\u7A4D\u7387 ${fmt(s.yr)}%/${fmt(s.yl, 0)}%${L.ngY ? "\uFF08\u8D85\u904E\uFF09" : ""}\u30FB\u6577\u5730 ${fmt(s.site, 2)}\u33A1</text>
+    ${one(0, 0)}${one(1, W)}</svg>`.replace(/class="t"/g, "");
+    const img = new Image();
+    const url = URL.createObjectURL(new Blob([svgStr], { type: "image/svg+xml" }));
+    await new Promise((res, rej) => {
+      img.onload = res;
+      img.onerror = rej;
+      img.src = url;
+    });
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    c.getContext("2d").drawImage(img, 0, 0);
+    URL.revokeObjectURL(url);
+    await shareImage(c.toDataURL("image/png"), `${P.name}_\u9593\u53D6\u308A.png`);
+  }
+  async function shareImage(dataUrl, name) {
+    var _a;
+    try {
+      const blob = await (await fetch(dataUrl)).blob();
+      const file = new File([blob], name, { type: "image/png" });
+      if ((_a = navigator.canShare) == null ? void 0 : _a.call(navigator, { files: [file] })) {
+        await navigator.share({ files: [file], title: name });
+        return;
+      }
+    } catch (e) {
+      if ((e == null ? void 0 : e.name) === "AbortError") return;
+    }
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = name;
+    a.click();
+  }
+  var sb = null;
+  var session = null;
+  var dirty = /* @__PURE__ */ new Set();
+  var deleted = /* @__PURE__ */ new Set();
+  var libDeleted = /* @__PURE__ */ new Set();
+  var invDeleted = /* @__PURE__ */ new Set();
+  var syncT = null;
+  var syncing = false;
+  var member = false;
+  async function ensureMember() {
+    if (member) return true;
+    try {
+      await callAI({ action: "join" });
+      member = true;
+      return true;
+    } catch (e) {
+      setSync("\u3053\u306E\u30A2\u30AB\u30A6\u30F3\u30C8\u3067\u306F\u4F7F\u3048\u307E\u305B\u3093");
+      toast(e.message.includes("\u4F7F\u3048\u307E\u305B\u3093") ? "\u3053\u306E\u30A2\u30AB\u30A6\u30F3\u30C8\u3067\u306F House builder \u3092\u4F7F\u3048\u307E\u305B\u3093\uFF08\u5BB6\u65CF\u306E\u767B\u9332\u304C\u5FC5\u8981\u3067\u3059\uFF09" : e.message, "ng");
+      return false;
+    }
+  }
+  async function pushFurn(id) {
+    if (!sb || !session || !member) return;
+    const def = DB.lib[id];
+    const row = def ? { id, user_id: session.user.id, data: def, deleted: false, updated_at: new Date(def.updated || Date.now()).toISOString() } : { id, user_id: session.user.id, data: {}, deleted: true, updated_at: (/* @__PURE__ */ new Date()).toISOString() };
+    const { error } = await sb.from("hb_furn").upsert(row);
+    if (error) console.warn(error);
+  }
+  async function pushInv(id) {
+    if (!sb || !session || !member) return;
+    const it = DB.inv[id];
+    const row = it ? { id: "inv_" + id, user_id: session.user.id, data: { inv: true, ...it }, deleted: false, updated_at: new Date(it.updated || Date.now()).toISOString() } : { id: "inv_" + id, user_id: session.user.id, data: {}, deleted: true, updated_at: (/* @__PURE__ */ new Date()).toISOString() };
+    const { error } = await sb.from("hb_furn").upsert(row);
+    if (error) console.warn(error);
+  }
+  async function pushMeta() {
+    if (!sb || !session || !member) return;
+    const { error } = await sb.from("hb_furn").upsert({ id: "meta_owners", user_id: session.user.id, data: { owners: DB.owners }, deleted: false, updated_at: (/* @__PURE__ */ new Date()).toISOString() });
+    if (error) console.warn(error);
+  }
+  async function pullFurn() {
+    var _a;
+    const { data, error } = await sb.from("hb_furn").select("id,data,updated_at,deleted");
+    if (error) return console.warn(error);
+    const remote = /* @__PURE__ */ new Set(), remoteInv = /* @__PURE__ */ new Set();
+    for (const r of data || []) {
+      if (r.id === "meta_owners") {
+        if (Array.isArray((_a = r.data) == null ? void 0 : _a.owners) && r.data.owners.length) {
+          DB.owners = [.../* @__PURE__ */ new Set([...r.data.owners, ...DB.owners])];
+        }
+        continue;
+      }
+      if (r.id.startsWith("inv_")) {
+        const id = r.id.slice(4);
+        remoteInv.add(id);
+        if (r.deleted) {
+          delete DB.inv[id];
+          delete INV[id];
+          continue;
+        }
+        const l2 = DB.inv[id];
+        if (!l2 || (l2.updated || 0) < Date.parse(r.updated_at)) {
+          const { inv: _i, ...it } = r.data;
+          DB.inv[id] = it;
+          INV[id] = it;
+        }
+        continue;
+      }
+      remote.add(r.id);
+      if (r.deleted) {
+        delete DB.lib[r.id];
+        delete CUSTOM[r.id];
+        continue;
+      }
+      const l = DB.lib[r.id];
+      if (!l || (l.updated || 0) < Date.parse(r.updated_at)) {
+        DB.lib[r.id] = r.data;
+        CUSTOM[r.id] = r.data;
+      }
+    }
+    for (const id of Object.keys(DB.lib)) if (!remote.has(id)) pushFurn(id);
+    for (const id of Object.keys(DB.inv)) if (!remoteInv.has(id)) pushInv(id);
+    pushMeta();
+    saveDB();
+    renderFurnPane();
+    renderTray();
+    if (view === "items") renderItems();
+  }
+  function markDirty(id) {
+    dirty.add(id);
+    clearTimeout(syncT);
+    syncT = setTimeout(pushDirty, 1500);
+  }
+  function setSync(t) {
+    $("#syncState").textContent = t;
+  }
+  async function initAuth() {
+    try {
+      const m = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+      sb = m.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+      const { data } = await sb.auth.getSession();
+      session = data.session;
+      sb.auth.onAuthStateChange((_e, s) => {
+        const was = !!session;
+        session = s;
+        if (!s) member = false;
+        if (!was && s) pullAll();
+        renderAcct();
+        if (view === "ai") renderAI();
+        setSync(s ? "" : "\u672A\u30ED\u30B0\u30A4\u30F3");
+      });
+      if (session) pullAll();
+      else setSync("\u672A\u30ED\u30B0\u30A4\u30F3");
+    } catch (e) {
+      console.warn(e);
+      setSync("\u30AA\u30D5\u30E9\u30A4\u30F3");
+    }
+    renderAcct();
+  }
+  var pulling = false;
+  async function pullAll() {
+    if (!sb || !session || pulling) return;
+    pulling = true;
+    try {
+      await pullAllInner();
+    } finally {
+      pulling = false;
+    }
+  }
+  async function pullAllInner() {
+    setSync("\u540C\u671F\u4E2D\u2026");
+    if (!await ensureMember()) return;
+    await pullFurn();
+    const { data, error } = await sb.from("hb_plans").select("id,name,data,updated_at,deleted");
+    if (error) {
+      setSync("\u540C\u671F\u3067\u304D\u307E\u305B\u3093");
+      console.warn(error);
+      return;
+    }
+    let changedAny = false;
+    for (const row of data || []) {
+      const ru = Date.parse(row.updated_at);
+      const i = DB.plans.findIndex((p) => p.id === row.id);
+      if (row.deleted) {
+        if (i >= 0 && (DB.plans[i].updated || 0) <= ru && DB.plans.length > 1) {
+          DB.plans.splice(i, 1);
+          changedAny = true;
+        }
+        continue;
+      }
+      if (i < 0) {
+        DB.plans.push(fixPlan(row.data));
+        changedAny = true;
+      } else if ((DB.plans[i].updated || 0) < ru) {
+        DB.plans[i] = fixPlan(row.data);
+        changedAny = true;
+      } else if ((DB.plans[i].updated || 0) > ru) dirty.add(row.id);
+    }
+    const remote = new Set((data || []).map((r) => r.id));
+    for (const p of DB.plans) if (!remote.has(p.id)) dirty.add(p.id);
+    if (changedAny) {
+      P = DB.plans.find((p) => p.id === DB.curId) || DB.plans[0];
+      DB.curId = P.id;
+      saveDB(true);
+      changed(false);
+      fit();
+    }
+    await pushDirty();
+    setSync("");
+  }
+  async function pushDirty() {
+    if (!sb || !session || !member || syncing || !dirty.size) return;
+    syncing = true;
+    setSync("\u4FDD\u5B58\u4E2D\u2026");
+    try {
+      const rows = [...dirty].map((id) => {
+        if (deleted.has(id)) return { id, user_id: session.user.id, name: "", data: {}, deleted: true, updated_at: (/* @__PURE__ */ new Date()).toISOString() };
+        const p = DB.plans.find((x) => x.id === id);
+        if (!p) return null;
+        return { id, user_id: session.user.id, name: p.name, data: p, deleted: false, updated_at: new Date(p.updated || Date.now()).toISOString() };
+      }).filter(Boolean);
+      dirty.clear();
+      const { error } = await sb.from("hb_plans").upsert(rows);
+      if (error) {
+        rows.forEach((r) => dirty.add(r.id));
+        throw error;
+      }
+      setSync("\u4FDD\u5B58\u6E08\u307F \u2713");
+      setTimeout(() => setSync(""), 1500);
+    } catch (e) {
+      console.warn(e);
+      setSync("\u672A\u4FDD\u5B58\uFF08\u3042\u3068\u3067\u518D\u9001\uFF09");
+    } finally {
+      syncing = false;
+      if (dirty.size) {
+        clearTimeout(syncT);
+        syncT = setTimeout(pushDirty, 5e3);
+      }
+    }
+  }
+  function renderAcct() {
+    const el = $("#acct");
+    if (!el) return;
+    if (!sb) {
+      el.innerHTML = `<p class="hint">\u901A\u4FE1\u3067\u304D\u306A\u3044\u305F\u3081\u3001\u3053\u306E\u7AEF\u672B\u306E\u4E2D\u3060\u3051\u306B\u4FDD\u5B58\u3057\u3066\u3044\u307E\u3059\u3002</p>`;
+      return;
+    }
+    if (session) {
+      el.innerHTML = `<div class="kv"><span>\u30ED\u30B0\u30A4\u30F3\u4E2D</span><span>${esc(session.user.email)}</span></div><p class="hint">\u6848\u3068\u300C\u308F\u304C\u5BB6\u306E\u5BB6\u5177\u300D\u306F\u30AF\u30E9\u30A6\u30C9\u306B\u81EA\u52D5\u4FDD\u5B58\u3055\u308C\u3001iPhone\u30FBiPad\u30FBMacBook \u3067\u540C\u3058\u5185\u5BB9\u3092\u958B\u3051\u307E\u3059\u3002\u5BB6\u65CF\u306E\u30A2\u30AB\u30A6\u30F3\u30C8\u3067\u30ED\u30B0\u30A4\u30F3\u3059\u308B\u3068\u3001\u540C\u3058\u6848\u3092\u4E00\u7DD2\u306B\u898B\u3066\u7DE8\u96C6\u3067\u304D\u307E\u3059\uFF08\u3042\u3068\u304B\u3089\u4FDD\u5B58\u3057\u305F\u65B9\u304C\u6B8B\u308A\u307E\u3059\uFF09\u3002</p><button class="btn" id="logout">\u30ED\u30B0\u30A2\u30A6\u30C8</button>`;
+      $("#logout").onclick = async () => {
+        await sb.auth.signOut();
+        session = null;
+        renderAcct();
+      };
+    } else {
+      el.innerHTML = `<p class="hint">\u307B\u304B\u306E\u81EA\u4F5C\u30A2\u30D7\u30EA\u3068\u540C\u3058\u30E1\u30FC\u30EB\u30A2\u30C9\u30EC\u30B9\u30FB\u30D1\u30B9\u30EF\u30FC\u30C9\u3067\u30ED\u30B0\u30A4\u30F3\u3059\u308B\u3068\u3001\u6848\u304C\u30AF\u30E9\u30A6\u30C9\u306B\u4FDD\u5B58\u3055\u308C\u3066\u7AEF\u672B\u3069\u3046\u3057\u3067\u540C\u671F\u3055\u308C\u3001AI\u6A5F\u80FD\u304C\u4F7F\u3048\u308B\u3088\u3046\u306B\u306A\u308A\u307E\u3059\u3002</p>
+      <div class="row"><label>\u30E1\u30FC\u30EB\u30A2\u30C9\u30EC\u30B9</label><input type="email" id="lgE" autocomplete="username"></div>
+      <div class="row"><label>\u30D1\u30B9\u30EF\u30FC\u30C9</label><input type="password" id="lgP" autocomplete="current-password"></div>
+      <button class="btn pri big" id="lgGo">\u30ED\u30B0\u30A4\u30F3</button>`;
+      $("#lgGo").onclick = async () => {
+        const { error } = await sb.auth.signInWithPassword({ email: $("#lgE").value.trim(), password: $("#lgP").value });
+        if (error) toast("\u30ED\u30B0\u30A4\u30F3\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + error.message, "ng");
+        else toast("\u30ED\u30B0\u30A4\u30F3\u3057\u307E\u3057\u305F");
+      };
+    }
+  }
+  var toastT = null;
+  function toast(msg, cls = "") {
+    var _a;
+    (_a = document.querySelector(".toast")) == null ? void 0 : _a.remove();
+    clearTimeout(toastT);
+    const t = document.createElement("div");
+    t.className = "toast " + cls;
+    t.textContent = msg;
+    document.body.appendChild(t);
+    toastT = setTimeout(() => t.remove(), cls === "ng" ? 4500 : 2600);
+  }
+  function busy(msg) {
+    unbusy();
+    const b = document.createElement("div");
+    b.className = "busy";
+    b.innerHTML = `<div class="spin"></div><div id="busyMsg">${esc(msg)}</div>`;
+    document.body.appendChild(b);
+  }
+  function busyMsg(m) {
+    const e = $("#busyMsg");
+    if (e) e.textContent = m;
+  }
+  function unbusy() {
+    var _a;
+    (_a = document.querySelector(".busy")) == null ? void 0 : _a.remove();
+  }
+  function modal(title, body, actions = [], onAct) {
+    closeModal();
+    const m = document.createElement("div");
+    m.className = "modal";
+    m.innerHTML = `<div class="box"><div class="mh">${title}<button aria-label="\u9589\u3058\u308B">\xD7</button></div><div class="mb">${body}</div>${actions.length ? `<div class="mf">${actions.map(([k, n, c]) => `<button class="btn ${c}" data-act="${k}">${n}</button>`).join("")}</div>` : ""}</div>`;
+    document.body.appendChild(m);
+    m.querySelector(".mh button").onclick = closeModal;
+    m.addEventListener("click", (e) => {
+      if (e.target === m) closeModal();
+    });
+    $$("[data-act]", m).forEach((b) => b.onclick = () => {
+      closeModal();
+      onAct == null ? void 0 : onAct(b.dataset.act);
+    });
+    return m;
+  }
+  function closeModal() {
+    var _a;
+    (_a = document.querySelector(".modal")) == null ? void 0 : _a.remove();
+  }
+  var lastMode = "plan";
+  function setView(v) {
+    if (v === "plan" || v === "3d") lastMode = v;
+    if (v === "3d" && view !== "3d") {
+      o3.levels = cur + 1;
+      $$("#lvSeg button").forEach((x) => x.classList.toggle("on", +x.dataset.l === o3.levels));
+    }
+    view = v;
+    closeMenu();
+    $$(".view").forEach((x) => x.classList.toggle("on", x.id === "v-" + v));
+    const tab = v === "3d" ? "plan" : v;
+    $$("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.v === tab));
+    $$("#modeCtl [data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === v));
+    if (v !== "3d") {
+      V3 == null ? void 0 : V3.stop();
+      if ((V3 == null ? void 0 : V3.mode) === "walk") exitWalk();
+    }
+    if (v === "plan") {
+      if (!V.fitted) fit();
+      else renderPlan();
+      renderTray();
+    }
+    if (v === "3d") requestAnimationFrame(show3d);
+    if (v === "num") renderNums();
+    if (v === "chk") {
+      if (P.review) P.review.stale = P.review.ver !== P.updated;
+      renderChecks();
+    }
+    if (v === "ai") renderAI();
+    if (v === "set") renderSettings();
+    if (v === "items") renderItems();
+  }
+  $$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v));
+  $$("#modeCtl [data-mode]").forEach((b) => b.onclick = () => setView(b.dataset.mode));
+  function closeMenu() {
+    $("#menu").classList.add("hidden");
+  }
+  $("#moreBtn").onclick = (e) => {
+    e.stopPropagation();
+    $("#menu").classList.toggle("hidden");
+  };
+  document.addEventListener("pointerdown", (e) => {
+    if (!e.target.closest("#menu,#moreBtn")) closeMenu();
+  });
+  $("#mUnder").onclick = () => {
+    setView("plan");
+    showSheet("under");
+  };
+  $("#mPng").onclick = () => {
+    closeMenu();
+    exportPNG();
+  };
+  $("#mSet").onclick = () => setView("set");
+  $$("#floorSeg button").forEach((b) => b.onclick = () => setFloor(+b.dataset.f));
+  $$(".stabs button[data-s]").forEach((b) => b.onclick = () => showSheet(b.dataset.s));
+  $("#grip").onclick = () => {
+    const s = $("#sheet");
+    s.classList.toggle("min");
+    $("#grip").textContent = s.classList.contains("min") ? "\u25B4" : "\u25BE";
+  };
+  $("#undoBtn").onclick = undo;
+  $("#redoBtn").onclick = redo;
+  $("#ghostBtn").onclick = (e) => {
+    ghost = !ghost;
+    e.currentTarget.classList.toggle("on", ghost);
+    renderPlan();
+    closeMenu();
+  };
+  $("#snapBtn").onclick = (e) => {
+    snapOn = !snapOn;
+    e.currentTarget.classList.toggle("on", snapOn);
+    closeMenu();
+    toast(snapOn ? "910mm\uFF08\u534A\u9593455mm\uFF09\u306E\u30DE\u30B9\u76EE\u306B\u305D\u308D\u3048\u307E\u3059" : "\u81EA\u7531\u306B\u52D5\u304B\u305B\u307E\u3059\uFF081cm\u5358\u4F4D\uFF09");
+  };
+  $("#furnBtn").onclick = toggleFurn;
+  $("#fitBtn").onclick = () => {
+    closeMenu();
+    fit();
+  };
+  $("#zoomIn").onclick = () => {
+    const b = svg.getBoundingClientRect();
+    zoomAt(b.left + b.width / 2, b.top + b.height / 2, 1.25);
+  };
+  $("#zoomOut").onclick = () => {
+    const b = svg.getBoundingClientRect();
+    zoomAt(b.left + b.width / 2, b.top + b.height / 2, 0.8);
+  };
+  $("#planBtn").onclick = () => openPlanSheet();
+  window.addEventListener("pagehide", () => {
+    saveDB(true);
+    pushDirty();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      saveDB(true);
+      pushDirty();
+    } else if (session) pullAll();
+  });
+  setInterval(() => {
+    if (session && member && document.visibilityState === "visible" && !drag && !document.querySelector(".modal,.busy")) pullAll();
+  }, 6e4);
+  renderPickers();
+  updUndo();
+  $("#planName").textContent = P.name;
+  ["ghostBtn", "snapBtn", "furnBtn"].forEach((id) => $("#" + id).classList.add("on"));
+  renderChips();
+  renderSel();
+  renderTray();
+  renderCkDot();
+  requestAnimationFrame(fit);
+  initAuth();
+  if ("serviceWorker" in navigator && location.protocol === "https:" && !location.hostname.endsWith("claude.ai")) navigator.serviceWorker.register("sw.js").catch(() => {
+  });
+  window.__hb = { get P() {
+    return P;
+  }, INV, stats, runChecks, setView, setFloor, planFromAIWith, applyResult, readResult, CUSTOM, DB, addFurn, renderFurnPane, startWalk, furnPreview, modal };
+})();

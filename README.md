@@ -28,6 +28,9 @@
 
 ## しくみ
 
+- **公開前に `./build.sh` を実行する**：`app.js`・`consts.js`・`view3d.js` を1つの `app.bundle.js` にまとめ、古いSafari（iPadOS 13以降）でも動く形に変換する。画面が読むのは `app.bundle.js` だけ
+- 動かないときは、画面の上に赤い枠でエラーと端末の情報が出る
+
 - 画面：GitHub Pages（`index.html` / `app.js` / `consts.js` / `view3d.js`）。3Dは three.js r128、PDFは PDF.js（どちらもCDN）
 - データ：Supabase「quruquruyuki's Project」
   - `hb_plans`（案）・`hb_furn`（わが家の家具）… 家族（`hb_members`）なら誰でも読み書きできる
