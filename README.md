@@ -31,7 +31,7 @@
   - Claude：読み取り・反映・提案（`read_model`）、チェック・家具（`review_model`）
   - OpenAI：完成イメージ（`render_model`）
   - モデルは共通設定 `app_settings` の `house-builder/*` から読む
-- ログイン：ほかの自作アプリと同じアカウント。使えるのは `ALLOWED_EMAIL` と `HB_ALLOWED_EMAILS`（家族、カンマ区切り）のアカウントだけ
+- ログイン：ほかの自作アプリと同じアカウント。使えるのは `ALLOWED_EMAIL` と `FAMILY_EMAILS`（家族に使ってもらうアプリ共通、カンマ区切り）・`HB_ALLOWED_EMAILS`（このアプリだけの人）のアカウントだけ
 
 ## 注意
 

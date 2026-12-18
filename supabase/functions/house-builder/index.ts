@@ -13,7 +13,8 @@
 //   ANTHROPIC_API_KEY … 読み取り・反映・チェックなど（共用・設定済み）
 //   OPENAI_API_KEY    … 完成イメージ（共用・設定済み）
 //   ALLOWED_EMAIL     … 本人のログイン用メールアドレス（共用・設定済み）
-//   HB_ALLOWED_EMAILS … このアプリを一緒に使う家族のログイン用メールアドレス（カンマ区切り・本人がダッシュボードで設定）
+//   FAMILY_EMAILS     … 家族のログイン用メールアドレス（家族に使ってもらうアプリ共通・カンマ区切り・本人がダッシュボードで設定）
+//   HB_ALLOWED_EMAILS … このアプリだけ使える人（任意・カンマ区切り）
 // モデルは共通設定（app_settings: house-builder/read_model, review_model, render_model）から読む
 
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -29,7 +30,7 @@ function env(name: string, ...aliases: string[]): string {
 const ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", "CLAUDE_API_KEY");
 const ALLOWED_EMAIL = env("ALLOWED_EMAIL").toLowerCase();
 const OPENAI_API_KEY = env("OPENAI_API_KEY");
-const FAMILY = env("HB_ALLOWED_EMAILS").toLowerCase().split(/[,\s]+/).filter(Boolean);
+const FAMILY = `${env("HB_ALLOWED_EMAILS")},${env("FAMILY_EMAILS")}`.toLowerCase().split(/[,\s]+/).filter(Boolean);
 const ALLOWED = new Set([ALLOWED_EMAIL, ...FAMILY].filter(Boolean));
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
