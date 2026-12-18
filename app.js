@@ -322,24 +322,38 @@ function planSVG(p, fi, o = {}) {
     h += `<g data-id="${it.id}" data-t="furn" transform="translate(${it.x},${it.y}) rotate(${it.rot || 0})">`;
     h += `<rect x="${-d.w / 2}" y="${-d.d / 2}" width="${d.w}" height="${d.d}" rx="${Math.min(0.06, Math.min(d.w, d.d) * 0.1)}" fill="${ng ? "url(#hatch)" : "#ffffff"}" stroke="${ng ? "#d63c34" : on ? "#f5b62a" : "#55555f"}" stroke-width="${on ? 3 : ng ? 2 : 1.2}" ${ns}/>`;
     if (["sofa", "bed", "tv", "toilet", "car", "kitchen", "dining"].includes(d.s) || d.inv) h += `<path d="M${-d.w * 0.3} ${d.d / 2 - Math.min(0.08, d.d * 0.15)}H${d.w * 0.3}" stroke="#55555f" stroke-width="1.6" ${ns}/>`;
-    if (lab) h += `<text class="t" x="0" y="0" font-size="${Math.min(fs * 0.78, (d.w * 0.9) / Math.max(1, [...d.n].length))}" font-weight="600" fill="#2b2b33" text-anchor="middle" dominant-baseline="central">${esc(d.n)}</text>`;
     h += `</g>`;
+    if (lab) { const bx = fbox(it); const ff = Math.min(fs * 0.72, (bx.w * 0.88) / Math.max(1, [...d.n].length)); if (ff > fs * 0.38) h += `<text class="t" x="${it.x}" y="${it.y}" font-size="${ff}" font-weight="600" fill="#55555f" text-anchor="middle" dominant-baseline="central">${esc(d.n)}</text>`; }
   }
-  // 部屋名（白い札）
+  // 部屋名（白い札）：家具やドアとかぶらない場所を探して置く
+  const blocks = (o.furn !== false ? f.furn.map(fbox) : []).concat(f.open.map(swingBox).filter(Boolean));
   for (const r of f.rooms) {
     if (r.type === "吹抜" && Math.min(r.w, r.h) * k < 30) continue;
-    const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
     const j = (r.w * r.h) / JO;
     const nm = String(r.name || ""); const len = [...nm].reduce((a, ch) => a + (/[\x00-\x7f]/.test(ch) ? 0.6 : 1), 0) || 1;
-    const f1 = Math.min(fs, (r.w * 0.8) / len);
-    if (f1 < fs * 0.45) continue;
-    const two = isFloor(r) && r.h * k > 40 && r.w * k > 34;
-    const bw = Math.max(len * f1, two ? 4 * fs * 0.82 : 0) + fs * 0.9, bh = two ? fs * 2.6 : fs * 1.6;
-    h += `<rect x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx="${fs * 0.4}" fill="#ffffff" fill-opacity=".85" pointer-events="none"/>`;
+    const big = isFloor(r) && r.w * r.h >= 6;
+    const fN = Math.min(fs * (big ? 1.25 : 1.0), (r.w * 0.82) / (len + 0.6));
+    if (fN < fs * 0.5) continue;
+    const two = isFloor(r) && r.h * k > 44 && r.w * k > 38;
+    const fJ = Math.min(fN * 0.8, fs * 0.95);
+    const bw = Math.max(len * fN, two ? 4.2 * fJ : 0) + fN * 0.9, bh = two ? fN + fJ + fN * 0.75 : fN * 1.55;
+    // 候補：中心から近い順に、家具とかぶらない場所
+    let best = null;
+    const nx = 7, ny = 7, mx = Math.max(0, (r.w - bw) / 2 - 0.03), my = Math.max(0, (r.h - bh) / 2 - 0.03);
+    for (let ix = 0; ix < nx; ix++) for (let iy = 0; iy < ny; iy++) {
+      const cx = r.x + r.w / 2 + (ix / (nx - 1) - 0.5) * 2 * mx, cy = r.y + r.h / 2 + (iy / (ny - 1) - 0.5) * 2 * my;
+      const box = { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
+      const hit = blocks.reduce((a2, b2) => a2 + overlap(box, b2), 0);
+      const score = hit * 100 + Math.hypot(cx - (r.x + r.w / 2), cy - (r.y + r.h / 2));
+      if (!best || score < best.score) best = { cx, cy, score };
+    }
+    const { cx, cy } = best;
+    h += `<rect x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx="${Math.min(bh / 2, fs * 0.55)}" fill="#ffffff" stroke="#d9d6e2" stroke-width="1" ${ns} pointer-events="none"/>`;
     if (two) {
-      h += `<text class="t" x="${cx}" y="${cy - fs * 0.6}" font-size="${f1}" font-weight="700" fill="#1d1d22" text-anchor="middle" dominant-baseline="central">${esc(nm)}</text>`;
-      h += `<text class="t" x="${cx}" y="${cy + fs * 0.65}" font-size="${fs * 0.88}" fill="#3a3a44" text-anchor="middle" dominant-baseline="central">${fmt(j)}帖</text>`;
-    } else h += `<text class="t" x="${cx}" y="${cy}" font-size="${f1}" font-weight="600" fill="#3a3a44" text-anchor="middle" dominant-baseline="central">${esc(nm)}</text>`;
+      const top = cy - bh / 2 + fN * 0.38;
+      h += `<text class="t" x="${cx}" y="${top + fN / 2}" font-size="${fN}" font-weight="800" fill="#16161a" text-anchor="middle" dominant-baseline="central">${esc(nm)}</text>`;
+      h += `<text class="t" x="${cx}" y="${top + fN + fJ * 0.62}" font-size="${fJ}" font-weight="600" fill="#45454f" text-anchor="middle" dominant-baseline="central">${fmt(j)}帖</text>`;
+    } else h += `<text class="t" x="${cx}" y="${cy}" font-size="${fN}" font-weight="700" fill="#16161a" text-anchor="middle" dominant-baseline="central">${esc(nm)}</text>`;
   }
   // 選択中：部屋の寸法とハンドル／家具から壁までの距離（cm）
   if (o.sel && o.interactive) {
