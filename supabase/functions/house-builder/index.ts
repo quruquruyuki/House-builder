@@ -1,0 +1,547 @@
+// House builder（間取り設計）用 Edge Function
+// ・read   ：間取り図の写真・PDF（画像にしたもの）・動画のコマを読んで、部屋・窓・ドアの配置を返す
+// ・apply  ：Instagram などの参考画像やリクエストを、今の間取りに反映した新しい間取りを返す
+// ・review ：今の間取りを見て、失敗しやすい点・よい点・改善案を返す
+// ・generate：家族構成・要望から、敷地に合う間取り案をつくる
+// ・furnish ：部屋に家具を自動で置く
+// ・furniture：家具の写真から、3Dで置ける家具（大きさ・形・色）をつくる
+// ・render ：3D画面の画像を、リアルな完成イメージ（パース）に描き直す（OpenAI）
+// ・join   ：家族の一員として登録する（案を家族で共有するため）
+// 画像は読み取りにだけ使い、保存しない
+//
+// 使う Secrets:
+//   ANTHROPIC_API_KEY … 読み取り・反映・チェックなど（共用・設定済み）
+//   OPENAI_API_KEY    … 完成イメージ（共用・設定済み）
+//   ALLOWED_EMAIL     … 本人のログイン用メールアドレス（共用・設定済み）
+//   HB_ALLOWED_EMAILS … このアプリを一緒に使う家族のログイン用メールアドレス（カンマ区切り・本人がダッシュボードで設定）
+// モデルは共通設定（app_settings: house-builder/read_model, review_model, render_model）から読む
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const norm = (k: string) => k.toUpperCase().replace(/[^A-Z0-9]/g, "");
+function env(name: string, ...aliases: string[]): string {
+  const wanted = new Set([name, ...aliases].map(norm));
+  for (const [k, v] of Object.entries(Deno.env.toObject())) {
+    if (wanted.has(norm(k))) return v.trim().replace(/^["']|["']$/g, "").trim();
+  }
+  return "";
+}
+const ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", "CLAUDE_API_KEY");
+const ALLOWED_EMAIL = env("ALLOWED_EMAIL").toLowerCase();
+const OPENAI_API_KEY = env("OPENAI_API_KEY");
+const FAMILY = env("HB_ALLOWED_EMAILS").toLowerCase().split(/[,\s]+/).filter(Boolean);
+const ALLOWED = new Set([ALLOWED_EMAIL, ...FAMILY].filter(Boolean));
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+const APP = "house-builder";
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" } });
+class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
+
+// ── 共通設定 ──
+let settingsCache: { at: number; map: Record<string, unknown> } | null = null;
+async function setting(key: string, fallback: string): Promise<string> {
+  if (!settingsCache || Date.now() - settingsCache.at > 60_000) {
+    const map: Record<string, unknown> = {};
+    const { data } = await admin.from("app_settings").select("app,key,value").in("app", ["global", APP]);
+    for (const r of data ?? []) map[r.app === "global" ? `global.${r.key}` : r.key] = r.value;
+    settingsCache = { at: Date.now(), map };
+  }
+  const v = settingsCache.map[key];
+  return typeof v === "string" && v.trim() ? v.trim() : fallback;
+}
+
+// ── ログイン確認 ──
+async function whoami(req: Request): Promise<string> {
+  if (!ALLOWED_EMAIL) throw new HttpError(500, "ALLOWED_EMAIL が設定されていません");
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!jwt) throw new HttpError(401, "ログインしてください");
+  const { data, error } = await admin.auth.getUser(jwt);
+  if (error || !data?.user) throw new HttpError(401, "ログインの期限が切れました。もう一度ログインしてください");
+  if (!ALLOWED.has((data.user.email ?? "").toLowerCase())) throw new HttpError(403, "このアカウントでは使えません");
+  return data.user.id;
+}
+
+// ── Claude ──
+// deno-lint-ignore no-explicit-any
+async function claude(model: string, content: any[], tool: any, system: string, maxTokens: number) {
+  if (!ANTHROPIC_API_KEY) throw new HttpError(500, "ANTHROPIC_API_KEY が設定されていません");
+  let forced = true;
+  for (let i = 0; i < 4; i++) {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({
+        model, max_tokens: maxTokens,
+        system: forced ? system : `${system}\n\n必ず ${tool.name} ツールを1回だけ呼び出して、結果を記録してください。ツール以外の文章は書かないでください。`,
+        tools: [tool],
+        tool_choice: forced ? { type: "tool", name: tool.name } : { type: "auto" },
+        messages: [{ role: "user", content }],
+      }),
+    });
+    if (r.ok) {
+      const d = await r.json();
+      // deno-lint-ignore no-explicit-any
+      const t = (d.content ?? []).find((c: any) => c.type === "tool_use");
+      if (t) return { input: t.input, stop: d.stop_reason as string, usage: d.usage };
+      throw new HttpError(502, "AIの返事を読めませんでした");
+    }
+    const txt = await r.text();
+    console.error("anthropic", model, r.status, txt.slice(0, 800));
+    if (r.status === 400 && forced && /tool_choice/i.test(txt)) { forced = false; continue; }
+    if (r.status === 429 || r.status >= 500) { await new Promise((s) => setTimeout(s, 1500 * 2 ** i)); continue; }
+    throw new HttpError(502, `AIエラー (${r.status}): ${txt.slice(0, 300)}`);
+  }
+  throw new HttpError(502, "AIが混み合っています。少し待ってもう一度お試しください");
+}
+
+// ── アプリ側と同じ種類の一覧 ──
+const ROOM_TYPES = [
+  "LDK", "リビング", "ダイニング", "キッチン", "洋室", "主寝室", "子ども部屋", "和室", "書斎",
+  "浴室", "洗面所", "トイレ", "ランドリー", "玄関", "ホール", "廊下", "階段", "WIC", "収納", "納戸",
+  "SIC", "パントリー", "ガレージ", "吹抜", "バルコニー", "ポーチ", "ウッドデッキ",
+];
+const OPENING_KINDS = ["door", "sliding", "entrance", "window", "tall_window", "small_window"];
+const FURN_KINDS = [
+  "sofa3", "sofa2", "dining4", "dining6", "lowtable", "tv", "kitchenI", "kitchenIs", "fridge", "cupboard",
+  "bedS", "bedSD", "bedD", "bedQ", "desk", "shelf", "wardrobe", "washer", "tub", "vanity", "toilet",
+  "piano", "car", "carK", "bike", "plant",
+];
+
+const ROOM_ITEM = {
+  type: "object",
+  properties: {
+    floor: { type: "integer", enum: [1, 2], description: "階" },
+    type: { type: "string", enum: ROOM_TYPES, description: "部屋の種類。いちばん近いもの" },
+    name: { type: "string", description: "図に書かれている部屋名（例：LDK 18帖、洋室1）。なければ種類名" },
+    x: { type: "number", description: "左端（mm）" },
+    y: { type: "number", description: "上端（mm）" },
+    w: { type: "number", description: "横の長さ（mm）" },
+    h: { type: "number", description: "縦の長さ（mm）" },
+  },
+  required: ["floor", "type", "name", "x", "y", "w", "h"],
+};
+const OPENING_ITEM = {
+  type: "object",
+  properties: {
+    floor: { type: "integer", enum: [1, 2] },
+    kind: { type: "string", enum: OPENING_KINDS, description: "door=開き戸, sliding=引き戸, entrance=玄関ドア, window=腰窓, tall_window=掃き出し窓, small_window=小窓・トイレや浴室の窓" },
+    x: { type: "number", description: "中心のX（mm）。壁の線の上" },
+    y: { type: "number", description: "中心のY（mm）。壁の線の上" },
+    w: { type: "number", description: "幅（mm）" },
+    dir: { type: "string", enum: ["h", "v"], description: "h=横の壁（左右に伸びる壁）にある, v=縦の壁にある" },
+  },
+  required: ["floor", "kind", "x", "y", "w", "dir"],
+};
+const FURN_ITEM = {
+  type: "object",
+  properties: {
+    floor: { type: "integer", enum: [1, 2] },
+    kind: { type: "string", enum: FURN_KINDS },
+    x: { type: "number", description: "中心X（mm）" },
+    y: { type: "number", description: "中心Y（mm）" },
+    rot: { type: "integer", enum: [0, 90, 180, 270], description: "回転（時計回り）。0は背もたれ・ベッドの頭が上（北）側" },
+  },
+  required: ["floor", "kind", "x", "y", "rot"],
+};
+
+const PLAN_RULES = `座標のルール：
+- 単位は mm。画像の上を「上」とし、X は右へ、Y は下へ増える。
+- 日本の木造住宅は 910mm（半間 455mm）のマス目でできていることが多い。寸法線・帖数・マス目から縮尺を決め、部屋の端はできるだけ 455mm の倍数にそろえる。
+- 1つの階の部屋どうしは重ならず、すき間なく並ぶようにする（壁の厚みは考えず、壁の中心線で区切る）。
+- 階段は1階と2階で同じ位置・同じ大きさにする。
+- 吹抜は2階の部屋として入れる。バルコニーは2階、ポーチ・ウッドデッキは1階。
+- 帖数から寸法を出すときは 1帖＝1.62㎡ で考える。
+- 窓・ドアは部屋の境目（壁の線）の上に置く。図に描かれているものだけでよい。`;
+
+const READ_TOOL = {
+  name: "save_plan",
+  description: "読み取った間取りを記録する",
+  input_schema: {
+    type: "object",
+    properties: {
+      readable: { type: "boolean", description: "間取り図・建物の写真や動画として読み取れたら true" },
+      source: { type: "string", enum: ["drawing", "photo", "video", "sketch"], description: "drawing=間取り図, photo=部屋の写真, video=ルームツアー動画のコマ, sketch=手書き" },
+      title: { type: "string", description: "短い名前（例：4LDK 総二階 31坪）" },
+      floors: { type: "integer", enum: [1, 2] },
+      building_w: { type: "number", description: "建物全体の横幅（mm）" },
+      building_d: { type: "number", description: "建物全体の縦（mm）" },
+      scale_basis: { type: "string", description: "縮尺を何で決めたか（寸法線、帖数、マス目、家具の大きさから推定 など）" },
+      confidence: { type: "string", enum: ["high", "mid", "low"], description: "寸法の確からしさ" },
+      rooms: { type: "array", items: ROOM_ITEM },
+      openings: { type: "array", items: OPENING_ITEM },
+      furniture: { type: "array", items: FURN_ITEM, description: "図や写真に描かれている主な家具（あれば）" },
+      features: { type: "array", items: { type: "string" }, description: "この間取りのよいところ・特徴（回遊動線、ファミリークローゼット、室内窓 など）。3〜8個" },
+      notes: { type: "string", description: "読めなかった所・推測した所。なければ空" },
+    },
+    required: ["readable", "title", "floors", "rooms", "openings", "features", "confidence", "scale_basis"],
+  },
+};
+
+const APPLY_TOOL = {
+  name: "save_plan",
+  description: "参考を反映した新しい間取りを記録する",
+  input_schema: {
+    type: "object",
+    properties: {
+      ok: { type: "boolean", description: "反映できたら true" },
+      summary: { type: "string", description: "どんな考え方で反映したか。2〜3文" },
+      changes: { type: "array", items: { type: "string" }, description: "変えたところを具体的に（例：洗面所を1820×1820から2730×1820に広げ、ファミクロを追加）" },
+      cautions: { type: "array", items: { type: "string" }, description: "反映したことで悪くなった点・確認が必要な点（狭くなった部屋、容積率、コスト増 など）" },
+      rooms: { type: "array", items: ROOM_ITEM, description: "反映後のすべての部屋（変えていない部屋も全部入れる）" },
+      openings: { type: "array", items: OPENING_ITEM, description: "反映後のすべての窓・ドア" },
+      furniture: { type: "array", items: FURN_ITEM, description: "反映後のすべての家具（変えていない家具も全部入れる）" },
+    },
+    required: ["ok", "summary", "changes", "cautions", "rooms", "openings", "furniture"],
+  },
+};
+
+const REVIEW_TOOL = {
+  name: "save_review",
+  description: "間取りのチェック結果を記録する",
+  input_schema: {
+    type: "object",
+    properties: {
+      overall: { type: "string", description: "全体の印象を2〜3文" },
+      good: { type: "array", items: { type: "string" }, description: "よいところ（3〜6個）" },
+      issues: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            level: { type: "string", enum: ["high", "mid", "low"], description: "high=住んでから後悔しやすい・直すのが大変／mid=暮らし方次第で困る／low=好みの範囲" },
+            category: { type: "string", enum: ["動線", "収納", "採光・通風", "音・プライバシー", "家事", "子育て・将来", "コスト", "構造", "法規", "家具・寸法", "その他"] },
+            title: { type: "string" },
+            detail: { type: "string", description: "どういう場面で困るか。具体的な部屋名・寸法を入れて2〜3文" },
+            suggestion: { type: "string", description: "どう直すとよいか。1〜2文" },
+          },
+          required: ["level", "category", "title", "detail", "suggestion"],
+        },
+      },
+      ask_builder: { type: "array", items: { type: "string" }, description: "ハウスメーカーの打ち合わせで聞くとよいこと（3〜8個）" },
+    },
+    required: ["overall", "good", "issues", "ask_builder"],
+  },
+};
+
+const SYSTEM = `あなたは日本の注文住宅にくわしい一級建築士のアシスタントです。間取り図を正確に数値化し、暮らしやすさとコストの両方から、施主が後悔しないように手伝います。
+- 出力はすべて日本語。
+- 推測で埋めたところは notes や cautions で正直に伝える。
+- 法律の最終判断はせず、確認すべき点として伝える。
+
+${PLAN_RULES}`;
+
+function images(body: { images?: unknown }) {
+  // deno-lint-ignore no-explicit-any
+  const list: string[] = (Array.isArray(body.images) ? body.images : []).filter((x: any) => typeof x === "string" && x.length > 100);
+  if (list.length > 12) throw new HttpError(400, "画像は12枚までです");
+  const total = list.reduce((n, x) => n + x.length, 0);
+  if (total > 9_000_000) throw new HttpError(413, "画像が大きすぎます。枚数を減らしてください");
+  return list;
+}
+// deno-lint-ignore no-explicit-any
+function imageBlocks(list: string[], kinds: string[] = []): any[] {
+  // deno-lint-ignore no-explicit-any
+  const c: any[] = [];
+  list.forEach((data, i) => {
+    c.push({ type: "text", text: `【画像${i + 1}${kinds[i] ? `（${kinds[i]}）` : ""}】` });
+    c.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } });
+  });
+  return c;
+}
+
+// ── 読み取り ──
+// deno-lint-ignore no-explicit-any
+async function read(body: any) {
+  const list = images(body);
+  if (!list.length) throw new HttpError(400, "画像がありません");
+  const note = String(body.note ?? "").trim().slice(0, 800);
+  const kinds = Array.isArray(body.kinds) ? body.kinds.map((x: unknown) => String(x).slice(0, 40)) : [];
+  const content = [
+    ...imageBlocks(list, kinds),
+    {
+      type: "text",
+      text: [
+        "これらの画像から、家の間取りを読み取って save_plan に記録してください。",
+        "間取り図なら寸法線・帖数から正確に。部屋の写真や動画のコマしかない場合は、家具や建具の大きさから部屋の広さと並びを推定し、confidence を low にしてください。",
+        "動画のコマは同じ家を順番に歩いて撮ったものです。部屋のつながりを考えて1つの間取りにまとめてください。",
+        "座標は建物の左上を (0,0) にしてください。",
+        note ? `利用者からのメモ：${note}` : "",
+      ].filter(Boolean).join("\n"),
+    },
+  ];
+  const model = await setting("read_model", "claude-opus-5-5");
+  const { input, stop } = await claude(model, content, READ_TOOL, SYSTEM, 16000);
+  if (input.readable === false) throw new HttpError(422, "間取りとして読み取れませんでした。間取り図全体が写るように撮るか、別の画像でお試しください");
+  if (stop === "max_tokens") input.notes = [input.notes, "間取りが大きいため、途中までしか読めていない可能性があります"].filter(Boolean).join(" / ");
+  return { plan: input, model };
+}
+
+// ── 今の間取りに反映 ──
+// deno-lint-ignore no-explicit-any
+async function apply(body: any) {
+  const list = images(body);
+  const note = String(body.note ?? "").trim().slice(0, 1500);
+  if (!list.length && !note) throw new HttpError(400, "参考の画像か、変えたいことを入れてください");
+  const current = JSON.stringify(body.current ?? {}).slice(0, 60000);
+  const site = JSON.stringify(body.site ?? {}).slice(0, 2000);
+  const content = [
+    ...imageBlocks(list),
+    {
+      type: "text",
+      text: [
+        "今の間取り（座標は敷地の左上が (0,0)、単位mm。Yが大きいほど道路側）：",
+        current,
+        "敷地と制限：",
+        site,
+        list.length ? "上の画像は、Instagram などで見つけた「こうしたい」という参考です。参考のよいところ（動線・収納・つくりなど）を読み取り、今の間取りに取り入れてください。" : "",
+        note ? `利用者のリクエスト：${note}` : "",
+        "ルール：",
+        "- 今の間取りの外形・敷地内の位置はできるだけ保つ。どうしても広げる場合は、建蔽率・容積率の上限を超えないこと。",
+        "- 変える必要のない部屋・窓・ドア・家具は、座標をそのまま残して全部入れる。",
+        "- 座標は今の間取りと同じ（敷地の左上が原点）。",
+        "- 参考を取り入れられない・取り入れると悪くなる点は cautions に正直に書く。",
+      ].filter(Boolean).join("\n"),
+    },
+  ];
+  const model = await setting("read_model", "claude-opus-5-5");
+  const { input, stop } = await claude(model, content, APPLY_TOOL, SYSTEM, 20000);
+  if (stop === "max_tokens") throw new HttpError(502, "間取りが大きすぎて最後まで作れませんでした。リクエストを小さく分けてお試しください");
+  return { plan: input, model };
+}
+
+// ── AIチェック ──
+// deno-lint-ignore no-explicit-any
+async function review(body: any) {
+  const plan = JSON.stringify(body.plan ?? {}).slice(0, 60000);
+  const family = String(body.family ?? "").slice(0, 800);
+  const content = [{
+    type: "text",
+    text: [
+      "次の間取りを、住んでから後悔しないかという目で細かくチェックして save_review に記録してください。",
+      "座標は敷地の左上が原点、単位mm、Yが大きいほど道路側。roadDir は道路の方角です。",
+      plan,
+      family ? `家族・暮らし方：${family}` : "",
+      "見る点の例：玄関〜洗面〜キッチンの動線、洗濯動線（洗う・干す・しまう）、収納量と場所、来客時の視線、トイレの音、寝室と子ども部屋の音、日当たり（方角）、窓の数と位置、家具を置いたときの通路幅（60cm以上）、ドアと家具のぶつかり、コンセント・テレビ位置、将来の子ども部屋の分け方、老後の1階だけでの生活、総二階かどうか・凹凸の多さによるコスト、階段の位置。",
+    ].filter(Boolean).join("\n"),
+  }];
+  const model = await setting("review_model", "claude-sonnet-5-5");
+  const { input } = await claude(model, content, REVIEW_TOOL, SYSTEM, 8000);
+  return { review: input, model };
+}
+
+
+// ── 要望から間取りをつくる ──
+// deno-lint-ignore no-explicit-any
+async function generate(body: any) {
+  const wish = String(body.wish ?? "").trim().slice(0, 2000);
+  const site = JSON.stringify(body.site ?? {}).slice(0, 3000);
+  const list = images(body);
+  const content = [
+    ...imageBlocks(list),
+    {
+      type: "text",
+      text: [
+        "次の敷地と要望に合う、日本の木造2階建て（または平屋）の間取りを1案つくって save_plan に記録してください。",
+        "座標は敷地の左上が (0,0)、単位mm。Yが大きいほど道路側。roadDir は道路の方角（日当たりを考えて、LDKは南側を優先）。",
+        "建蔽率・容積率の上限を必ず守る。外壁は敷地境界から600mm以上離す。駐車場の要望があれば、道路側に車を置けるスペースを残し、furniture に car を入れる。",
+        "910mmのマス目にそろえ、1Fと2Fの階段は同じ位置。窓・ドアもすべての部屋に入れる。主な家具（キッチン・冷蔵庫・ダイニング・ソファ・テレビ台・ベッド・洗濯機・浴槽・便器）も置く。",
+        `敷地と制限：${site}`,
+        wish ? `家族・要望：${wish}` : "",
+        list.length ? "画像は、好みの雰囲気や間取りの参考です。" : "",
+      ].filter(Boolean).join("\n"),
+    },
+  ];
+  const model = await setting("read_model", "claude-opus-5-5");
+  const { input, stop } = await claude(model, content, APPLY_TOOL, SYSTEM, 20000);
+  if (stop === "max_tokens") throw new HttpError(502, "間取りが大きすぎて最後まで作れませんでした。要望を短くしてお試しください");
+  return { plan: input, model };
+}
+
+// ── 家具の自動配置 ──
+const FURNISH_TOOL = {
+  name: "save_furniture",
+  description: "置いた家具を記録する",
+  input_schema: {
+    type: "object",
+    properties: {
+      furniture: { type: "array", items: FURN_ITEM, description: "置いた家具（既存の家具も残すなら全部）" },
+      notes: { type: "array", items: { type: "string" }, description: "置き方のポイント・気をつけること（通路幅、ドアとの干渉、コンセント位置など）" },
+    },
+    required: ["furniture", "notes"],
+  },
+};
+// deno-lint-ignore no-explicit-any
+async function furnish(body: any) {
+  const plan = JSON.stringify(body.plan ?? {}).slice(0, 60000);
+  const custom = JSON.stringify(body.custom ?? []).slice(0, 4000);
+  const target = String(body.target ?? "").slice(0, 200);
+  const wish = String(body.wish ?? "").slice(0, 800);
+  const content = [{
+    type: "text",
+    text: [
+      "次の間取りに、暮らしやすい家具の配置をして save_furniture に記録してください。座標は敷地の左上が原点、単位mm、x,y は家具の中心。",
+      "家具の大きさ（mm、回転0のとき 幅×奥行）：sofa3 2000×880, sofa2 1600×850, lowtable 1000×500, tv 1800×420, dining4 1350×800（椅子込みで周りに600mm）, dining6 1800×900, kitchenI 2550×650, kitchenIs 2590×970, fridge 690×740, cupboard 1200×450, bedS 970×1950, bedSD 1200×1950, bedD 1400×1950, bedQ 1600×1950, desk 1000×600, shelf 900×350, wardrobe 1000×600, washer 640×640, tub 1600×800, vanity 750×550, toilet 400×700, piano 1550×650, plant 400×400, car 1750×4700, carK 1480×3400, bike 600×1800。",
+      "回転0のとき、背もたれ・ベッドの頭・テレビ台の背・便器のタンクは上（Yが小さい側）。rot は時計回り。",
+      "家具は部屋の中に収め、壁に寄せる。家具どうし・ドアの開く範囲と重ねない。通路は600mm以上あける。窓の前に背の高い家具を置かない。",
+      custom !== "[]" ? `家族が持っている家具（kind に "custom:id" と書けば置けます）：${custom}` : "",
+      target ? `対象：${target}（それ以外の部屋の家具はそのまま残して全部返す）` : "全部の部屋に置く。今ある家具はよければ残してよい。",
+      wish ? `要望：${wish}` : "",
+      plan,
+    ].filter(Boolean).join("\n"),
+  }];
+  // 家族の家具も置けるように kind の制限をゆるめる
+  const tool = JSON.parse(JSON.stringify(FURNISH_TOOL));
+  delete tool.input_schema.properties.furniture.items.properties.kind.enum;
+  tool.input_schema.properties.furniture.items.properties.kind.description = `家具の種類：${FURN_KINDS.join(", ")} または custom:id`;
+  const model = await setting("review_model", "claude-sonnet-5-5");
+  const { input } = await claude(model, content, tool, SYSTEM, 12000);
+  return { result: input, model };
+}
+
+// ── 写真から3D家具 ──
+const PART = {
+  type: "object",
+  properties: {
+    shape: { type: "string", enum: ["box", "cylinder", "sphere", "cone"], description: "形" },
+    x: { type: "number", description: "部品の中心X（mm）。家具の中心が0、右が＋" },
+    y: { type: "number", description: "部品の中心の高さ（mm）。床が0" },
+    z: { type: "number", description: "部品の中心Z（mm）。家具の中心が0、正面（手前）が＋" },
+    w: { type: "number", description: "幅 X方向（mm）。cylinder/sphere/cone は直径" },
+    h: { type: "number", description: "高さ（mm）" },
+    d: { type: "number", description: "奥行 Z方向（mm）。cylinder/sphere/cone は直径（w と同じでよい）" },
+    color: { type: "string", description: "色 #rrggbb（写真の色に近く）" },
+    material: { type: "string", enum: ["wood", "fabric", "metal", "glass", "plastic", "leather", "stone", "plant"], description: "質感" },
+    rx: { type: "number", description: "X軸まわりの傾き（度）。背もたれの傾きなど。なければ0" },
+  },
+  required: ["shape", "x", "y", "z", "w", "h", "d", "color", "material"],
+};
+const FURNITURE_TOOL = {
+  name: "save_model",
+  description: "写真の家具を、部品の組み合わせで3Dにしたものを記録する",
+  input_schema: {
+    type: "object",
+    properties: {
+      ok: { type: "boolean", description: "家具が写っていて形を作れたら true" },
+      name: { type: "string", description: "短い名前（例：グレーの3人掛けソファ）" },
+      category: { type: "string", enum: ["リビング", "ダイニング・キッチン", "寝室・個室", "水まわり", "その他", "外"] },
+      w: { type: "number", description: "全体の幅（mm）" },
+      d: { type: "number", description: "全体の奥行（mm）" },
+      h: { type: "number", description: "全体の高さ（mm）" },
+      size_basis: { type: "string", description: "大きさを何から決めたか（商品ページの寸法、一般的な大きさから推定 など）" },
+      parts: { type: "array", items: PART, description: "部品（6〜40個）。脚・座面・背もたれ・ひじ掛け・クッション・天板・扉・取っ手など、見た目の特徴がわかるように" },
+      notes: { type: "string", description: "置くときのポイント（必要な通路、扉の開く向きなど）" },
+    },
+    required: ["ok", "name", "category", "w", "d", "h", "parts", "size_basis"],
+  },
+};
+// deno-lint-ignore no-explicit-any
+async function furniture(body: any) {
+  const list = images(body);
+  if (!list.length) throw new HttpError(400, "家具の写真がありません");
+  const note = String(body.note ?? "").slice(0, 600);
+  const content = [
+    ...imageBlocks(list),
+    {
+      type: "text",
+      text: [
+        "写真の家具を、箱・円柱・球・円すいの部品を組み合わせて3Dにして save_model に記録してください。",
+        "全体は x: -w/2〜w/2、z: -d/2〜d/2、y: 0〜h に収める。正面（座る側・扉の側）を z の＋側にする。",
+        "部品は重なってよい。色は写真に合わせる。寸法が写っていれば（商品ページのスクショなど）その数字を使う。",
+        note ? `利用者のメモ（寸法など）：${note}` : "",
+      ].filter(Boolean).join("\n"),
+    },
+  ];
+  const model = await setting("review_model", "claude-sonnet-5-5");
+  const { input } = await claude(model, content, FURNITURE_TOOL, "あなたは家具の写真から、正確な大きさと形を読み取る3Dモデラーです。出力は日本語。", 8000);
+  if (input.ok === false || !(input.parts || []).length) throw new HttpError(422, "家具の形を読み取れませんでした。家具全体が写った写真でお試しください");
+  return { model3d: input, model };
+}
+
+// ── 完成イメージ（OpenAI の画像モデル） ──
+// deno-lint-ignore no-explicit-any
+async function render(body: any) {
+  if (!OPENAI_API_KEY) throw new HttpError(500, "OPENAI_API_KEY が設定されていません");
+  const img = String(body.image ?? "");
+  if (img.length < 100) throw new HttpError(400, "画像がありません");
+  if (img.length > 8_000_000) throw new HttpError(413, "画像が大きすぎます");
+  const style = String(body.style ?? "").slice(0, 600);
+  const room = String(body.room ?? "").slice(0, 200);
+  const prompt = [
+    "This is a rough 3D screenshot of a planned Japanese wooden house interior (or exterior). Re-render it as a photorealistic architectural visualization photo.",
+    "Keep exactly the same camera angle, room shape, wall and window/door positions, furniture positions and sizes. Do not add or remove windows, doors or rooms.",
+    "Make materials realistic: wood flooring, white wallpaper, natural daylight through the windows, soft shadows, realistic furniture of the same type and color.",
+    room ? `Room: ${room}.` : "",
+    style ? `Interior style requested by the owner (in Japanese): ${style}` : "Style: warm, simple modern Japanese home.",
+    "No text, no people, no watermark.",
+  ].filter(Boolean).join(" ");
+  const bytes = Uint8Array.from(atob(img), (c) => c.charCodeAt(0));
+  const first = await setting("render_model", "gpt-image-2.5-flare");
+  const models = [...new Set([first, "gpt-image-2.6-flare", "gpt-image-2.5-flare", "chatgpt-image-latest"])];
+  let last = "";
+  for (const model of models) {
+    const fd = new FormData();
+    fd.append("model", model);
+    fd.append("prompt", prompt);
+    fd.append("image[]", new Blob([bytes], { type: "image/png" }), "view.png");
+    fd.append("size", body.portrait ? "1024x1536" : "1536x1024");
+    fd.append("quality", "medium");
+    const r = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${OPENAI_API_KEY}` }, body: fd });
+    const txt = await r.text();
+    if (r.ok) {
+      const d = JSON.parse(txt);
+      const b64 = d.data?.[0]?.b64_json;
+      if (b64) return { image: b64, model };
+      last = "画像が返ってきませんでした"; continue;
+    }
+    console.error("openai image", model, r.status, txt.slice(0, 600));
+    last = `(${r.status}) ${txt.slice(0, 200)}`;
+    if (r.status === 400 || r.status === 404) {
+      if (/model|not found|does not exist|invalid_model|unsupported/i.test(txt)) continue;
+      const m = txt.match(/"message"\s*:\s*"([^"]+)"/);
+      throw new HttpError(502, `画像を作れませんでした：${m ? m[1] : txt.slice(0, 200)}`);
+    }
+    if (r.status === 429 || r.status >= 500) { await new Promise((s) => setTimeout(s, 2000)); continue; }
+    throw new HttpError(502, `画像を作れませんでした ${last}`);
+  }
+  throw new HttpError(502, `画像を作れませんでした ${last}`);
+}
+
+// ── 家族として登録 ──
+async function join(uid: string) {
+  const { error } = await admin.from("hb_members").upsert({ user_id: uid });
+  if (error) throw new HttpError(500, error.message);
+  return { ok: true };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  try {
+    // deno-lint-ignore no-explicit-any
+    const body: any = await req.json().catch(() => ({}));
+    const uid = await whoami(req);
+    switch (body.action) {
+      case "join": return json(await join(uid));
+      case "read": return json(await read(body));
+      case "generate": return json(await generate(body));
+      case "furnish": return json(await furnish(body));
+      case "furniture": return json(await furniture(body));
+      case "render": return json(await render(body));
+      case "apply": return json(await apply(body));
+      case "review": return json(await review(body));
+      default: return json({ error: "unknown action" }, 400);
+    }
+  } catch (e) {
+    const status = e instanceof HttpError ? e.status : 500;
+    console.error(e);
+    return json({ error: e instanceof Error ? e.message : String(e) }, status);
+  }
+});
