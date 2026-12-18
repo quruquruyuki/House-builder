@@ -77,13 +77,25 @@ function buildFurn(THREE, mat, box, o) {
       const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.35, 16), mat("#a0785a")); pot.position.y = 0.175; pot.castShadow = true; g.add(pot);
       const r = Math.min(w, dp) / 2 + 0.06; const s = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat(c)); s.scale.y = (h - 0.35) / (2 * r); s.position.y = 0.35 + (h - 0.35) / 2; s.castShadow = true; g.add(s); break;
     }
-    default: add(w, h, dp, c, 0, h / 2, 0);
+    default:
+      if (d.photo) {
+        // 写真を正面（＋z）に貼った箱
+        const tex = photoTex(THREE, d.photo); const side = mat("#f1efe9");
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dp), [side, side, side, side, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), side]);
+        m.position.set(0, h / 2, 0); m.castShadow = true; m.receiveShadow = true; g.add(m);
+      } else add(w, h, dp, c, 0, h / 2, 0);
   }
   g.rotation.y = -(o.rot || 0) * Math.PI / 180;
   return g;
 }
 
 
+const TEXC = new Map();
+function photoTex(THREE, src) {
+  if (TEXC.has(src)) return TEXC.get(src);
+  const t = new THREE.TextureLoader().load(src); TEXC.set(src, t); if (TEXC.size > 60) TEXC.delete(TEXC.keys().next().value);
+  return t;
+}
 // 家具だけを回して見せる小さな3D（写真から家具をつくったときの確認用）
 export function furnPreview(el, o) {
   const THREE = T(); if (!THREE) return null;
@@ -116,7 +128,7 @@ export function create3D(el, api) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   el.prepend(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#dbe6ef");
+  scene.background = new THREE.Color("#e9e8f0");
   const cam = new THREE.PerspectiveCamera(50, 1, 0.03, 600);
   const ctl = new THREE.OrbitControls(cam, renderer.domElement);
   ctl.enableDamping = true; ctl.dampingFactor = 0.12;
@@ -155,11 +167,25 @@ export function create3D(el, api) {
   function dispose(g) {
     g.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
-      if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); }
+      if (o.isSprite || (o.material && o.material.isMeshBasicMaterial && o.material.map)) { o.material.map?.dispose(); o.material.dispose(); }
     });
     while (g.children.length) g.remove(g.children[0]);
   }
 
+  // 床に書いた部屋名
+  function floorLabel(r) {
+    const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+    const g = c.getContext("2d"); g.fillStyle = "#2b2b33"; g.textAlign = "center"; g.textBaseline = "middle";
+    const nm = r.name || r.type; let fs = 120; g.font = `bold ${fs}px -apple-system, sans-serif`;
+    while (g.measureText(nm).width > 480 && fs > 40) { fs -= 6; g.font = `bold ${fs}px -apple-system, sans-serif`; }
+    g.fillText(nm, 256, 96);
+    const isF = rt(r.type).floor !== false;
+    if (isF) { g.font = `600 70px -apple-system, sans-serif`; g.fillStyle = "#55555f"; g.fillText(`${((r.w * r.h) / 1.62).toFixed(1)}帖`, 256, 196); }
+    const tex = new THREE.CanvasTexture(c);
+    const wdt = Math.min(r.w * 0.7, 1.8); const m = new THREE.Mesh(new THREE.PlaneGeometry(wdt, wdt / 2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.renderOrder = 5;
+    return m;
+  }
   function label(text) {
     const c = document.createElement("canvas"); c.width = 320; c.height = 80;
     const g = c.getContext("2d");
@@ -266,8 +292,8 @@ export function create3D(el, api) {
     const p = api.getPlan(); const st = p.site;
     dispose(root);
     const plane = (w, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(c)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; root.add(m); };
-    plane(300, 300, "#a9bf8c", st.w / 2, -0.02, st.d / 2);
-    plane(st.w, st.d, "#cfd9bb", st.w / 2, 0, st.d / 2);
+    plane(300, 300, "#d9ddcc", st.w / 2, -0.02, st.d / 2);
+    plane(st.w, st.d, "#e8ebdf", st.w / 2, 0, st.d / 2);
     // 道路（向きは図の下側に固定）
     plane(st.w + 60, st.road, "#8e908f", st.w / 2, 0.003, st.d + st.road / 2);
     // 境界ブロック
@@ -305,7 +331,7 @@ export function create3D(el, api) {
         }
       }
       const outRooms = f.rooms.filter((r) => isOut(r));
-      root.add(walls(inRooms, f.open, e + SLAB, wallH === CEIL ? CEIL + 0.03 : wallH, "#f4f1ea"));
+      root.add(walls(inRooms, f.open, e + SLAB, wallH === CEIL ? CEIL + 0.03 : wallH, "#fbfbfc"));
       if (wallH > 0 && fi === 1) root.add(walls(outRooms, [], e + SLAB, Math.min(1.1, wallH), "#e9e6df"));
       if (o.furn !== false) for (const it of f.furn) {
         const inside = f.rooms.some((r) => it.x >= r.x && it.x <= r.x + r.w && it.y >= r.y && it.y <= r.y + r.h);
@@ -314,7 +340,7 @@ export function create3D(el, api) {
     }
     if (o.labels && mode === "over" && !(o.roof && wallH === CEIL)) {
       const fi = Math.min(levels, 2) - 1; const f = p.floors[fi]; const e = BASE + fi * FH;
-      for (const r of f.rooms) { if (r.type === "吹抜") continue; const s = label(r.name || r.type); s.position.set(r.x + r.w / 2, e + SLAB + (wallH || 0) + 0.5, r.y + r.h / 2); root.add(s); }
+      for (const r of f.rooms) { if (r.type === "吹抜" || Math.min(r.w, r.h) < 0.8) continue; const s = floorLabel(r); s.position.set(r.x + r.w / 2, (fi === 0 && isOut(r) ? 0.21 : e + SLAB) + 0.012, r.y + r.h / 2); root.add(s); }
     }
     if (o.roof && wallH === CEIL && mode === "over") root.add(roof(p, levels));
     // 夜の照明（部屋ごとに天井の明かり）
@@ -340,7 +366,7 @@ export function create3D(el, api) {
     sun.intensity = alt > 0 ? 0.2 + 0.55 * Math.min(1, Math.sin(alt) * 2) : 0;
     lamps.visible = alt < 0.12;
     hemi.intensity = alt > 0 ? 0.55 : 0.32;
-    scene.background.set(alt > 0 ? "#dbe6ef" : "#9aa6b4");
+    scene.background.set(alt > 0 ? "#e9e8f0" : "#8f93a6");
     return { alt: alt * 180 / Math.PI, az: az * 180 / Math.PI };
   }
 
@@ -348,7 +374,7 @@ export function create3D(el, api) {
     mode = "over"; ctl.enabled = true; cam.fov = 50; cam.updateProjectionMatrix(); W.keys.clear(); W.joy = [0, 0];
     const st = api.getPlan().site;
     ctl.minDistance = 2; ctl.maxDistance = 120; ctl.enablePan = true; ctl.maxPolarAngle = Math.PI * 0.495; ctl.rotateSpeed = 1;
-    cam.position.set(st.w / 2 + 10, 15, st.d + 12); ctl.target.set(st.w / 2, 1.5, st.d / 2); ctl.update();
+    const sz = Math.max(st.w, st.d); cam.position.set(st.w / 2 + sz * 0.4, sz * 1.0, st.d / 2 + sz * 0.95); ctl.target.set(st.w / 2, 0.8, st.d / 2 - sz * 0.05); ctl.update();
   }
   // ── 歩きまわり ──
   function walkBlocks() {

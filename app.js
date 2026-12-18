@@ -1,7 +1,7 @@
 // House builder — 間取り設計アプリ
 import {
   TSUBO, JO, MOD, WT, RT, RT_GROUPS, FURN, OPEN, ZONES, rt, isFloor, isBuild, isOut, isHabitable,
-  fdim, odim, fbox, unionInfo, unionArea, wallSegs, outerSegs, overlap, r3, snapTo, uid, samplePlan, emptyPlan, fixPlan, CUSTOM, fdef,
+  fdim, odim, fbox, unionInfo, unionArea, wallSegs, outerSegs, overlap, r3, snapTo, uid, samplePlan, emptyPlan, fixPlan, CUSTOM, fdef, INV, TYPES, iconSvg, iconOf,
 } from "./consts.js";
 import { create3D, southVec, furnPreview } from "./view3d.js";
 
@@ -17,8 +17,8 @@ const KEY = "hb.db.v1";
 
 // ───────── データ ─────────
 let DB = loadDB();
-DB.lib ||= {};
-Object.assign(CUSTOM, DB.lib);
+DB.lib ||= {}; DB.inv ||= {}; DB.owners ||= ["自分", "妻", "共有"];
+Object.assign(CUSTOM, DB.lib); Object.assign(INV, DB.inv);
 let P = DB.plans.find((p) => p.id === DB.curId) || DB.plans[0];
 let cur = 0, sel = null, view = "plan";
 let ghost = true, snapOn = true, showFurn = true, underMove = false, calib = null;
@@ -236,17 +236,37 @@ function runChecks(p = P) {
   return out.sort((a, b) => order[a.lv] - order[b.lv]);
 }
 
+// 家具ごとの問題（はみ出し・重なり・ドアに当たる）→ { id: メッセージ }
+function furnIssues(p, fi) {
+  const f = p.floors[fi]; const out = {};
+  const fs = f.furn.filter((o) => !["car", "carK", "bike"].includes(o.kind));
+  for (const o of fs) {
+    const b = fbox(o); const room = f.rooms.find((r) => o.x >= r.x && o.x <= r.x + r.w && o.y >= r.y && o.y <= r.y + r.h);
+    if (!room) { out[o.id] = `${fdim(o).n}が部屋の外にあります`; continue; }
+    if (overlap(b, room) < b.w * b.h - 0.005) out[o.id] = `${fdim(o).n}が部屋からはみ出しています`;
+  }
+  for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
+    if (overlap(fbox(fs[i]), fbox(fs[j])) > 0.02) { out[fs[j].id] ||= `${fdim(fs[j]).n}と${fdim(fs[i]).n}が重なっています`; out[fs[i].id] ||= `${fdim(fs[i]).n}と${fdim(fs[j]).n}が重なっています`; }
+  }
+  for (const op of f.open) {
+    const sb = swingBox(op); if (!sb) continue;
+    const hit = fs.find((x) => overlap(fbox(x), sb) > 0.02);
+    if (hit) out[hit.id] ||= `ドアを開けると${fdim(hit).n}に当たります`;
+  }
+  return out;
+}
+
 // ───────── 図（SVG） ─────────
 function planSVG(p, fi, o = {}) {
   const st = p.site, k = o.k || 30, fs = (o.fs || 12) / k, f = p.floors[fi];
   const ns = 'vector-effect="non-scaling-stroke"';
   let h = "";
-  h += `<rect x="0" y="0" width="${st.w}" height="${st.d}" fill="#eef3e3" stroke="#7a9a5a" stroke-width="1.5" ${ns}/>`;
+  h += `<rect x="0" y="0" width="${st.w}" height="${st.d}" fill="#f6f7f1" stroke="#a9bf8c" stroke-width="1.5" stroke-dasharray="6 4" ${ns}/>`;
   if (o.grid !== false) {
     let g = ""; for (let x = 0.91; x < st.w - 1e-6; x += 0.91) g += `M${r3(x)} 0V${st.d}`; for (let y = 0.91; y < st.d - 1e-6; y += 0.91) g += `M0 ${r3(y)}H${st.w}`;
-    h += `<path d="${g}" stroke="#d5dec6" stroke-width="1" fill="none" ${ns}/>`;
+    h += `<path d="${g}" stroke="#e6eadb" stroke-width="1" fill="none" ${ns}/>`;
   }
-  h += `<rect x="-2" y="${st.d}" width="${st.w + 4}" height="${st.road}" fill="#d8d8d4"/>`;
+  h += `<rect x="-2" y="${st.d}" width="${st.w + 4}" height="${st.road}" fill="#e7e6ec"/>`;
   h += `<text class="t" x="${st.w / 2}" y="${st.d + st.road / 2}" font-size="${fs}" fill="#6f6f6a" text-anchor="middle" dominant-baseline="central">前面道路 幅員 ${st.road}m（${esc(st.roadDir)}）</text>`;
   // 方位
   const [sx, sy] = southVec(st.roadDir); const nx = -sx, ny = -sy; const ax = -0.9, ay = -0.9, al = 0.55;
@@ -263,72 +283,88 @@ function planSVG(p, fi, o = {}) {
   }
   const selId = o.sel?.id;
   // 部屋
+  const dim = f.under?.src && o.under !== false;
   for (const r of f.rooms) {
-    const t = rt(r.type), on = selId === r.id;
-    h += `<g data-id="${r.id}" data-t="room"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${t.c}" fill-opacity="${f.under?.src && o.under !== false ? 0.55 : 1}" stroke="${on ? "#2f6f5e" : "#8d877b"}" stroke-width="${on ? 3 : 0.8}" ${ns} ${r.type === "吹抜" ? 'stroke-dasharray="6 4"' : ""}/>`;
-    if (r.type === "吹抜") h += `<path d="M${r.x} ${r.y}L${r.x + r.w} ${r.y + r.h}M${r.x + r.w} ${r.y}L${r.x} ${r.y + r.h}" stroke="#aaa" stroke-width="1" ${ns}/>`;
-    if (r.type === "階段") { let sp = ""; const n = Math.max(2, Math.round(Math.max(r.w, r.h) / 0.23)); const ax2 = r.w >= r.h; for (let i = 1; i < n; i++) sp += ax2 ? `M${r3(r.x + (r.w * i) / n)} ${r.y}V${r.y + r.h}` : `M${r.x} ${r3(r.y + (r.h * i) / n)}H${r.x + r.w}`; h += `<path d="${sp}" stroke="#a89a88" stroke-width="0.8" ${ns}/>`; }
+    const t = rt(r.type), on = selId === r.id, out = isOut(r);
+    h += `<g data-id="${r.id}" data-t="room"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${t.c}" fill-opacity="${dim ? 0.55 : 1}" stroke="${on ? "#f5b62a" : out ? "#9a98a8" : "#cfc6b4"}" stroke-width="${on ? 3 : out ? 1.2 : 0.6}" ${ns} ${r.type === "吹抜" || out ? 'stroke-dasharray="5 4"' : ""}/>`;
+    if (r.type === "吹抜") h += `<path d="M${r.x} ${r.y}L${r.x + r.w} ${r.y + r.h}M${r.x + r.w} ${r.y}L${r.x} ${r.y + r.h}" stroke="#c9c7d4" stroke-width="1" ${ns}/>`;
+    if (r.type === "階段") { let sp = ""; const n = Math.max(2, Math.round(Math.max(r.w, r.h) / 0.23)); const ax2 = r.w >= r.h; for (let i = 1; i < n; i++) sp += ax2 ? `M${r3(r.x + (r.w * i) / n)} ${r.y}V${r.y + r.h}` : `M${r.x} ${r3(r.y + (r.h * i) / n)}H${r.x + r.w}`; h += `<path d="${sp}" stroke="#bfae92" stroke-width="0.8" ${ns}/>`; }
     h += `</g>`;
   }
-  // 壁
+  // 壁（黒い太線）
   const segs = wallSegs(f.rooms.filter((r) => !isOut(r)));
   let wp = ""; for (const s of segs) wp += s.dir === "h" ? `M${r3(s.s)} ${s.c}H${r3(s.e)}` : `M${s.c} ${r3(s.s)}V${r3(s.e)}`;
-  h += `<path d="${wp}" stroke="#3b3833" stroke-width="${WT}" stroke-linecap="square" fill="none" pointer-events="none"/>`;
-  for (const r of f.rooms.filter(isOut)) h += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="#8d877b" stroke-width="1.5" ${ns} pointer-events="none"/>`;
-  // 部屋名
-  for (const r of f.rooms) {
-    if (r.type === "吹抜" && Math.min(r.w, r.h) * k < 30) continue;
-    const cx = r.x + r.w / 2, cy = r.y + r.h / 2, big = Math.min(r.w, r.h) * k;
-    const j = (r.w * r.h) / JO;
-    // 部屋の幅に収まる文字の大きさにする（縦長の部屋は縦書き）
-    const nm = String(r.name || ""); const len = [...nm].reduce((a, ch) => a + (/[\x00-\x7f]/.test(ch) ? 0.6 : 1), 0) || 1;
-    const vert = r.h > r.w * 1.6 && len * fs > r.w * 0.92 && len > 1;
-    const room = (vert ? r.h : r.w) * 0.9;
-    let f1 = Math.min(fs, room / len);
-    if (f1 < fs * 0.45) continue;
-    if (big > 34 && isFloor(r) && !["廊下", "ホール", "階段"].includes(r.type) && !vert) {
-      h += `<text class="t" x="${cx}" y="${cy - fs * 0.62}" font-size="${f1}" font-weight="700" fill="#33302b" text-anchor="middle" dominant-baseline="central">${esc(nm)}</text>`;
-      h += `<text class="t" x="${cx}" y="${cy + fs * 0.62}" font-size="${fs * 0.88}" fill="#6a655c" text-anchor="middle" dominant-baseline="central">${fmt(j)}帖</text>`;
-    } else h += `<text class="t" x="${cx}" y="${cy}" font-size="${Math.min(f1, fs * 0.85)}" fill="#4a463f" text-anchor="middle" dominant-baseline="central" ${vert ? `writing-mode="tb" transform="rotate(0)"` : ""}>${esc(nm)}</text>`;
-  }
+  h += `<path d="${wp}" stroke="#1d1d22" stroke-width="${WT + 0.02}" stroke-linecap="square" fill="none" pointer-events="none"/>`;
   // 窓・ドア
   for (const op of f.open) {
     const d = odim(op), w = d.w, on = selId === op.id, s = op.flip ? -1 : 1;
-    const col = on ? "#2f6f5e" : "#3b3833";
+    const col = on ? "#e09a00" : "#55555f";
     h += `<g data-id="${op.id}" data-t="open" transform="translate(${op.x},${op.y}) rotate(${op.rot || 0})">`;
-    h += `<rect x="${-w / 2}" y="${-WT / 2 - 0.02}" width="${w}" height="${WT + 0.04}" fill="#fbfaf6"/>`;
+    h += `<rect x="${-w / 2}" y="${-WT / 2 - 0.03}" width="${w}" height="${WT + 0.06}" fill="#ffffff"/>`;
     if (d.t === "win") {
-      h += `<rect x="${-w / 2}" y="${-WT / 2}" width="${w}" height="${WT}" fill="#e2f0fa" stroke="${on ? col : "#4a7fb5"}" stroke-width="${on ? 2.5 : 1}" ${ns}/>`;
-      h += `<path d="M${-w / 2} 0H${w / 2}" stroke="#4a7fb5" stroke-width="1" ${ns}/>`;
-      if (op.kind === "tall_window") h += `<path d="M${-w / 2} ${WT / 2 + 0.06}H${w / 2}" stroke="#4a7fb5" stroke-width="1" stroke-dasharray="3 2" ${ns}/>`;
+      h += `<rect x="${-w / 2}" y="${-WT / 2}" width="${w}" height="${WT}" fill="#ffffff" stroke="${on ? col : "#8a8a96"}" stroke-width="${on ? 2.5 : 1}" ${ns}/>`;
+      h += `<path d="M${-w / 2} 0H${w / 2}" stroke="#8a8a96" stroke-width="1" ${ns}/>`;
+      if (op.kind === "tall_window") h += `<path d="M${-w / 2} ${WT / 2 + 0.07}H${w / 2}" stroke="#8a8a96" stroke-width="1" stroke-dasharray="3 2" ${ns}/>`;
     } else if (d.t === "slide") {
       h += `<path d="M${-w / 2} ${-0.025}H${w * 0.15}M${-w * 0.15} ${0.025}H${w / 2}" stroke="${col}" stroke-width="${on ? 2.5 : 1.5}" ${ns}/>`;
       h += `<rect x="${-w / 2}" y="${-WT / 2}" width="${w}" height="${WT}" fill="transparent"/>`;
     } else {
       h += `<path d="M${-w / 2} 0L${-w / 2} ${s * w}M${w / 2} 0A${w} ${w} 0 0 ${s > 0 ? 1 : 0} ${-w / 2} ${s * w}" fill="none" stroke="${col}" stroke-width="${on ? 2.5 : 1}" ${ns}/>`;
-      h += `<path d="M${-w / 2} 0L${w / 2} 0L${-w / 2} ${s * w}Z" fill="${on ? "rgba(47,111,94,.12)" : "rgba(0,0,0,.03)"}"/>`;
+      h += `<path d="M${-w / 2} 0L${w / 2} 0L${-w / 2} ${s * w}Z" fill="${on ? "rgba(245,182,42,.15)" : "rgba(0,0,0,.015)"}"/>`;
     }
     h += `</g>`;
   }
-  // 家具
+  // 家具（問題があれば赤い斜線）
+  const bad = o.interactive ? furnIssues(p, fi) : {};
   if (o.furn !== false) for (const it of f.furn) {
-    const d = fdim(it), on = selId === it.id;
-    const lab = Math.min(d.w, d.d) * k > 26;
+    const d = fdim(it), on = selId === it.id, ng = bad[it.id];
+    const lab = Math.min(d.w, d.d) * k > 24;
     h += `<g data-id="${it.id}" data-t="furn" transform="translate(${it.x},${it.y}) rotate(${it.rot || 0})">`;
-    h += `<rect x="${-d.w / 2}" y="${-d.d / 2}" width="${d.w}" height="${d.d}" rx="${Math.min(d.w, d.d) * 0.08}" fill="${d.c}" fill-opacity=".55" stroke="${on ? "#2f6f5e" : "#57534c"}" stroke-width="${on ? 2.5 : 1}" ${ns}/>`;
-    if (["sofa", "bed", "tv", "toilet", "car"].includes(d.s)) h += `<path d="M${-d.w / 2} ${-d.d / 2 + 0.04}H${d.w / 2}" stroke="#57534c" stroke-width="2.5" ${ns}/>`;
-    if (lab) h += `<text class="t" x="0" y="0" font-size="${fs * 0.78}" fill="#2b2925" text-anchor="middle" dominant-baseline="central">${esc(d.n)}</text>`;
+    h += `<rect x="${-d.w / 2}" y="${-d.d / 2}" width="${d.w}" height="${d.d}" rx="${Math.min(0.06, Math.min(d.w, d.d) * 0.1)}" fill="${ng ? "url(#hatch)" : "#ffffff"}" stroke="${ng ? "#d63c34" : on ? "#f5b62a" : "#55555f"}" stroke-width="${on ? 3 : ng ? 2 : 1.2}" ${ns}/>`;
+    if (["sofa", "bed", "tv", "toilet", "car", "kitchen", "dining"].includes(d.s) || d.inv) h += `<path d="M${-d.w * 0.3} ${d.d / 2 - Math.min(0.08, d.d * 0.15)}H${d.w * 0.3}" stroke="#55555f" stroke-width="1.6" ${ns}/>`;
+    if (lab) h += `<text class="t" x="0" y="0" font-size="${Math.min(fs * 0.78, (d.w * 0.9) / Math.max(1, [...d.n].length))}" font-weight="600" fill="#2b2b33" text-anchor="middle" dominant-baseline="central">${esc(d.n)}</text>`;
     h += `</g>`;
   }
-  // 選択中の寸法と変形ハンドル
+  // 部屋名（白い札）
+  for (const r of f.rooms) {
+    if (r.type === "吹抜" && Math.min(r.w, r.h) * k < 30) continue;
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    const j = (r.w * r.h) / JO;
+    const nm = String(r.name || ""); const len = [...nm].reduce((a, ch) => a + (/[\x00-\x7f]/.test(ch) ? 0.6 : 1), 0) || 1;
+    const f1 = Math.min(fs, (r.w * 0.8) / len);
+    if (f1 < fs * 0.45) continue;
+    const two = isFloor(r) && r.h * k > 40 && r.w * k > 34;
+    const bw = Math.max(len * f1, two ? 4 * fs * 0.82 : 0) + fs * 0.9, bh = two ? fs * 2.6 : fs * 1.6;
+    h += `<rect x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx="${fs * 0.4}" fill="#ffffff" fill-opacity=".85" pointer-events="none"/>`;
+    if (two) {
+      h += `<text class="t" x="${cx}" y="${cy - fs * 0.6}" font-size="${f1}" font-weight="700" fill="#1d1d22" text-anchor="middle" dominant-baseline="central">${esc(nm)}</text>`;
+      h += `<text class="t" x="${cx}" y="${cy + fs * 0.65}" font-size="${fs * 0.88}" fill="#3a3a44" text-anchor="middle" dominant-baseline="central">${fmt(j)}帖</text>`;
+    } else h += `<text class="t" x="${cx}" y="${cy}" font-size="${f1}" font-weight="600" fill="#3a3a44" text-anchor="middle" dominant-baseline="central">${esc(nm)}</text>`;
+  }
+  // 選択中：部屋の寸法とハンドル／家具から壁までの距離（cm）
   if (o.sel && o.interactive) {
     const it = f[{ room: "rooms", furn: "furn", open: "open" }[o.sel.t]]?.find((x) => x.id === o.sel.id);
     if (it && o.sel.t === "room") {
       const hs = 18 / k;
-      h += `<text class="t" x="${it.x + it.w / 2}" y="${it.y - fs * 0.9}" font-size="${fs * 0.95}" font-weight="700" fill="#2f6f5e" text-anchor="middle" dominant-baseline="central">${fmm(it.w)}</text>`;
-      h += `<text class="t" transform="translate(${it.x - fs * 0.9},${it.y + it.h / 2}) rotate(-90)" font-size="${fs * 0.95}" font-weight="700" fill="#2f6f5e" text-anchor="middle" dominant-baseline="central">${fmm(it.h)}</text>`;
+      h += `<text class="t" x="${it.x + it.w / 2}" y="${it.y - fs * 0.9}" font-size="${fs * 0.95}" font-weight="800" fill="#b07800" text-anchor="middle" dominant-baseline="central">${fmm(it.w)}</text>`;
+      h += `<text class="t" transform="translate(${it.x - fs * 0.9},${it.y + it.h / 2}) rotate(-90)" font-size="${fs * 0.95}" font-weight="800" fill="#b07800" text-anchor="middle" dominant-baseline="central">${fmm(it.h)}</text>`;
       for (const [hx, hy, hn] of [[it.x + it.w, it.y + it.h, "br"], [it.x, it.y, "tl"], [it.x + it.w, it.y, "tr"], [it.x, it.y + it.h, "bl"]])
-        h += `<circle data-id="${it.id}" data-t="room" data-h="${hn}" cx="${hx}" cy="${hy}" r="${hs / 2}" fill="#2f6f5e" stroke="#fff" stroke-width="2" ${ns}/>`;
+        h += `<circle data-id="${it.id}" data-t="room" data-h="${hn}" cx="${hx}" cy="${hy}" r="${hs / 2}" fill="#f5b62a" stroke="#fff" stroke-width="2" ${ns}/>`;
+    }
+    if (it && o.sel.t === "furn") {
+      const b = fbox(it); const room = f.rooms.find((r) => it.x >= r.x && it.x <= r.x + r.w && it.y >= r.y && it.y <= r.y + r.h);
+      if (room) {
+        const badge = (x1, y1, x2, y2, v) => {
+          if (v < 0.01) return "";
+          const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, t = String(Math.round(v * 100)), bw = (t.length * 0.62 + 1.2) * fs * 0.9, bh = fs * 1.35;
+          return `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#1d1d22" stroke-width="1.2" ${ns}/><rect x="${mx - bw / 2}" y="${my - bh / 2}" width="${bw}" height="${bh}" rx="${bh / 2}" fill="#f5b62a" pointer-events="none"/><text class="t" x="${mx}" y="${my}" font-size="${fs * 0.9}" font-weight="800" fill="#1d1d22" text-anchor="middle" dominant-baseline="central">${t}</text>`;
+        };
+        const cy = it.y, cx = it.x;
+        h += badge(room.x, cy, b.x, cy, b.x - room.x);
+        h += badge(b.x + b.w, cy, room.x + room.w, cy, room.x + room.w - (b.x + b.w));
+        h += badge(cx, room.y, cx, b.y, b.y - room.y);
+        h += badge(cx, b.y + b.h, cx, room.y + room.h, room.y + room.h - (b.y + b.h));
+      }
     }
   }
   if (calib?.pts) for (const q of calib.pts) h += `<circle cx="${q.x}" cy="${q.y}" r="${6 / k}" fill="#c0392b" stroke="#fff" stroke-width="2" ${ns}/>`;
@@ -341,6 +377,33 @@ const V = { k: 30, tx: 20, ty: 20, fitted: false };
 function renderPlan() {
   world.setAttribute("transform", `translate(${V.tx},${V.ty}) scale(${V.k})`);
   world.innerHTML = planSVG(P, cur, { k: V.k, sel, ghost, interactive: true, furn: showFurn });
+  renderWarn(); renderAct();
+}
+// 上の赤い札：選んだ家具の問題、なければこの階の最初の問題
+function renderWarn() {
+  const bad = furnIssues(P, cur); const el = $("#warnPill");
+  const msg = (sel?.t === "furn" && bad[sel.id]) || Object.values(bad)[0];
+  if (!msg) { el.classList.add("hidden"); return; }
+  const n = Object.keys(bad).length;
+  el.textContent = `⚠ ${msg}${n > 1 && !(sel?.t === "furn" && bad[sel.id]) ? `（ほか${n - 1}件）` : ""}`;
+  el.classList.remove("hidden");
+}
+// 下の黒い操作バー
+function renderAct() {
+  const el = $("#actbar"); const o = getSel();
+  if (!o || drag?.moved) { el.classList.add("hidden"); return; }
+  const b = (a, t, c = "") => `<button data-ac="${a}" class="${c}">${t}</button>`;
+  el.innerHTML = sel.t === "furn" ? b("rot", "↻ 回転") + b("edit", "✎ 編集") + b("dup", "複製") + b("del", "外す", "del")
+    : sel.t === "room" ? b("redit", "✎ 名前・寸法") + b("dup", "複製") + b("del", "削除", "del")
+    : b("flip", "⇄ 向き") + b("redit", "✎ 寸法") + b("del", "削除", "del");
+  el.classList.remove("hidden");
+  $$("[data-ac]", el).forEach((x) => x.onclick = (e) => {
+    e.stopPropagation(); const a = x.dataset.ac;
+    if (a === "edit") openEditor({ place: o.id });
+    else if (a === "redit") showSheet("sel");
+    else if (a === "del" && sel.t === "furn") { commit(); F().furn.splice(F().furn.indexOf(o), 1); sel = null; changed(); toast("新居から外しました（持ち物には残っています）"); }
+    else selAction(a);
+  });
 }
 function fit() {
   const b = svg.getBoundingClientRect(); if (!b.width || !b.height) return;
@@ -384,10 +447,11 @@ svg.addEventListener("pointerdown", (e) => {
   if (calib) { calibPoint(p); return; }
   const el = e.target.closest("[data-id]");
   if (el) {
+    const was = sel?.id === el.dataset.id;
     sel = { t: el.dataset.t, id: el.dataset.id }; const o = getSel();
     if (!o) { sel = null; return; }
-    drag = { mode: el.dataset.h ? "resize" : "move", h: el.dataset.h, o, p0: p, orig: { ...o }, snap: JSON.stringify(P), moved: false };
-    renderPlan(); renderSel(); showSheet("sel");
+    drag = { mode: el.dataset.h ? "resize" : "move", h: el.dataset.h, o, p0: p, orig: { ...o }, snap: JSON.stringify(P), moved: false, was };
+    renderPlan(); renderSel();
   } else {
     const u = F().under;
     if (underMove && u?.src) drag = { mode: "under", p0: p, orig: { ...u }, snap: JSON.stringify(P), moved: false };
@@ -425,7 +489,12 @@ svg.addEventListener("pointermove", (e) => {
 });
 function endPtr(e) {
   ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
-  if (ptrs.size === 0) { if (drag?.moved) changed(); drag = null; }
+  if (ptrs.size === 0) {
+    const d = drag; drag = null;
+    if (d?.moved) changed();
+    else if (d && d.was && d.mode === "move" && sel?.t === "furn") openEditor({ place: sel.id }); // もう一度タップで編集
+    else renderAct();
+  }
 }
 svg.addEventListener("pointerup", endPtr); svg.addEventListener("pointercancel", endPtr);
 svg.addEventListener("wheel", (e) => {
@@ -464,6 +533,7 @@ function showSheet(n) {
   $$(".spane").forEach((p) => p.classList.toggle("on", p.id === "s-" + n));
   $("#sheet").classList.remove("min"); $("#grip").textContent = "▾";
   if (n === "under") renderUnder();
+  if (n === "tray") renderTray();
 }
 function viewCenter() { const b = svg.getBoundingClientRect(); return { x: (b.width / 2 - V.tx) / V.k, y: (b.height / 2 - V.ty) / V.k }; }
 function addRoom(type) {
@@ -471,9 +541,25 @@ function addRoom(type) {
   const r = { id: uid(), type, name: type, x: snapTo(c.x - t.w / 2, MOD), y: snapTo(c.y - t.h / 2, MOD), w: t.w, h: t.h };
   F().rooms.push(r); sel = { t: "room", id: r.id }; changed(); showSheet("sel");
 }
+// カタログ・写真の家具を追加：持ち物にも登録して新居に置く
 function addFurn(kind) {
-  commit(); const c = viewCenter(); const it = { id: uid(), kind, x: snapTo(c.x, 0.05), y: snapTo(c.y, 0.05), rot: 0 };
-  F().furn.push(it); sel = { t: "furn", id: it.id }; if (!showFurn) toggleFurn(); changed(); showSheet("sel");
+  const custom = String(kind).startsWith("custom:") ? kind.slice(7) : null;
+  const k = fdef(kind) || FURN.other;
+  const inv = newInv({ kind: custom ? (TYPES.find((t) => t[1] === CUSTOM[custom]?.category)?.[0] || "other") : kind, name: k.n, w: k.w, d: k.d, h: k.h, sort: "未定", model: custom || undefined });
+  placeInv(inv.id);
+}
+function newInv(o) {
+  const it = { id: uid(), kind: "other", name: "", w: 0.8, d: 0.4, h: 0.8, sort: "未定", owner: "共有", memo: "", photo: "", updated: Date.now(), ...o };
+  DB.inv[it.id] = it; INV[it.id] = it; saveDB(); pushInv(it.id); return it;
+}
+function placedIn(p, invId) { for (let fi = 0; fi < p.floors.length; fi++) { const o = p.floors[fi].furn.find((x) => x.inv === invId); if (o) return { fi, o }; } return null; }
+function placeInv(invId, pt) {
+  const it = INV[invId]; if (!it) return;
+  const c = pt || viewCenter();
+  commit();
+  const o = { id: uid(), inv: invId, kind: it.kind, x: snapTo(c.x, 0.05), y: snapTo(c.y, 0.05), rot: 0 };
+  F().furn.push(o); sel = { t: "furn", id: o.id }; if (!showFurn) toggleFurn(); changed();
+  if (view !== "plan") setView("plan");
 }
 function addOpen(kind) {
   commit(); const c = viewCenter(); const it = { id: uid(), kind, x: c.x, y: c.y, rot: 0, flip: false };
@@ -493,8 +579,8 @@ function renderFurnPane() {
   <div class="pick"><h4>わが家の家具（写真から3D）</h4>
     <button id="mkFurn" style="border-color:var(--acc);color:var(--acc)"><span>📷＋ 写真から家具をつくる</span><small>AIが大きさと形を読み取ります</small></button>
     ${mine.map(([id, c]) => `<button data-furn="custom:${id}" style="flex-direction:row;align-items:center;gap:6px">${c.thumb ? `<img src="${c.thumb}" style="width:34px;height:34px;border-radius:6px;object-fit:cover">` : ""}<span style="display:flex;flex-direction:column"><span>${esc(c.name)}</span><small>${fmm(c.w)}×${fmm(c.d)}</small></span></button>`).join("")}
-  ${Object.entries(groups).map(([g, list]) => `<h4>${g}</h4>` + list.map(([k, f]) => `<button data-furn="${k}"><span>${f.n}</span><small>${fmm(f.w)}×${fmm(f.d)}</small></button>`).join("")).join("")}</div>
-  <p class="hint">選んで「回転」で向きを変えられます。サイズは「選択中」で手持ちの家具に合わせて変えられます。今使っている家具やほしい家具は、写真（商品ページのスクショもOK）から3Dにして置けます。</p>`;
+  ${Object.entries(groups).map(([g, list]) => `<h4>${g}</h4>` + list.map(([k, f]) => `<button data-furn="${k}">${iconSvg(iconOf(k))}<span>${f.n}</span><small>${Math.round(f.w * 100)} × ${Math.round(f.d * 100)}</small></button>`).join("")).join("")}</div>
+  <p class="hint">追加した家具は「持ち物」にも入ります。置いた家具をもう一度タップすると「家具を編集」が開きます。</p>`;
   $("#mkFurn").onclick = () => makeFurnFlow();
 }
 document.addEventListener("click", (e) => {
@@ -630,24 +716,25 @@ function renderCkDot() {
 let ckT = null;
 function changed(save = true) {
   if (save) touch();
-  $("#planBtn").textContent = P.name;
-  renderPlan(); renderChips(); renderSel();
+  $("#planName").textContent = P.name;
+  renderPlan(); renderChips(); renderSel(); renderTray();
   clearTimeout(ckT); ckT = setTimeout(renderCkDot, 250);
   if (view === "num") renderNums();
   if (view === "chk") renderChecks();
   if (view === "3d") show3d();
   if (view === "set") renderSettings();
+  if (view === "items") renderItems();
 }
 function setFloor(f) {
   cur = f; sel = null; underMove = false;
   $$("#floorSeg button").forEach((b) => b.classList.toggle("on", +b.dataset.f === f));
   renderPlan(); renderChips(); renderSel(); if ($("#s-under").classList.contains("on")) renderUnder();
 }
-function toggleFurn() { showFurn = !showFurn; $("#furnBtn").classList.toggle("on", showFurn); renderPlan(); }
+function toggleFurn() { showFurn = !showFurn; $("#furnBtn").classList.toggle("on", showFurn); renderPlan(); closeMenu(); }
 
 // ───────── 3D ─────────
 let V3 = null;
-const o3 = { levels: 2, walls: "full", labels: true, roof: true };
+const o3 = { levels: 2, walls: "full", labels: true, roof: false };
 function show3d() {
   if (!V3) {
     V3 = create3D($("#three"), { getPlan: () => P });
@@ -659,7 +746,7 @@ function show3d() {
 }
 function fillEye() {
   const s = $("#eyeSel"); const v = s.value;
-  s.innerHTML = `<option value="">🚶 中を歩く…</option>` + P.floors.map((f, fi) => f.rooms.filter((r) => !isOut(r) && r.type !== "吹抜").map((r) => `<option value="${fi}:${r.id}">${fi + 1}F ${esc(r.name)}</option>`).join("")).join("");
+  s.innerHTML = `<option value="">部屋を選んで入る…</option>` + P.floors.map((f, fi) => f.rooms.filter((r) => !isOut(r) && r.type !== "吹抜").map((r) => `<option value="${fi}:${r.id}">${fi + 1}F ${esc(r.name)}</option>`).join("")).join("");
   s.value = v;
 }
 function updSun() {
@@ -694,17 +781,26 @@ function startWalk(fi, id) {
   $("#walkui").classList.remove("hidden");
   const b = $("#eyeBadge"); b.classList.remove("hidden");
   b.textContent = matchMedia("(pointer:fine)").matches ? "ドラッグで見回す・W A S D／矢印キーで歩く" : "左のスティックで歩く・画面をなぞって見回す";
-  updWalkFloor(fi);
+  updWalkFloor(fi); setViewSeg("walk");
 }
 function updWalkFloor(fi) { $$("#wFloor button").forEach((x) => x.classList.toggle("on", +x.dataset.wf === fi)); }
 function exitWalk() {
   if (walkSaved) Object.assign(o3, walkSaved); walkSaved = null;
   $$("#wallSeg button").forEach((x) => x.classList.toggle("on", x.dataset.w === o3.walls));
   $$("#lvSeg button").forEach((x) => x.classList.toggle("on", +x.dataset.l === o3.levels));
-  V3.overview(); V3.build(o3); $("#eyeSel").value = ""; $("#walkui").classList.add("hidden"); $("#eyeBadge").classList.add("hidden");
+  V3.overview(); V3.build(o3); $("#eyeSel").value = ""; $("#walkui").classList.add("hidden"); $("#eyeBadge").classList.add("hidden"); setViewSeg("over");
 }
+function setViewSeg(w) { $$("#viewSeg button").forEach((x) => x.classList.toggle("on", x.dataset.vw === w)); }
+$$("#viewSeg button").forEach((b) => b.onclick = () => {
+  if (!V3) return;
+  if (b.dataset.vw === "over") { if (V3.mode === "walk") exitWalk(); return; }
+  const fi = Math.min(cur, (o3.levels || 2) - 1);
+  const rooms = P.floors[fi].rooms.filter((r) => !isOut(r) && r.type !== "吹抜");
+  const r = rooms.filter((x) => ["live", "room"].includes(rt(x.type).cat)).sort((a, c) => c.w * c.h - a.w * a.h)[0] || rooms[0];
+  if (!r) return toast("この階に部屋がありません");
+  $("#eyeSel").value = `${fi}:${r.id}`; startWalk(fi, r.id);
+});
 $("#ovBtn").onclick = () => V3 && (V3.mode === "walk" ? exitWalk() : (V3.overview(), V3.build(o3)));
-$("#wExit").onclick = () => V3 && exitWalk();
 $$("#wFloor button").forEach((b) => b.onclick = () => { V3.walkFloor(+b.dataset.wf); updWalkFloor(+b.dataset.wf); });
 $$("#wEye button").forEach((b) => b.onclick = () => { V3.setEye(+b.dataset.eh); $$("#wEye button").forEach((x) => x.classList.toggle("on", x === b)); });
 // スティック
@@ -1112,6 +1208,204 @@ async function doReview() {
 }
 
 
+
+// ───────── 未配置トレイ（持ち物のうち、まだ新居に置いていないもの） ─────────
+const SORTS = ["持っていく", "買う", "売る", "捨てる", "未定"];
+const SORT_CLS = { "持っていく": "keep", "買う": "buy", "売る": "sell", "捨てる": "toss", "未定": "" };
+const invIcon = (it) => it.photo ? `<img src="${it.photo}" alt="">` : iconSvg(iconOf(it.kind));
+const cm = (m) => Math.round((m || 0) * 100);
+function unplaced() {
+  return Object.values(INV).filter((it) => !["売る", "捨てる"].includes(it.sort) && !placedIn(P, it.id)).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+}
+function renderTray() {
+  const list = unplaced(); const box = $("#s-tray"); if (!box) return;
+  $("#trayN").textContent = list.length ? ` ${list.length}` : "";
+  box.innerHTML = `<div class="tray">
+    <button class="tcard add" id="trayAdd"><span class="ic">＋</span><span><b>持ち物を追加</b><small>写真・サイズを登録</small></span></button>
+    ${list.map((it) => `<button class="tcard" data-inv="${it.id}"><span class="ic">${invIcon(it)}</span><span><b>${esc(it.name || "名前なし")}</b><small>${cm(it.w)} × ${cm(it.d)}</small></span></button>`).join("")}
+  </div>
+  <p class="hint">${list.length ? "カードを上に引っぱって間取りに置けます（タップすると真ん中に置きます）。" : "未配置の持ち物はありません。「持ち物」タブで今の家具を登録すると、ここから置けます。"}</p>`;
+  $("#trayAdd").onclick = () => openEditor({ isNew: true, place: true });
+  $$(".tcard[data-inv]", box).forEach(trayDrag);
+}
+function trayDrag(card) {
+  let st = null, ghost = null;
+  card.addEventListener("pointerdown", (e) => { st = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+  card.addEventListener("pointermove", (e) => {
+    if (!st || e.pointerId !== st.id) return;
+    const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    if (!ghost && (dy < -12 && Math.abs(dy) > Math.abs(dx))) {
+      try { card.setPointerCapture(e.pointerId); } catch (_) { /* */ }
+      ghost = document.createElement("div"); ghost.className = "ghostdrag"; ghost.textContent = card.querySelector("b").textContent; document.body.appendChild(ghost);
+    }
+    if (ghost) { ghost.style.left = e.clientX + "px"; ghost.style.top = e.clientY + "px"; e.preventDefault(); }
+  });
+  const end = (e) => {
+    if (!st) return;
+    const moved = Math.hypot(e.clientX - st.x, e.clientY - st.y) > 8;
+    if (ghost) {
+      ghost.remove(); ghost = null;
+      const r = svg.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) placeInv(card.dataset.inv, wpt(e));
+    } else if (!moved && e.type === "pointerup") placeInv(card.dataset.inv);
+    st = null;
+  };
+  card.addEventListener("pointerup", end); card.addEventListener("pointercancel", () => { ghost?.remove(); ghost = null; st = null; });
+}
+
+// ───────── 家具を編集（持ち物の登録・編集） ─────────
+// opt: { inv: 持ち物id } / { place: 置いた家具のid } / { isNew: true, place: true（作ったら置く） }
+function openEditor(opt = {}) {
+  let placed = null, it;
+  if (opt.place && typeof opt.place === "string") {
+    placed = F().furn.find((x) => x.id === opt.place); if (!placed) return;
+    if (placed.inv && INV[placed.inv]) it = { ...INV[placed.inv] };
+    else { const d = fdim(placed); it = { id: null, kind: FURN[placed.kind] ? placed.kind : "other", name: d.n, w: d.w, d: d.d, h: d.h, sort: "持っていく", owner: "共有", memo: "", photo: "", model: String(placed.kind).startsWith("custom:") ? placed.kind.slice(7) : undefined }; }
+  } else if (opt.inv) it = { ...INV[opt.inv] };
+  else it = { id: null, kind: "sofa3", name: "", w: FURN.sofa3.w, d: FURN.sofa3.d, h: FURN.sofa3.h, sort: "持っていく", owner: "共有", memo: "", photo: "" };
+  if (!it) return;
+  let touchedSize = !!it.id || !!placed;
+  const m = document.createElement("div"); m.className = "modal";
+  const where = it.id ? placedIn(P, it.id) : placed ? { fi: cur } : null;
+  const draw = () => {
+    m.innerHTML = `<div class="box"><div class="mh"><button class="l" data-x>キャンセル</button><span class="ttl">${it.id || placed ? "家具を編集" : "家具を追加"}</span><button class="sv" data-save>保存</button></div><div class="mb form">
+      <div class="photo">${it.photo ? `<img src="${it.photo}" alt="">` : ""}
+        <div class="pb"><label><input type="file" accept="image/*" capture="environment" data-ph>📷 撮影</label><label><input type="file" accept="image/*" data-ph>🖼 写真を選ぶ</label></div>
+        ${it.photo ? `<div style="margin-top:10px"><button class="btn pri" data-ai>📐 AIで大きさと形を読み取って3Dにする</button></div><div class="sub" style="margin-top:6px">${it.model && CUSTOM[it.model] ? "✓ 3Dの形を作成済み" : "3Dでは写真が家具の正面に貼られます"}</div>` : `<div class="sub" style="margin-top:8px">商品ページのスクショでもOK。写真から大きさと形をAIが読み取れます</div>`}
+      </div>
+      <div class="fsec" style="background:none;padding:0"><h5>種類</h5><div class="typechips">${TYPES.map(([k, n, ic]) => `<button data-ty="${k}" class="${it.kind === k ? "on" : ""}">${iconSvg(ic)}${n}</button>`).join("")}</div></div>
+      <div class="row"><input data-f="name" placeholder="名前（例：冷蔵庫）" value="${esc(it.name)}"></div>
+      <h5 style="margin:0 0 6px;font-size:12px;color:var(--mu);display:flex">サイズ<span style="margin-left:auto">cm</span></h5>
+      <div class="sizes" style="margin-bottom:14px">${[["w", "幅"], ["d", "奥行"], ["h", "高さ"]].map(([k, n]) => `<label><span>⬡ ${n}</span><input type="number" inputmode="numeric" data-sz="${k}" value="${cm(it[k])}"></label>`).join("")}</div>
+      <h5 style="margin:0 0 6px;font-size:12px;color:var(--mu)">仕分け</h5>
+      <div class="segw" style="margin-bottom:14px">${SORTS.map((x) => `<button data-so="${x}" class="${it.sort === x ? "on" : ""}">${x}</button>`).join("")}</div>
+      <h5 style="margin:0 0 6px;font-size:12px;color:var(--mu)">持ち主</h5>
+      <div class="owners" style="margin-bottom:14px">${DB.owners.map((x) => `<button data-ow="${esc(x)}" class="${it.owner === x ? "on" : ""}">${esc(x)}</button>`).join("")}<button class="add" data-owadd>＋ 追加</button></div>
+      <div class="row"><textarea data-f="memo" placeholder="メモ（買う予定の店・型番・置きたい場所など）">${esc(it.memo || "")}</textarea></div>
+      ${it.id ? (where ? `<button class="btn big" data-unplace style="margin-bottom:10px">新居から外す（持ち物には残す）</button>` : `<button class="btn big pri" data-placebtn style="margin-bottom:10px">新居に置く</button>`) : ""}
+      ${it.id ? `<button class="btn redbig" data-del>この家具を削除</button>` : ""}
+    </div></div>`;
+    bind();
+  };
+  const readForm = () => {
+    it.name = $("[data-f=name]", m).value.trim(); it.memo = $("[data-f=memo]", m).value;
+    $$("[data-sz]", m).forEach((x) => { const v = +x.value; if (v > 0) it[x.dataset.sz] = r3(v / 100); });
+  };
+  const bind = () => {
+    $("[data-x]", m).onclick = () => m.remove();
+    m.addEventListener("click", (e) => { if (e.target === m) m.remove(); });
+    $$("[data-ty]", m).forEach((b) => b.onclick = () => {
+      readForm(); const k = b.dataset.ty; const prevN = FURN[it.kind]?.n; it.kind = k;
+      if (!it.name || it.name === prevN || TYPES.some((t) => t[1] === it.name)) it.name = TYPES.find((t) => t[0] === k)[1];
+      if (!touchedSize) { it.w = FURN[k].w; it.d = FURN[k].d; it.h = FURN[k].h; }
+      draw();
+    });
+    $$("[data-sz]", m).forEach((x) => x.oninput = () => { touchedSize = true; });
+    $$("[data-so]", m).forEach((b) => b.onclick = () => { readForm(); it.sort = b.dataset.so; draw(); });
+    $$("[data-ow]", m).forEach((b) => b.onclick = () => { readForm(); it.owner = b.dataset.ow; draw(); });
+    $("[data-owadd]", m).onclick = () => { readForm(); const n = prompt("持ち主の名前"); if (n && n.trim()) { DB.owners.push(n.trim().slice(0, 12)); it.owner = n.trim().slice(0, 12); saveDB(); pushMeta(); draw(); } };
+    $$("[data-ph]", m).forEach((inp) => inp.onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return; readForm();
+      try { it.photo = "data:image/jpeg;base64," + await imgToJpeg(f, 640, 0.78); it._b64 = await imgToJpeg(f, 1280, 0.85); } catch (err) { toast(err.message, "ng"); }
+      draw();
+    });
+    const ai = $("[data-ai]", m); if (ai) ai.onclick = async () => {
+      readForm();
+      busy("AIが家具の大きさと形を読み取っています…（20〜40秒）");
+      try {
+        const b64 = it._b64 || it.photo.split(",")[1];
+        const d = await callAI({ action: "furniture", images: [b64], note: [it.name, it.memo].filter(Boolean).join(" ") });
+        const mm3 = d.model3d; const mid = it.model || uid();
+        const def = { name: String(mm3.name || it.name || "家具").slice(0, 30), category: mm3.category || "その他", w: r3(+mm3.w / 1000), d: r3(+mm3.d / 1000), h: r3(+mm3.h / 1000), parts: mm3.parts, thumb: it.photo, notes: mm3.notes || "", basis: mm3.size_basis || "", updated: Date.now() };
+        DB.lib[mid] = def; CUSTOM[mid] = def; pushFurn(mid);
+        it.model = mid; it.w = def.w; it.d = def.d; it.h = def.h; touchedSize = true;
+        if (!it.name) it.name = def.name;
+        unbusy(); toast(`大きさ：${cm(def.w)}×${cm(def.d)}×${cm(def.h)}cm（${def.basis || "写真から推定"}）`); draw();
+      } catch (err) { unbusy(); toast(err.message, "ng"); }
+    };
+    $("[data-save]", m).onclick = () => {
+      readForm(); delete it._b64;
+      if (!it.name) it.name = TYPES.find((t) => t[0] === it.kind)?.[1] || "家具";
+      it.updated = Date.now();
+      if (!it.id) it.id = uid();
+      DB.inv[it.id] = { ...it }; INV[it.id] = DB.inv[it.id]; saveDB(); pushInv(it.id);
+      if (placed) { commit(); placed.inv = it.id; placed.kind = it.kind; delete placed.w; delete placed.d; delete placed.h; delete placed.name; changed(); }
+      else if (opt.isNew && opt.place) placeInv(it.id);
+      else changed(false);
+      m.remove(); if (view === "items") renderItems(); renderTray();
+    };
+    const up = $("[data-unplace]", m); if (up) up.onclick = () => {
+      commit(); for (const f of P.floors) f.furn = f.furn.filter((x) => x.inv !== it.id); sel = null; changed(); m.remove(); toast("新居から外しました");
+    };
+    const pb = $("[data-placebtn]", m); if (pb) pb.onclick = () => { m.remove(); placeInv(it.id); };
+    const del = $("[data-del]", m); if (del) del.onclick = () => {
+      if (!confirm(`「${it.name}」を持ち物から削除しますか？（どの案からも外れます）`)) return;
+      commit(); for (const p of DB.plans) for (const f of p.floors) f.furn = f.furn.filter((x) => x.inv !== it.id);
+      delete DB.inv[it.id]; delete INV[it.id]; invDeleted.add(it.id); saveDB(); pushInv(it.id); sel = null; changed(); m.remove(); if (view === "items") renderItems();
+    };
+  };
+  document.body.appendChild(m); draw();
+}
+
+// ───────── 持ち物 ─────────
+let invFilter = "すべて", ownFilter = "";
+function renderItems() {
+  const all = Object.values(INV).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const list = all.filter((it) => (invFilter === "すべて" || it.sort === invFilter) && (!ownFilter || it.owner === ownFilter));
+  const cnt = (s2) => all.filter((x) => x.sort === s2).length;
+  $("#items").innerHTML = `
+    <h1 class="pg">持ち物<small>${all.length}</small></h1>
+    <div class="btns" style="margin:0 0 12px"><button class="btn pri" id="invAdd">＋ 持ち物を追加</button><button class="btn" id="invPhoto">📷 写真からAIで登録</button></div>
+    <div class="filt">${["すべて", ...SORTS].map((x) => `<button class="tb ${invFilter === x ? "on" : ""}" data-if="${x}">${x}${x === "すべて" ? "" : ` ${cnt(x)}`}</button>`).join("")}</div>
+    <div class="filt">${["", ...DB.owners].map((x) => `<button class="tb ${ownFilter === x ? "on" : ""}" data-of="${esc(x)}">${x ? esc(x) : "持ち主すべて"}</button>`).join("")}</div>
+    ${list.length ? `<div class="invgrid">${list.map((it) => { const pl = placedIn(P, it.id); return `<button class="inv" data-inv="${it.id}"><div class="ph">${invIcon(it)}</div><b>${esc(it.name || "名前なし")}</b><small>${cm(it.w)} × ${cm(it.d)} × ${cm(it.h)} cm</small><div><span class="tag ${SORT_CLS[it.sort] || ""}">${esc(it.sort)}</span> <span class="tag">${esc(it.owner || "")}</span> ${pl ? `<span class="tag placed">${pl.fi + 1}Fに配置</span>` : ""}</div></button>`; }).join("")}</div>`
+      : `<div class="card"><p class="hint">まだ持ち物がありません。今の家の家具（冷蔵庫・ソファ・ベッドなど）を登録すると、新居に置いてサイズが合うか確かめられます。「持っていく／買う／売る／捨てる」で引っ越しの仕分けもできます。</p></div>`}
+    <p class="hint" style="margin-top:12px">持ち物はすべての案で共通です。家族のアカウントとも共有されます。</p>`;
+  $("#invAdd").onclick = () => openEditor({ isNew: true });
+  $("#invPhoto").onclick = () => makeFurnFlow();
+  $$("[data-if]").forEach((b) => b.onclick = () => { invFilter = b.dataset.if; renderItems(); });
+  $$("[data-of]").forEach((b) => b.onclick = () => { ownFilter = b.dataset.of; renderItems(); });
+  $$(".inv[data-inv]").forEach((b) => b.onclick = () => openEditor({ inv: b.dataset.inv }));
+}
+
+// ───────── 案の切り替え・物件を追加 ─────────
+function openPlanSheet() {
+  const all = DB.plans.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="box"><div class="mh"><span>案を選ぶ</span><button class="x" data-x>閉じる</button></div><div class="mb">
+    <div class="list">${all.map((p) => `<button class="li ${p.id === P.id ? "cur" : ""}" data-pid="${p.id}"><span class="lic">🏠</span><span><b>${esc(p.name)}</b><small>延床 ${fmt(stats(p).total, 1)}㎡・${fmt(stats(p).tsubo, 1)}坪</small></span><span class="chev">›</span></button>`).join("")}</div>
+    <h5 style="margin:16px 4px 8px;font-size:13px">物件を追加</h5>
+    <div class="list">
+      <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="image/*" capture="environment" class="hidden" data-rd><span class="lic y">📷</span><span><b>間取り図を撮る</b><small>紙の図面を撮影。AIが部屋・窓・ドアを読み取ります</small></span><span class="chev">›</span></label>
+      <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="image/*" multiple class="hidden" data-rd><span class="lic">🖼</span><span><b>写真から選ぶ</b><small>ハウスメーカーの図面やInstagramのスクリーンショットなど</small></span><span class="chev">›</span></label>
+      <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="application/pdf,image/*" multiple class="hidden" data-rd><span class="lic">📄</span><span><b>ファイルから選ぶ</b><small>PDF や画像ファイル</small></span><span class="chev">›</span></label>
+      <button class="li" data-new="ai"><span class="lic">✨</span><span><b>要望からAIでつくる</b><small>家族構成や広さを書くと、敷地に合う案を作ります</small></span><span class="chev">›</span></button>
+      <button class="li" data-new="empty"><span class="lic">＋</span><span><b>空の案</b><small>同じ敷地で、部屋を自分で置いていく</small></span><span class="chev">›</span></button>
+      <button class="li" data-new="sample"><span class="lic">📐</span><span><b>サンプルから</b><small>4LDK 総二階のサンプルを元にする</small></span><span class="chev">›</span></button>
+    </div>
+    <button class="btn big" data-new="set">敷地・案・費用の設定</button>
+  </div></div>`;
+  document.body.appendChild(m);
+  const close = () => m.remove();
+  $("[data-x]", m).onclick = close; m.addEventListener("click", (e) => { if (e.target === m) close(); });
+  $$("[data-pid]", m).forEach((b) => b.onclick = () => { close(); setPlan(b.dataset.pid); setView(lastMode); });
+  $$("[data-rd]", m).forEach((inp) => inp.onchange = async (e) => {
+    const files = [...e.target.files]; if (!files.length) return; close();
+    busy("画像を準備中…");
+    try { AI.read = await prepFiles(files, (t) => busyMsg(t)); } catch (err) { unbusy(); toast(err.message, "ng"); return; }
+    unbusy();
+    if (!session) { toast("AIで読み取るにはログインが必要です。下絵として敷くこともできます", "ng"); setView("ai"); return; }
+    doRead();
+  });
+  $$("[data-new]", m).forEach((b) => b.onclick = () => {
+    close(); const k = b.dataset.new;
+    if (k === "ai") { setView("ai"); setTimeout(() => $("#genNote")?.scrollIntoView({ behavior: "smooth", block: "center" }), 80); }
+    if (k === "empty") { const p = emptyPlan(P.site); p.name = `新しい案 ${DB.plans.length + 1}`; DB.plans.push(p); setPlan(p.id); markDirty(p.id); setView("plan"); }
+    if (k === "sample") { const p = samplePlan(); p.site = JSON.parse(JSON.stringify(P.site)); DB.plans.push(p); setPlan(p.id); markDirty(p.id); setView("plan"); }
+    if (k === "set") setView("set");
+  });
+}
+
 // ───────── 写真から3D家具 ─────────
 function makeFurnFlow(preFiles) {
   const box = modal("写真から家具をつくる", `
@@ -1138,7 +1432,12 @@ function makeFurnFlow(preFiles) {
         <div class="sub">${esc(def.basis)}</div>${def.notes ? `<p class="hint">${esc(def.notes)}</p>` : ""}`,
         [["save", "保存して間取りに置く", "pri"], ["retry", "撮り直す", ""]], (act) => {
           pv?.stop();
-          if (act === "save") { DB.lib[id] = def; CUSTOM[id] = def; saveDB(); pushFurn(id); renderFurnPane(); setView("plan"); showSheet("furn"); addFurn("custom:" + id); toast("家具を保存しました。ほかの案でも使えます"); }
+          if (act === "save") {
+            DB.lib[id] = def; CUSTOM[id] = def; saveDB(); pushFurn(id); renderFurnPane();
+            const kind = TYPES.find((t) => t[1] === def.category || def.name.includes(t[1]))?.[0] || "other";
+            const inv = newInv({ kind, name: def.name, w: def.w, d: def.d, h: def.h, model: id, photo: thumb, sort: "未定" });
+            toast("持ち物に登録しました。仕分けと持ち主を選んでください"); openEditor({ inv: inv.id });
+          }
           if (act === "retry") makeFurnFlow();
         });
       CUSTOM["_tmp"] = def; const pv = furnPreview($("#fp", prev), { kind: "custom:_tmp" }); delete CUSTOM["_tmp"];
@@ -1328,7 +1627,7 @@ async function shareImage(dataUrl, name) {
 
 // ───────── ログイン・同期 ─────────
 let sb = null, session = null;
-const dirty = new Set(), deleted = new Set(), libDeleted = new Set(); let syncT = null, syncing = false, member = false;
+const dirty = new Set(), deleted = new Set(), libDeleted = new Set(), invDeleted = new Set(); let syncT = null, syncing = false, member = false;
 async function ensureMember() {
   if (member) return true;
   try { await callAI({ action: "join" }); member = true; return true; }
@@ -1340,16 +1639,37 @@ async function pushFurn(id) {
   const row = def ? { id, user_id: session.user.id, data: def, deleted: false, updated_at: new Date(def.updated || Date.now()).toISOString() } : { id, user_id: session.user.id, data: {}, deleted: true, updated_at: new Date().toISOString() };
   const { error } = await sb.from("hb_furn").upsert(row); if (error) console.warn(error);
 }
+// 持ち物は hb_furn に id「inv_…」、持ち主の一覧は「meta_owners」として置く
+async function pushInv(id) {
+  if (!sb || !session || !member) return;
+  const it = DB.inv[id];
+  const row = it ? { id: "inv_" + id, user_id: session.user.id, data: { inv: true, ...it }, deleted: false, updated_at: new Date(it.updated || Date.now()).toISOString() }
+    : { id: "inv_" + id, user_id: session.user.id, data: {}, deleted: true, updated_at: new Date().toISOString() };
+  const { error } = await sb.from("hb_furn").upsert(row); if (error) console.warn(error);
+}
+async function pushMeta() {
+  if (!sb || !session || !member) return;
+  const { error } = await sb.from("hb_furn").upsert({ id: "meta_owners", user_id: session.user.id, data: { owners: DB.owners }, deleted: false, updated_at: new Date().toISOString() }); if (error) console.warn(error);
+}
 async function pullFurn() {
   const { data, error } = await sb.from("hb_furn").select("id,data,updated_at,deleted"); if (error) return console.warn(error);
-  const remote = new Set();
+  const remote = new Set(), remoteInv = new Set();
   for (const r of data || []) {
+    if (r.id === "meta_owners") { if (Array.isArray(r.data?.owners) && r.data.owners.length) { DB.owners = [...new Set([...r.data.owners, ...DB.owners])]; } continue; }
+    if (r.id.startsWith("inv_")) {
+      const id = r.id.slice(4); remoteInv.add(id);
+      if (r.deleted) { delete DB.inv[id]; delete INV[id]; continue; }
+      const l = DB.inv[id]; if (!l || (l.updated || 0) < Date.parse(r.updated_at)) { const { inv: _i, ...it } = r.data; DB.inv[id] = it; INV[id] = it; }
+      continue;
+    }
     remote.add(r.id);
     if (r.deleted) { delete DB.lib[r.id]; delete CUSTOM[r.id]; continue; }
     const l = DB.lib[r.id]; if (!l || (l.updated || 0) < Date.parse(r.updated_at)) { DB.lib[r.id] = r.data; CUSTOM[r.id] = r.data; }
   }
   for (const id of Object.keys(DB.lib)) if (!remote.has(id)) pushFurn(id);
-  renderFurnPane();
+  for (const id of Object.keys(DB.inv)) if (!remoteInv.has(id)) pushInv(id);
+  pushMeta(); saveDB();
+  renderFurnPane(); renderTray(); if (view === "items") renderItems();
 }
 function markDirty(id) { dirty.add(id); clearTimeout(syncT); syncT = setTimeout(pushDirty, 1500); }
 function setSync(t) { $("#syncState").textContent = t; }
@@ -1448,30 +1768,43 @@ function modal(title, body, actions = [], onAct) {
 function closeModal() { document.querySelector(".modal")?.remove(); }
 
 // ───────── 画面切り替え ─────────
+let lastMode = "plan";
 function setView(v) {
-  view = v;
+  if (v === "plan" || v === "3d") lastMode = v;
+  if (v === "3d" && view !== "3d") { o3.levels = cur + 1; $$("#lvSeg button").forEach((x) => x.classList.toggle("on", +x.dataset.l === o3.levels)); }
+  view = v; closeMenu();
   $$(".view").forEach((x) => x.classList.toggle("on", x.id === "v-" + v));
-  $$("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+  const tab = v === "3d" ? "plan" : v;
+  $$("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.v === tab));
+  $$("#modeCtl [data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === v));
   if (v !== "3d") { V3?.stop(); if (V3?.mode === "walk") exitWalk(); }
-  if (v === "plan") { if (!V.fitted) fit(); else renderPlan(); }
+  if (v === "plan") { if (!V.fitted) fit(); else renderPlan(); renderTray(); }
   if (v === "3d") requestAnimationFrame(show3d);
   if (v === "num") renderNums();
   if (v === "chk") { if (P.review) P.review.stale = P.review.ver !== P.updated; renderChecks(); }
   if (v === "ai") renderAI();
   if (v === "set") renderSettings();
+  if (v === "items") renderItems();
 }
-$$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v));
+$$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v));
+$$("#modeCtl [data-mode]").forEach((b) => b.onclick = () => setView(b.dataset.mode));
+function closeMenu() { $("#menu").classList.add("hidden"); }
+$("#moreBtn").onclick = (e) => { e.stopPropagation(); $("#menu").classList.toggle("hidden"); };
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu,#moreBtn")) closeMenu(); });
+$("#mUnder").onclick = () => { setView("plan"); showSheet("under"); };
+$("#mPng").onclick = () => { closeMenu(); exportPNG(); };
+$("#mSet").onclick = () => setView("set");
 $$("#floorSeg button").forEach((b) => b.onclick = () => setFloor(+b.dataset.f));
 $$(".stabs button[data-s]").forEach((b) => b.onclick = () => showSheet(b.dataset.s));
 $("#grip").onclick = () => { const s = $("#sheet"); s.classList.toggle("min"); $("#grip").textContent = s.classList.contains("min") ? "▴" : "▾"; };
 $("#undoBtn").onclick = undo; $("#redoBtn").onclick = redo;
-$("#ghostBtn").onclick = (e) => { ghost = !ghost; e.currentTarget.classList.toggle("on", ghost); renderPlan(); };
-$("#snapBtn").onclick = (e) => { snapOn = !snapOn; e.currentTarget.classList.toggle("on", snapOn); toast(snapOn ? "910mm（半間455mm）のマス目にそろえます" : "自由に動かせます（1cm単位）"); };
+$("#ghostBtn").onclick = (e) => { ghost = !ghost; e.currentTarget.classList.toggle("on", ghost); renderPlan(); closeMenu(); };
+$("#snapBtn").onclick = (e) => { snapOn = !snapOn; e.currentTarget.classList.toggle("on", snapOn); closeMenu(); toast(snapOn ? "910mm（半間455mm）のマス目にそろえます" : "自由に動かせます（1cm単位）"); };
 $("#furnBtn").onclick = toggleFurn;
-$("#fitBtn").onclick = fit;
+$("#fitBtn").onclick = () => { closeMenu(); fit(); };
 $("#zoomIn").onclick = () => { const b = svg.getBoundingClientRect(); zoomAt(b.left + b.width / 2, b.top + b.height / 2, 1.25); };
 $("#zoomOut").onclick = () => { const b = svg.getBoundingClientRect(); zoomAt(b.left + b.width / 2, b.top + b.height / 2, 0.8); };
-$("#planBtn").onclick = () => setView("set");
+$("#planBtn").onclick = () => openPlanSheet();
 window.addEventListener("pagehide", () => { saveDB(true); pushDirty(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") { saveDB(true); pushDirty(); } else if (session) pullAll(); });
 
@@ -1479,10 +1812,11 @@ setInterval(() => { if (session && member && document.visibilityState === "visib
 
 // ───────── 起動 ─────────
 renderPickers(); updUndo();
-$("#planBtn").textContent = P.name;
+$("#planName").textContent = P.name;
+["ghostBtn", "snapBtn", "furnBtn"].forEach((id) => $("#" + id).classList.add("on"));
 renderChips(); renderSel(); renderCkDot();
 requestAnimationFrame(fit);
 initAuth();
 if ("serviceWorker" in navigator && location.protocol === "https:" && !location.hostname.endsWith("claude.ai")) navigator.serviceWorker.register("sw.js").catch(() => {});
 // 動作確認用
-window.__hb = { get P() { return P; }, stats, runChecks, setView, setFloor, planFromAIWith, applyResult, readResult, CUSTOM, DB, addFurn, renderFurnPane, startWalk, furnPreview, modal };
+window.__hb = { get P() { return P; }, INV, stats, runChecks, setView, setFloor, planFromAIWith, applyResult, readResult, CUSTOM, DB, addFurn, renderFurnPane, startWalk, furnPreview, modal };

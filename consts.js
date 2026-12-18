@@ -5,32 +5,32 @@ export const BASE = 0.5, FH = 2.9, CEIL = 2.4, SLAB = 0.06, WT = 0.12;
 // 部屋の種類：c=図の色, f=床の仕上げ(3D), w/h=追加時の大きさ(m), cat=分類
 // floor:false → 延床面積に入れない, build:false → 建築面積にも入れない, out → 屋外（壁を立てない）
 export const RT = {
-  "LDK":        { c: "#f6dcaa", f: "wood",  w: 5.46, h: 4.55, cat: "live" },
-  "リビング":    { c: "#f6dcaa", f: "wood",  w: 3.64, h: 3.64, cat: "live" },
-  "ダイニング":  { c: "#f8e5c4", f: "wood",  w: 2.73, h: 2.73, cat: "live" },
-  "キッチン":    { c: "#f8e5c4", f: "wood",  w: 2.73, h: 1.82, cat: "live" },
-  "洋室":        { c: "#d4e5f6", f: "wood",  w: 3.64, h: 2.73, cat: "room" },
-  "主寝室":      { c: "#c9dcf1", f: "wood",  w: 3.64, h: 3.64, cat: "room" },
-  "子ども部屋":  { c: "#d8ebf3", f: "wood",  w: 2.73, h: 3.64, cat: "room" },
-  "和室":        { c: "#dbe9bc", f: "tatami", w: 2.73, h: 2.73, cat: "room" },
-  "書斎":        { c: "#e3ddf3", f: "wood",  w: 1.82, h: 1.82, cat: "room" },
-  "浴室":        { c: "#bfe3ea", f: "wet",   w: 1.82, h: 1.82, cat: "wet" },
-  "洗面所":      { c: "#d1ebef", f: "wet",   w: 1.82, h: 1.82, cat: "wet" },
-  "トイレ":      { c: "#d1ebef", f: "wet",   w: 0.91, h: 1.82, cat: "wet" },
-  "ランドリー":  { c: "#d1ebef", f: "wet",   w: 1.82, h: 1.82, cat: "wet" },
-  "玄関":        { c: "#e6ded0", f: "stone", w: 1.82, h: 1.82, cat: "pass" },
-  "ホール":      { c: "#efe9de", f: "wood",  w: 1.82, h: 1.82, cat: "pass" },
-  "廊下":        { c: "#efe9de", f: "wood",  w: 0.91, h: 2.73, cat: "pass" },
-  "階段":        { c: "#d8cdbf", f: "stair", w: 1.82, h: 1.82, cat: "pass" },
-  "WIC":         { c: "#ebe2f3", f: "wood",  w: 1.82, h: 1.82, cat: "store" },
-  "収納":        { c: "#ebe2f3", f: "wood",  w: 0.91, h: 0.91, cat: "store" },
-  "納戸":        { c: "#ebe2f3", f: "wood",  w: 1.82, h: 1.82, cat: "store" },
-  "SIC":         { c: "#e6dfef", f: "stone", w: 0.91, h: 1.82, cat: "store" },
-  "パントリー":  { c: "#ebe2f3", f: "wood",  w: 0.91, h: 1.82, cat: "store" },
-  "ガレージ":    { c: "#dedede", f: "stone", w: 2.73, h: 5.46, cat: "garage" },
+  "LDK":        { c: "#efe7d6", f: "wood",  w: 5.46, h: 4.55, cat: "live" },
+  "リビング":    { c: "#efe7d6", f: "wood",  w: 3.64, h: 3.64, cat: "live" },
+  "ダイニング":  { c: "#efe7d6", f: "wood",  w: 2.73, h: 2.73, cat: "live" },
+  "キッチン":    { c: "#efe7d6", f: "wood",  w: 2.73, h: 1.82, cat: "live" },
+  "洋室":        { c: "#efe7d6", f: "wood",  w: 3.64, h: 2.73, cat: "room" },
+  "主寝室":      { c: "#efe7d6", f: "wood",  w: 3.64, h: 3.64, cat: "room" },
+  "子ども部屋":  { c: "#efe7d6", f: "wood",  w: 2.73, h: 3.64, cat: "room" },
+  "和室":        { c: "#e4e8cc", f: "tatami", w: 2.73, h: 2.73, cat: "room" },
+  "書斎":        { c: "#efe7d6", f: "wood",  w: 1.82, h: 1.82, cat: "room" },
+  "浴室":        { c: "#d7e4ef", f: "wet",   w: 1.82, h: 1.82, cat: "wet" },
+  "洗面所":      { c: "#d7e4ef", f: "wet",   w: 1.82, h: 1.82, cat: "wet" },
+  "トイレ":      { c: "#d7e4ef", f: "wet",   w: 0.91, h: 1.82, cat: "wet" },
+  "ランドリー":  { c: "#d7e4ef", f: "wet",   w: 1.82, h: 1.82, cat: "wet" },
+  "玄関":        { c: "#d9d9dc", f: "stone", w: 1.82, h: 1.82, cat: "pass" },
+  "ホール":      { c: "#efe7d6", f: "wood",  w: 1.82, h: 1.82, cat: "pass" },
+  "廊下":        { c: "#efe7d6", f: "wood",  w: 0.91, h: 2.73, cat: "pass" },
+  "階段":        { c: "#e6dcc8", f: "stair", w: 1.82, h: 1.82, cat: "pass" },
+  "WIC":         { c: "#ebe4d4", f: "wood",  w: 1.82, h: 1.82, cat: "store" },
+  "収納":        { c: "#ebe4d4", f: "wood",  w: 0.91, h: 0.91, cat: "store" },
+  "納戸":        { c: "#ebe4d4", f: "wood",  w: 1.82, h: 1.82, cat: "store" },
+  "SIC":         { c: "#d9d9dc", f: "stone", w: 0.91, h: 1.82, cat: "store" },
+  "パントリー":  { c: "#ebe4d4", f: "wood",  w: 0.91, h: 1.82, cat: "store" },
+  "ガレージ":    { c: "#e2e2e5", f: "stone", w: 2.73, h: 5.46, cat: "garage" },
   "吹抜":        { c: "#ffffff", f: null,    w: 1.82, h: 1.82, cat: "void", floor: false },
-  "バルコニー":  { c: "#e3e3e1", f: "deck",  w: 3.64, h: 0.91, cat: "out", floor: false, build: false, out: true },
-  "ポーチ":      { c: "#e2ddd5", f: "stone", w: 1.82, h: 0.91, cat: "out", floor: false, build: false, out: true },
+  "バルコニー":  { c: "#ffffff", f: "deck",  w: 3.64, h: 0.91, cat: "out", floor: false, build: false, out: true },
+  "ポーチ":      { c: "#ececef", f: "stone", w: 1.82, h: 0.91, cat: "out", floor: false, build: false, out: true },
   "ウッドデッキ":{ c: "#e0c9a6", f: "wdeck", w: 2.73, h: 1.82, cat: "out", floor: false, build: false, out: true },
 };
 export const RT_GROUPS = [
@@ -41,7 +41,7 @@ export const RT_GROUPS = [
   ["収納", ["WIC", "収納", "納戸", "SIC", "パントリー"]],
   ["その他", ["ガレージ", "吹抜", "バルコニー", "ポーチ", "ウッドデッキ"]],
 ];
-export const FLOORCOL = { wood: "#caa67b", tatami: "#c6cb8b", wet: "#dfe5e8", stone: "#a9a49b", stair: "#b38f66", deck: "#b8b9b6", wdeck: "#a9805a" };
+export const FLOORCOL = { wood: "#efe6d2", tatami: "#d9dfae", wet: "#dbe7f0", stone: "#cfcfd3", stair: "#d8c6a6", deck: "#e4e4e8", wdeck: "#b48e64" };
 export const rt = (t) => RT[t] || RT["洋室"];
 export const isFloor = (r) => rt(r.type).floor !== false;
 export const isBuild = (r) => rt(r.type).build !== false;
@@ -72,6 +72,8 @@ export const FURN = {
   vanity:   { n: "洗面台", w: 0.75,   d: 0.55, h: 0.85, c: "#f4f4f2", g: "水まわり" },
   toilet:   { n: "便器", w: 0.4,      d: 0.7,  h: 0.75, c: "#fafafa", s: "toilet", g: "水まわり" },
   piano:    { n: "ピアノ", w: 1.55,   d: 0.65, h: 1.3,  c: "#26221f", g: "その他" },
+  mirror:   { n: "姿見", w: 0.4,    d: 0.3,  h: 1.5,  c: "#d8dde2", g: "その他" },
+  other:    { n: "その他の家具", w: 0.8, d: 0.4, h: 0.8, c: "#cfc6b8", g: "その他" },
   plant:    { n: "観葉植物", w: 0.4,  d: 0.4,  h: 1.4,  c: "#5d8a4e", s: "plant", g: "その他" },
   car:      { n: "車（普通車）", w: 1.75, d: 4.7, h: 1.5, c: "#6c7f99", s: "car", g: "外" },
   carK:     { n: "車（軽）", w: 1.48, d: 3.4, h: 1.65, c: "#c9b28a", s: "car", g: "外" },
@@ -87,10 +89,45 @@ export const fdef = (kind) => {
   }
   return FURN[kind];
 };
+// 持ち物（id → {kind, name, w,d,h(m), sort, owner, memo, photo, model}）。置いた家具は inv で持ち物を指す
+export const INV = {};
 export const fdim = (o) => {
+  const it = o.inv ? INV[o.inv] : null;
+  if (it) {
+    const k = (it.model && CUSTOM[it.model] ? fdef("custom:" + it.model) : FURN[it.kind]) || FURN.other;
+    return { w: it.w ?? k.w, d: it.d ?? k.d, h: it.h ?? k.h, c: k.c, n: it.name || k.n, s: k.s, parts: k.parts, base: k, photo: it.photo, inv: it };
+  }
   const k = fdef(o.kind) || { n: "?", w: 1, d: 1, h: 1, c: "#999" };
   return { w: o.w ?? k.w, d: o.d ?? k.d, h: o.h ?? k.h, c: k.c, n: o.name || k.n, s: k.s, parts: k.parts, base: k };
 };
+// 種類のアイコン（家具を編集・持ち物・未配置で使う）
+export const TYPES = [
+  ["sofa3", "ソファ", "sofa"], ["bedSD", "ベッド", "bed"], ["fridge", "冷蔵庫", "fridge"], ["washer", "洗濯機", "washer"],
+  ["dining4", "テーブル", "table"], ["desk", "デスク", "desk"], ["shelf", "本棚", "shelf"], ["tv", "テレビ台", "tv"],
+  ["wardrobe", "タンス", "wardrobe"], ["cupboard", "食器棚", "cupboard"], ["lowtable", "ローテーブル", "low"], ["piano", "ピアノ", "piano"],
+  ["plant", "植物", "plant"], ["mirror", "姿見", "mirror"], ["bike", "自転車", "bike"], ["car", "車", "car"], ["other", "その他", "box"],
+];
+const IC = {
+  sofa: "M4 11V8a2 2 0 012-2h12a2 2 0 012 2v3M3 11h18v5H3zM5 16v2M19 16v2",
+  bed: "M3 18V7M3 13h18v5M21 18v-5M6 13v-3h5v3",
+  fridge: "M6 3h12v18H6zM6 10h12M9 6v2M9 13v3",
+  washer: "M5 3h14v18H5zM5 7h14M12 15a3.5 3.5 0 100-.01",
+  table: "M3 8h18M5 8v11M19 8v11",
+  desk: "M3 9h18M5 9v10M19 9v10M13 9v5h6",
+  shelf: "M6 3h12v18H6zM6 9h12M6 15h12",
+  tv: "M3 5h18v11H3zM8 20h8M12 16v4",
+  wardrobe: "M5 3h14v18H5zM12 3v18M10 11v2M14 11v2",
+  cupboard: "M5 3h14v18H5zM5 11h14M9 7h6",
+  low: "M3 12h18M6 12v5M18 12v5",
+  piano: "M4 6h16v12H4zM4 13h16M8 13v5M12 13v5M16 13v5",
+  plant: "M12 21v-7M8 21h8M12 14c-4 0-6-3-6-7 4 0 6 3 6 7zM12 14c4 0 6-3 6-7-4 0-6 3-6 7",
+  mirror: "M8 3h8v15H8zM7 21h10",
+  bike: "M6 17a3 3 0 100-.01M18 17a3 3 0 100-.01M6 17l4-7h5l3 7M10 10l-1-3H7",
+  car: "M4 16V12l2-5h12l2 5v4zM4 16v2M20 16v2M7 13h.01M17 13h.01",
+  box: "M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10",
+};
+export const iconSvg = (key) => `<svg class="fic" viewBox="0 0 24 24"><path d="${IC[key] || IC.box}"/></svg>`;
+export const iconOf = (kind) => { const t = TYPES.find((x) => x[0] === kind); if (t) return t[2]; const s = FURN[kind]?.s; return { sofa: "sofa", bed: "bed", table: "table", dining: "table", tv: "tv", kitchen: "cupboard", tub: "box", toilet: "box", car: "car", plant: "plant" }[s] || (/bed/.test(kind) ? "bed" : /car/.test(kind) ? "car" : "box"); };
 
 // 窓・ドア：sill=床からの下端, head=上端(m)
 export const OPEN = {
@@ -219,7 +256,7 @@ export function samplePlan() {
     site: {
       w: 10.92, d: 14.56, area: "", zone: "第一種低層住居専用地域", kenpei: 50, youseki: 100, road: 4, coef: 0.4,
       corner: false, roadDir: "南", setback: 0, extraPct: 25, tsubo: 80,
-      makers: [{ name: "ウッドランド", price: "" }, { name: "ケーナイン", price: "" }, { name: "フォーライフ", price: "" }, { name: "ヤザワランバー", price: "" }],
+      makers: [{ name: "ヤザワランバー", price: "" }],
     },
     family: "夫婦＋子ども2人。共働き。",
     floors: [
@@ -273,5 +310,7 @@ export function fixPlan(p) {
   while (p.floors.length < 2) p.floors.push({ rooms: [], furn: [], open: [] });
   for (const f of p.floors) { f.rooms ||= []; f.furn ||= []; f.open ||= []; }
   const s = p.site; s.makers ||= []; s.roadDir ||= "南"; s.extraPct ??= 25; s.tsubo ??= 80; s.setback ??= 0;
+  // 2026-12-18 ハウスメーカーはヤザワランバーに決定。ほかの3社は外す
+  if (!s.makerV) { s.makers = s.makers.filter((m) => !["ウッドランド", "ケーナイン", "フォーライフ"].includes(m.name)); if (!s.makers.some((m) => m.name === "ヤザワランバー")) s.makers.unshift({ name: "ヤザワランバー", price: "" }); s.makerV = 1; }
   return p;
 }
