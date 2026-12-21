@@ -2081,8 +2081,22 @@ function renderSettings() {
 
   <div class="card"><h3>土地・敷地（「${esc(P.name)}」）</h3>
     <div class="sub">${st.w}m × ${st.d}m・${esc(st.zone)}・建蔽率 ${st.kenpei}%・容積率 ${st.youseki}%・${st.roadDir}道路 ${st.road}m</div>
-    <div class="btns"><button class="btn pri" id="setLand">🏞 土地の情報を開く</button></div>
+    <div class="btns"><button class="btn pri" id="setLand">🏞 土地の情報を開く</button></div></div>
+
+  <div class="card"><h3>費用（坪単価）</h3>
+    ${(st.makers || []).map((m, i) => `<div class="row2"><div><label>会社名</label><input data-mk="${i}" data-k="name" value="${esc(m.name)}"></div><div><label>坪単価（万円）</label><input type="number" inputmode="decimal" data-mk="${i}" data-k="price" value="${m.price}" placeholder="見積もり ÷ 坪数"></div></div>`).join("")}
+    <div class="btns"><button class="btn" id="addMk">＋ 会社を追加</button></div>
+    <div class="row2" style="margin-top:10px"><div><label>目安の坪単価（万円）</label><input type="number" inputmode="decimal" data-s="tsubo" value="${st.tsubo}"></div><div><label>付帯工事・諸費用（本体の%）</label><input type="number" inputmode="decimal" data-s="extraPct" value="${st.extraPct}"></div></div>
+    <p class="hint">いまの延床 ${fmt(s.tsubo, 2)}坪 で、「数字」タブに会社ごとの目安が出ます。見積もりの本体価格 ÷ 見積もりの坪数 で坪単価を出すと比べやすいです。</p></div>
+
+  <div class="card"><h3>家族・暮らし方</h3>
+    <textarea data-s2="family" placeholder="例：夫婦＋子ども2人。共働き。在宅勤務あり。車1台＋自転車2台。">${esc(P.family || "")}</textarea>
+    <p class="hint">AIのチェックで使います。</p></div>
+
+  <div class="card"><h3>書き出し・読み込み</h3>
+    <div class="btns"><button class="btn pri" id="pngBtn">間取り図を画像で保存</button><button class="btn" id="jsonOut">データを保存（JSON）</button><button class="btn" id="jsonInBtn">データを読み込む</button></div>
     <p class="hint">画像は各階を並べた図に、面積と建蔽率・容積率を書き込みます。打ち合わせでハウスメーカーに見せるのにどうぞ。</p></div>
+
 
   <div class="card"><h3>アカウント・同期</h3><div id="acct"></div></div>
   <p class="hint">House builder は自分の家づくりの検討用です。面積・法規の数字は目安で、最終的な判断は設計者・ハウスメーカーに確認してください。</p>`;

@@ -4415,8 +4415,22 @@
 
   <div class="card"><h3>\u571F\u5730\u30FB\u6577\u5730\uFF08\u300C${esc(P.name)}\u300D\uFF09</h3>
     <div class="sub">${st.w}m \xD7 ${st.d}m\u30FB${esc(st.zone)}\u30FB\u5EFA\u853D\u7387 ${st.kenpei}%\u30FB\u5BB9\u7A4D\u7387 ${st.youseki}%\u30FB${st.roadDir}\u9053\u8DEF ${st.road}m</div>
-    <div class="btns"><button class="btn pri" id="setLand">\u{1F3DE} \u571F\u5730\u306E\u60C5\u5831\u3092\u958B\u304F</button></div>
+    <div class="btns"><button class="btn pri" id="setLand">\u{1F3DE} \u571F\u5730\u306E\u60C5\u5831\u3092\u958B\u304F</button></div></div>
+
+  <div class="card"><h3>\u8CBB\u7528\uFF08\u576A\u5358\u4FA1\uFF09</h3>
+    ${(st.makers || []).map((m, i) => `<div class="row2"><div><label>\u4F1A\u793E\u540D</label><input data-mk="${i}" data-k="name" value="${esc(m.name)}"></div><div><label>\u576A\u5358\u4FA1\uFF08\u4E07\u5186\uFF09</label><input type="number" inputmode="decimal" data-mk="${i}" data-k="price" value="${m.price}" placeholder="\u898B\u7A4D\u3082\u308A \xF7 \u576A\u6570"></div></div>`).join("")}
+    <div class="btns"><button class="btn" id="addMk">\uFF0B \u4F1A\u793E\u3092\u8FFD\u52A0</button></div>
+    <div class="row2" style="margin-top:10px"><div><label>\u76EE\u5B89\u306E\u576A\u5358\u4FA1\uFF08\u4E07\u5186\uFF09</label><input type="number" inputmode="decimal" data-s="tsubo" value="${st.tsubo}"></div><div><label>\u4ED8\u5E2F\u5DE5\u4E8B\u30FB\u8AF8\u8CBB\u7528\uFF08\u672C\u4F53\u306E%\uFF09</label><input type="number" inputmode="decimal" data-s="extraPct" value="${st.extraPct}"></div></div>
+    <p class="hint">\u3044\u307E\u306E\u5EF6\u5E8A ${fmt(s.tsubo, 2)}\u576A \u3067\u3001\u300C\u6570\u5B57\u300D\u30BF\u30D6\u306B\u4F1A\u793E\u3054\u3068\u306E\u76EE\u5B89\u304C\u51FA\u307E\u3059\u3002\u898B\u7A4D\u3082\u308A\u306E\u672C\u4F53\u4FA1\u683C \xF7 \u898B\u7A4D\u3082\u308A\u306E\u576A\u6570 \u3067\u576A\u5358\u4FA1\u3092\u51FA\u3059\u3068\u6BD4\u3079\u3084\u3059\u3044\u3067\u3059\u3002</p></div>
+
+  <div class="card"><h3>\u5BB6\u65CF\u30FB\u66AE\u3089\u3057\u65B9</h3>
+    <textarea data-s2="family" placeholder="\u4F8B\uFF1A\u592B\u5A66\uFF0B\u5B50\u3069\u30822\u4EBA\u3002\u5171\u50CD\u304D\u3002\u5728\u5B85\u52E4\u52D9\u3042\u308A\u3002\u8ECA1\u53F0\uFF0B\u81EA\u8EE2\u8ECA2\u53F0\u3002">${esc(P.family || "")}</textarea>
+    <p class="hint">AI\u306E\u30C1\u30A7\u30C3\u30AF\u3067\u4F7F\u3044\u307E\u3059\u3002</p></div>
+
+  <div class="card"><h3>\u66F8\u304D\u51FA\u3057\u30FB\u8AAD\u307F\u8FBC\u307F</h3>
+    <div class="btns"><button class="btn pri" id="pngBtn">\u9593\u53D6\u308A\u56F3\u3092\u753B\u50CF\u3067\u4FDD\u5B58</button><button class="btn" id="jsonOut">\u30C7\u30FC\u30BF\u3092\u4FDD\u5B58\uFF08JSON\uFF09</button><button class="btn" id="jsonInBtn">\u30C7\u30FC\u30BF\u3092\u8AAD\u307F\u8FBC\u3080</button></div>
     <p class="hint">\u753B\u50CF\u306F\u5404\u968E\u3092\u4E26\u3079\u305F\u56F3\u306B\u3001\u9762\u7A4D\u3068\u5EFA\u853D\u7387\u30FB\u5BB9\u7A4D\u7387\u3092\u66F8\u304D\u8FBC\u307F\u307E\u3059\u3002\u6253\u3061\u5408\u308F\u305B\u3067\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306B\u898B\u305B\u308B\u306E\u306B\u3069\u3046\u305E\u3002</p></div>
+
 
   <div class="card"><h3>\u30A2\u30AB\u30A6\u30F3\u30C8\u30FB\u540C\u671F</h3><div id="acct"></div></div>
   <p class="hint">House builder \u306F\u81EA\u5206\u306E\u5BB6\u3065\u304F\u308A\u306E\u691C\u8A0E\u7528\u3067\u3059\u3002\u9762\u7A4D\u30FB\u6CD5\u898F\u306E\u6570\u5B57\u306F\u76EE\u5B89\u3067\u3001\u6700\u7D42\u7684\u306A\u5224\u65AD\u306F\u8A2D\u8A08\u8005\u30FB\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002</p>`;
