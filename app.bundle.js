@@ -830,12 +830,14 @@
       return g;
     }
     function roof(p, levels) {
-      var _a, _b;
       const g = new THREE.Group();
-      const f2 = (((_a = p.floors[1]) == null ? void 0 : _a.rooms) || []).filter((r) => isBuild(r) && !isOut(r));
-      const f1 = (((_b = p.floors[0]) == null ? void 0 : _b.rooms) || []).filter((r) => isBuild(r) && !isOut(r));
-      const topRooms = levels >= 2 && f2.length ? f2 : f1;
-      const topFi = topRooms === f2 ? 1 : 0;
+      const bl = (fi) => {
+        var _a;
+        return (((_a = p.floors[fi]) == null ? void 0 : _a.rooms) || []).filter((r) => isBuild(r) && !isOut(r));
+      };
+      let topFi = Math.min(levels, p.floors.length) - 1;
+      while (topFi > 0 && !bl(topFi).length) topFi--;
+      const topRooms = bl(topFi);
       if (!topRooms.length) return g;
       const roofC = "#4c5258";
       const gable = (rooms, fi) => {
@@ -876,22 +878,23 @@
         }
       };
       gable(topRooms, topFi);
-      if (topFi === 1) {
-        const info = unionInfo(f1);
-        const { xs, ys, cov } = info;
+      for (let fi = 0; fi < topFi; fi++) {
+        const lo = bl(fi), up = bl(fi + 1);
+        if (!lo.length) continue;
+        const { xs, ys, cov } = unionInfo(lo);
         const ny = ys.length - 1;
-        const top = BASE + SLAB + CEIL + 0.3;
+        const top = BASE + fi * FH + SLAB + CEIL + 0.3;
         for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ny; j++) {
           if (!cov[i * ny + j]) continue;
           const mx = (xs[i] + xs[i + 1]) / 2, my = (ys[j] + ys[j + 1]) / 2;
-          if (f2.some((r) => mx > r.x && mx < r.x + r.w && my > r.y && my < r.y + r.h)) continue;
+          if (up.some((r) => mx > r.x && mx < r.x + r.w && my > r.y && my < r.y + r.h)) continue;
           g.add(box(xs[i + 1] - xs[i] + 0.02, 0.12, ys[j + 1] - ys[j] + 0.02, roofC, mx, top, my));
         }
       }
       return g;
     }
     function build(o = opts) {
-      var _a;
+      var _a, _b;
       opts = o;
       const p = api.getPlan();
       const st = p.site;
@@ -908,8 +911,8 @@
       plane(st.w + 60, st.road, "#8e908f", st.w / 2, 3e-3, st.d + st.road / 2);
       for (const [w, d, x, z] of [[st.w, 0.12, st.w / 2, 0.06], [0.12, st.d, 0.06, st.d / 2], [0.12, st.d, st.w - 0.06, st.d / 2]]) root.add(box(w, 0.3, d, "#c9c5bc", x, 0.15, z));
       const wallH = o.walls === "full" ? CEIL : o.walls === "low" ? 1 : 0;
-      const levels = (_a = o.levels) != null ? _a : 2;
-      for (let fi = 0; fi < Math.min(levels, 2); fi++) {
+      const levels = Math.min((_a = o.levels) != null ? _a : 3, p.floors.length);
+      for (let fi = 0; fi < levels; fi++) {
         const f = p.floors[fi];
         const e = BASE + fi * FH;
         for (const r of f.rooms) {
@@ -928,7 +931,7 @@
             const th = isOut(r) ? 0.2 : e + SLAB - (BASE + SLAB + CEIL);
             root.add(box(r.w, th, r.h, col, cx, e + SLAB - th / 2, cz));
           }
-          if (r.type === "\u968E\u6BB5" && fi === 0) {
+          if (r.type === "\u968E\u6BB5" && fi < p.floors.length - 1) {
             const n = 14, alongX = r.w >= r.h, len = alongX ? r.w : r.h, step = len / n, rise = FH / n;
             for (let i = 0; i < n; i++) {
               const hgt = rise * (i + 1);
@@ -938,9 +941,9 @@
           }
         }
         const inRooms = f.rooms.filter((r) => !isOut(r));
-        if (wallH === CEIL && (fi === 0 ? levels >= 2 || mode === "walk" : mode === "walk" || o.roof)) {
+        if (wallH === CEIL && (fi < levels - 1 || mode === "walk" || o.roof && fi > 0)) {
           for (const r of inRooms) {
-            if (r.type === "\u5439\u629C" || fi === 0 && p.floors[1].rooms.some((u) => u.type === "\u5439\u629C" && overlap2(u, r))) continue;
+            if (r.type === "\u5439\u629C" || (((_b = p.floors[fi + 1]) == null ? void 0 : _b.rooms) || []).some((u) => u.type === "\u5439\u629C" && overlap2(u, r))) continue;
             const c = box(r.w + 0.02, 0.02, r.h + 0.02, "#f7f6f2", r.x + r.w / 2, e + SLAB + CEIL - 0.012, r.y + r.h / 2);
             c.castShadow = false;
             c.receiveShadow = false;
@@ -949,7 +952,7 @@
         }
         const outRooms = f.rooms.filter((r) => isOut(r));
         root.add(walls(inRooms, f.open, e + SLAB, wallH === CEIL ? CEIL + 0.03 : wallH, "#fbfbfc"));
-        if (wallH > 0 && fi === 1) root.add(walls(outRooms, [], e + SLAB, Math.min(1.1, wallH), "#e9e6df"));
+        if (wallH > 0 && fi > 0) root.add(walls(outRooms, [], e + SLAB, Math.min(1.1, wallH), "#e9e6df"));
         if (o.furn !== false) for (const it of f.furn) {
           const inside = f.rooms.some((r) => it.x >= r.x && it.x <= r.x + r.w && it.y >= r.y && it.y <= r.y + r.h);
           const m = furn(it);
@@ -958,7 +961,7 @@
         }
       }
       if (o.labels && mode === "over" && !(o.roof && wallH === CEIL)) {
-        const fi = Math.min(levels, 2) - 1;
+        const fi = levels - 1;
         const f = p.floors[fi];
         const e = BASE + fi * FH;
         for (const r of f.rooms) {
@@ -971,7 +974,7 @@
       if (o.roof && wallH === CEIL && mode === "over") root.add(roof(p, levels));
       while (lamps.children.length) lamps.remove(lamps.children[0]);
       const lit = [];
-      for (let fi = 0; fi < Math.min(levels, 2); fi++) for (const r of p.floors[fi].rooms) if (!isOut(r) && r.type !== "\u5439\u629C") lit.push([r, fi]);
+      for (let fi = 0; fi < levels; fi++) for (const r of p.floors[fi].rooms) if (!isOut(r) && r.type !== "\u5439\u629C") lit.push([r, fi]);
       lit.sort((a, b) => b[0].w * b[0].h - a[0].w * a[0].h);
       for (const [r, fi] of lit.slice(0, touch2 ? 6 : 12)) {
         const L = new THREE.PointLight(16767400, 0.9, Math.max(r.w, r.h) * 1.6 + 1.5, 2);
@@ -1104,10 +1107,10 @@
       return true;
     }
     function walkFloor(fi) {
-      var _a;
+      var _a, _b;
       if (mode !== "walk") return;
       const p = api.getPlan();
-      const rooms = p.floors[fi].rooms.filter((x) => !isOut(x));
+      const rooms = (((_a = p.floors[fi]) == null ? void 0 : _a.rooms) || []).filter((x) => !isOut(x));
       if (!rooms.length) return;
       const here = rooms.find((r) => W.x >= r.x && W.x <= r.x + r.w && W.z >= r.y && W.z <= r.y + r.h) || rooms.find((r) => r.type === "\u968E\u6BB5") || rooms[0];
       W.fi = fi;
@@ -1117,7 +1120,7 @@
       }
       walkBlocks();
       W.room = here.id;
-      (_a = W.onRoom) == null ? void 0 : _a.call(W, here, fi);
+      (_b = W.onRoom) == null ? void 0 : _b.call(W, here, fi);
     }
     function look(dx, dy) {
       if (mode !== "walk") return;
@@ -1403,7 +1406,8 @@
   }
   function stats(p = P) {
     const st = p.site;
-    const site = +st.area > 0 ? +st.area : st.w * st.d;
+    const sbk = roadSetback(st);
+    const site = Math.max(1, (+st.area > 0 ? +st.area : st.w * st.d) - sbk * st.w);
     const allB = [];
     const fa = [];
     let extra = 0, garage = 0;
@@ -1420,7 +1424,8 @@
     const relief = Math.min(garage, total / 5);
     const yArea = total - relief;
     const kl = +st.kenpei + (st.corner ? 10 : 0);
-    const roadLim = +st.road < 12 ? +st.road * +st.coef * 100 : Infinity;
+    const roadW = sbk ? 4 : +st.road;
+    const roadLim = roadW < 12 ? roadW * +st.coef * 100 : Infinity;
     const yl = Math.min(+st.youseki, roadLim);
     const per = p.floors.map((f) => unionInfo(f.rooms.filter((r) => !isOut(r) && isBuild(r))));
     return {
@@ -1489,7 +1494,7 @@
     if (L.ngY) add("ng", `\u5BB9\u7A4D\u7387\u30AA\u30FC\u30D0\u30FC\uFF1A${fmt(s.yr)}%\uFF08\u4E0A\u9650 ${fmt(s.yl, 0)}%\uFF09`, `\u5EF6\u5E8A\u9762\u7A4D\u3092\u3042\u3068 ${fmt(s.yArea - s.maxF, 2)}\u33A1\uFF08${fmt((s.yArea - s.maxF) / JO)}\u5E16\uFF09\u6E1B\u3089\u3059\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\u3002${s.roadLim < +st.youseki ? `\u524D\u9762\u9053\u8DEF\u306E\u5E45\uFF08${st.road}m\uFF09\u3067\u4E0A\u9650\u304C ${fmt(s.roadLim, 0)}% \u306B\u4E0B\u304C\u3063\u3066\u3044\u307E\u3059\u3002` : ""}`);
     else if (L.warnY) add("warn", `\u5BB9\u7A4D\u7387\u304C\u4E0A\u9650\u306B\u8FD1\u3044\uFF1A${fmt(s.yr)}% / ${fmt(s.yl, 0)}%`, `\u6B8B\u308A ${fmt(s.maxF - s.yArea, 2)}\u33A1\u3002`);
     else add("ok", `\u5BB9\u7A4D\u7387 ${fmt(s.yr)}%\uFF08\u4E0A\u9650 ${fmt(s.yl, 0)}%\uFF09`, `\u3042\u3068 ${fmt(s.maxF - s.yArea, 2)}\u33A1\uFF08${fmt((s.maxF - s.yArea) / JO)}\u5E16\uFF09\u5E83\u3052\u3089\u308C\u307E\u3059\u3002`);
-    if (+st.road < 4) add("warn", `\u524D\u9762\u9053\u8DEF\u304C ${st.road}m\uFF084m\u672A\u6E80\uFF09`, "\u9053\u8DEF\u306E\u4E2D\u5FC3\u304B\u30892m\u4E0B\u304C\u3063\u305F\u7DDA\u304C\u6577\u5730\u306E\u5883\u754C\u306B\u306A\u308B\u300C\u30BB\u30C3\u30C8\u30D0\u30C3\u30AF\u300D\u304C\u5FC5\u8981\u306A\u3053\u3068\u304C\u3042\u308A\u307E\u3059\u3002\u6577\u5730\u9762\u7A4D\u304C\u6E1B\u308B\u306E\u3067\u3001\u62C5\u5F53\u8005\u306B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002");
+    if (+st.road < 4 && !roadSetback(st)) add("warn", `\u524D\u9762\u9053\u8DEF\u304C ${st.road}m\uFF084m\u672A\u6E80\uFF09`, "\u9053\u8DEF\u306E\u4E2D\u5FC3\u304B\u30892m\u4E0B\u304C\u3063\u305F\u7DDA\u304C\u6577\u5730\u306E\u5883\u754C\u306B\u306A\u308B\u300C\u30BB\u30C3\u30C8\u30D0\u30C3\u30AF\u300D\u304C\u5FC5\u8981\u306A\u3053\u3068\u304C\u3042\u308A\u307E\u3059\u3002\u6577\u5730\u9762\u7A4D\u304C\u6E1B\u308B\u306E\u3067\u3001\u62C5\u5F53\u8005\u306B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002");
     p.floors.forEach((f, fi) => {
       for (const r of f.rooms) {
         if (r.x < -1e-6 || r.y < -1e-6 || r.x + r.w > st.w + 1e-6 || r.y + r.h > st.d + 1e-6) add("ng", `${fi + 1}F\u300C${r.name}\u300D\u304C\u6577\u5730\u304B\u3089\u306F\u307F\u51FA\u3057\u3066\u3044\u307E\u3059`, "", { fi, t: "room", id: r.id });
@@ -1515,18 +1520,27 @@
         if (a > 0.01) add("warn", `${fi + 1}F\u300C${rs[i].name}\u300D\u3068\u300C${rs[j].name}\u300D\u304C\u91CD\u306A\u3063\u3066\u3044\u307E\u3059\uFF08${fmt(a, 2)}\u33A1\uFF09`, "\u91CD\u306A\u3063\u305F\u5206\u306F\u9762\u7A4D\u304C\u4E8C\u91CD\u306B\u306A\u3089\u306A\u3044\u3088\u3046\u8A08\u7B97\u3057\u3066\u3044\u307E\u3059\u304C\u3001\u56F3\u9762\u3068\u3057\u3066\u306F\u76F4\u3057\u3066\u304A\u304D\u307E\u3057\u3087\u3046\u3002", { fi, t: "room", id: rs[j].id });
       }
     });
-    const st1 = p.floors[0].rooms.filter((r) => r.type === "\u968E\u6BB5"), st2 = p.floors[1].rooms.filter((r) => r.type === "\u968E\u6BB5");
-    const has2 = p.floors[1].rooms.some((r) => !isOut(r));
-    if (has2 && (!st1.length || !st2.length)) add("ng", "\u968E\u6BB5\u304C1F\u30682F\u306E\u4E21\u65B9\u306B\u3042\u308A\u307E\u305B\u3093", "2\u968E\u304C\u3042\u308B\u5834\u5408\u306F\u3001\u4E21\u65B9\u306E\u968E\u306E\u540C\u3058\u4F4D\u7F6E\u306B\u968E\u6BB5\u3092\u7F6E\u3044\u3066\u304F\u3060\u3055\u3044\uFF08\u90E8\u5C4B\u3092\u9078\u3093\u3067\u300C\u3082\u3046\u4E00\u65B9\u306E\u968E\u306B\u30B3\u30D4\u30FC\u300D\u304C\u4FBF\u5229\u3067\u3059\uFF09\u3002");
-    else if (st1.length && st2.length && !st1.some((a) => st2.some((b) => overlap(a, b) > 0.3))) add("warn", "1F\u30682F\u306E\u968E\u6BB5\u306E\u4F4D\u7F6E\u304C\u305A\u308C\u3066\u3044\u307E\u3059", "\u968E\u6BB5\u306F\u4E0A\u4E0B\u3067\u540C\u3058\u4F4D\u7F6E\u306B\u305D\u308D\u3048\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\u3002", { fi: 1, t: "room", id: st2[0].id });
-    const u1 = p.floors[0].rooms.filter((r) => isBuild(r) && !isOut(r)), u2 = p.floors[1].rooms.filter((r) => isBuild(r) && !isOut(r));
-    if (u2.length && u1.length) {
-      const a1 = unionArea(u1), a2 = unionArea(u2), both = unionArea([...u1, ...u2]);
-      const over = both - a1;
-      if (over > 0.3) add("info", `2F\u304C1F\u3088\u308A ${fmt(over, 2)}\u33A1 \u5F35\u308A\u51FA\u3057\u3066\u3044\u307E\u3059\uFF08\u30AA\u30FC\u30D0\u30FC\u30CF\u30F3\u30B0\uFF09`, "\u4E0B\u306B\u67F1\u3084\u58C1\u304C\u306A\u3044\u90E8\u5206\u306F\u69CB\u9020\u306E\u88DC\u5F37\u3084\u65AD\u71B1\u306E\u5DE5\u592B\u304C\u5FC5\u8981\u3067\u3001\u8CBB\u7528\u304C\u4E0A\u304C\u308A\u3084\u3059\u3044\u6240\u3067\u3059\u3002");
-      const ratio = a2 / a1;
-      add(ratio > 0.9 ? "ok" : "info", `\u7DCF\u4E8C\u968E\u7387 ${fmt(ratio * 100, 0)}%\uFF081F ${fmt(a1, 1)}\u33A1 / 2F ${fmt(a2, 1)}\u33A1\uFF09`, ratio > 0.9 ? "1F\u30682F\u304C\u307B\u307C\u540C\u3058\u5F62\u3002\u5C4B\u6839\u30FB\u57FA\u790E\u304C\u5C0F\u3055\u304F\u6E08\u307F\u3001\u576A\u5358\u4FA1\u3092\u6291\u3048\u3084\u3059\u3044\u5F62\u3067\u3059\u3002" : "1F\u304C\u5927\u304D\u3044\u5206\u3001\u5C4B\u6839\u3068\u57FA\u790E\u304C\u5897\u3048\u308B\u306E\u3067\u3001\u540C\u3058\u5EF6\u5E8A\u3067\u3082\u7DCF\u4E8C\u968E\u3088\u308A\u5272\u9AD8\u306B\u306A\u308A\u304C\u3061\u3067\u3059\u3002");
+    const used = p.floors.map((f) => f.rooms.some((r) => !isOut(r)));
+    const has2 = used.slice(1).some(Boolean);
+    for (let fi = 1; fi < p.floors.length; fi++) {
+      if (!used[fi]) continue;
+      const lo = p.floors[fi - 1].rooms.filter((r) => r.type === "\u968E\u6BB5"), up = p.floors[fi].rooms.filter((r) => r.type === "\u968E\u6BB5");
+      if (!lo.length || !up.length) add("ng", `\u968E\u6BB5\u304C${fi}F\u3068${fi + 1}F\u306E\u4E21\u65B9\u306B\u3042\u308A\u307E\u305B\u3093`, `${fi + 1}\u968E\u304C\u3042\u308B\u5834\u5408\u306F\u3001${fi}F\u3068${fi + 1}F\u306E\u540C\u3058\u4F4D\u7F6E\u306B\u968E\u6BB5\u3092\u7F6E\u3044\u3066\u304F\u3060\u3055\u3044\uFF08\u90E8\u5C4B\u3092\u9078\u3093\u3067\u300C\u25CBF\u306B\u3082\u30B3\u30D4\u30FC\u300D\u304C\u4FBF\u5229\u3067\u3059\uFF09\u3002`);
+      else if (!lo.some((a) => up.some((b) => overlap(a, b) > 0.3))) add("warn", `${fi}F\u3068${fi + 1}F\u306E\u968E\u6BB5\u306E\u4F4D\u7F6E\u304C\u305A\u308C\u3066\u3044\u307E\u3059`, "\u968E\u6BB5\u306F\u4E0A\u4E0B\u3067\u540C\u3058\u4F4D\u7F6E\u306B\u305D\u308D\u3048\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\u3002", { fi, t: "room", id: up[0].id });
     }
+    const bl = (fi) => p.floors[fi].rooms.filter((r) => isBuild(r) && !isOut(r));
+    for (let fi = 1; fi < p.floors.length; fi++) {
+      const u1 = bl(fi - 1), u2 = bl(fi);
+      if (!u1.length || !u2.length) continue;
+      const a1 = unionArea(u1), a2 = unionArea(u2), over = unionArea([...u1, ...u2]) - a1;
+      if (over > 0.3) add("info", `${fi + 1}F\u304C${fi}F\u3088\u308A ${fmt(over, 2)}\u33A1 \u5F35\u308A\u51FA\u3057\u3066\u3044\u307E\u3059\uFF08\u30AA\u30FC\u30D0\u30FC\u30CF\u30F3\u30B0\uFF09`, "\u4E0B\u306B\u67F1\u3084\u58C1\u304C\u306A\u3044\u90E8\u5206\u306F\u69CB\u9020\u306E\u88DC\u5F37\u3084\u65AD\u71B1\u306E\u5DE5\u592B\u304C\u5FC5\u8981\u3067\u3001\u8CBB\u7528\u304C\u4E0A\u304C\u308A\u3084\u3059\u3044\u6240\u3067\u3059\u3002");
+      if (fi === 1) {
+        const ratio = a2 / a1;
+        add(ratio > 0.9 ? "ok" : "info", `\u7DCF\u4E8C\u968E\u7387 ${fmt(ratio * 100, 0)}%\uFF081F ${fmt(a1, 1)}\u33A1 / 2F ${fmt(a2, 1)}\u33A1\uFF09`, ratio > 0.9 ? "1F\u30682F\u304C\u307B\u307C\u540C\u3058\u5F62\u3002\u5C4B\u6839\u30FB\u57FA\u790E\u304C\u5C0F\u3055\u304F\u6E08\u307F\u3001\u576A\u5358\u4FA1\u3092\u6291\u3048\u3084\u3059\u3044\u5F62\u3067\u3059\u3002" : "1F\u304C\u5927\u304D\u3044\u5206\u3001\u5C4B\u6839\u3068\u57FA\u790E\u304C\u5897\u3048\u308B\u306E\u3067\u3001\u540C\u3058\u5EF6\u5E8A\u3067\u3082\u7DCF\u4E8C\u968E\u3088\u308A\u5272\u9AD8\u306B\u306A\u308A\u304C\u3061\u3067\u3059\u3002");
+      }
+    }
+    heightChecks(p, s, add);
+    landChecks(p, s, add);
     const c1 = cornerCount(s.per[0]);
     if (c1) add(c1 > 8 ? "warn" : c1 > 4 ? "info" : "ok", `1F\u306E\u5916\u5F62\u306E\u89D2\u304C ${c1} \u500B`, c1 > 4 ? "\u51F9\u51F8\u304C\u5897\u3048\u308B\u307B\u3069\u5916\u58C1\u30FB\u5C4B\u6839\u30FB\u57FA\u790E\u306E\u624B\u9593\u304C\u304B\u304B\u308A\u3001\u8CBB\u7528\u3068\u96E8\u6F0F\u308A\u30EA\u30B9\u30AF\u304C\u5897\u3048\u307E\u3059\u3002\u56DB\u89D2\uFF084\u3064\uFF09\u306B\u8FD1\u3044\u307B\u3069\u6709\u5229\u3067\u3059\u3002" : "\u30B7\u30F3\u30D7\u30EB\u306A\u56DB\u89D2\u5F62\u3067\u3001\u30B3\u30B9\u30C8\u9762\u3067\u6709\u5229\u3067\u3059\u3002");
     const segsF = p.floors.map((f) => outerSegs(f.rooms.filter((r) => !isOut(r))));
@@ -1557,7 +1571,7 @@
     if (!cnt("\u7384\u95A2")) add("warn", "\u7384\u95A2\u304C\u3042\u308A\u307E\u305B\u3093", "");
     if (!cnt("\u6D74\u5BA4")) add("warn", "\u6D74\u5BA4\u304C\u3042\u308A\u307E\u305B\u3093", "");
     if (!cnt("\u30C8\u30A4\u30EC")) add("warn", "\u30C8\u30A4\u30EC\u304C\u3042\u308A\u307E\u305B\u3093", "");
-    else if (has2 && !p.floors[1].rooms.some((r) => r.type === "\u30C8\u30A4\u30EC")) add("info", "2F\u306B\u30C8\u30A4\u30EC\u304C\u3042\u308A\u307E\u305B\u3093", "\u591C\u4E2D\u3084\u671D\u306E\u6DF7\u96D1\u3001\u5C06\u6765\u306E\u4ECB\u8B77\u3092\u8003\u3048\u308B\u3068\u30012F\u306B\u3082\u3042\u308B\u3068\u4FBF\u5229\u3067\u3059\uFF08\u7D0420\u301C40\u4E07\u5186\uFF09\u3002");
+    else if (has2 && !p.floors.slice(1).some((f) => f.rooms.some((r) => r.type === "\u30C8\u30A4\u30EC"))) add("info", "2F\u306B\u30C8\u30A4\u30EC\u304C\u3042\u308A\u307E\u305B\u3093", "\u591C\u4E2D\u3084\u671D\u306E\u6DF7\u96D1\u3001\u5C06\u6765\u306E\u4ECB\u8B77\u3092\u8003\u3048\u308B\u3068\u30012F\u306B\u3082\u3042\u308B\u3068\u4FBF\u5229\u3067\u3059\uFF08\u7D0420\u301C40\u4E07\u5186\uFF09\u3002");
     const ldk = all.filter((r) => ["LDK", "\u30EA\u30D3\u30F3\u30B0", "\u30C0\u30A4\u30CB\u30F3\u30B0", "\u30AD\u30C3\u30C1\u30F3"].includes(r.type) && r.fi === 0);
     if (ldk.length) {
       const j = ldk.reduce((a, r) => a + jo(r), 0);
@@ -1599,7 +1613,7 @@
     const allF = p.floors.flatMap((f) => f.furn);
     if (!allF.some((o) => o.kind === "fridge")) add("info", "\u51B7\u8535\u5EAB\u306E\u5834\u6240\u304C\u6C7A\u307E\u3063\u3066\u3044\u307E\u305B\u3093", "\u7F6E\u304D\u5834\u6240\u3068\u5E45\u3092\u6C7A\u3081\u3066\u304A\u304F\u3068\u3001\u30B3\u30F3\u30BB\u30F3\u30C8\u3084\u8CB7\u3044\u66FF\u3048\u6642\u306E\u30B5\u30A4\u30BA\u306E\u5931\u6557\u3092\u9632\u3052\u307E\u3059\u3002");
     if (!allF.some((o) => o.kind === "washer")) add("info", "\u6D17\u6FEF\u6A5F\u306E\u5834\u6240\u304C\u6C7A\u307E\u3063\u3066\u3044\u307E\u305B\u3093", "\u9632\u6C34\u30D1\u30F3\u30FB\u6392\u6C34\u30FB\u30B3\u30F3\u30BB\u30F3\u30C8\u306E\u4F4D\u7F6E\u306B\u95A2\u308F\u308A\u307E\u3059\u3002");
-    add("info", "\u3053\u306E\u30A2\u30D7\u30EA\u3067\u78BA\u8A8D\u3057\u3066\u3044\u306A\u3044\u3053\u3068", "\u5317\u5074\u659C\u7DDA\u30FB\u9053\u8DEF\u659C\u7DDA\u30FB\u9AD8\u3055\u5236\u9650\u3001\u5730\u533A\u8A08\u753B\u30FB\u5EFA\u7BC9\u5354\u5B9A\u3001\u9632\u706B\u898F\u5236\u3001\u65E5\u5F71\u898F\u5236\u3001\u69CB\u9020\uFF08\u8010\u9707\u7B49\u7D1A\uFF09\u306F\u3001\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306B\u5FC5\u305A\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002");
+    add("info", "\u3053\u306E\u30A2\u30D7\u30EA\u3067\u78BA\u8A8D\u3057\u3066\u3044\u306A\u3044\u3053\u3068", "\u9053\u8DEF\u659C\u7DDA\u30FB\u96A3\u5730\u659C\u7DDA\u306E\u7D30\u304B\u3044\u7DE9\u548C\u3001\u5730\u533A\u8A08\u753B\u30FB\u5EFA\u7BC9\u5354\u5B9A\u3001\u65E5\u5F71\u898F\u5236\u3001\u69CB\u9020\uFF08\u8010\u9707\u7B49\u7D1A\u30FB3\u968E\u5EFA\u3066\u306E\u69CB\u9020\u8A08\u7B97\uFF09\u306F\u3001\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306B\u5FC5\u305A\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u5317\u5074\u659C\u7DDA\u3068\u9AD8\u3055\u306F\u5C4B\u6839\u3092\u9664\u3044\u305F\u304A\u304A\u3088\u305D\u306E\u8A08\u7B97\u3067\u3059\u3002");
     const order = { ng: 0, warn: 1, info: 2, ok: 3 };
     return out.sort((a, b) => order[a.lv] - order[b.lv]);
   }
@@ -1631,95 +1645,273 @@
     }
     return out;
   }
-  function planSVG(p, fi, o = {}) {
-    var _a, _b, _c, _d, _e, _f;
-    const st = p.site, k = o.k || 30, fs = (o.fs || 12) / k, f = p.floors[fi];
-    const ns = 'vector-effect="non-scaling-stroke"';
+  var svgSeq = 0;
+  function planDefs(u) {
+    const G = "#c9ccd2", g2 = "#b7bbc2";
+    let wood = `<rect width="1.8" height="0.6" fill="#fff"/>`;
+    const offs = [0.45, 1.25, 0.8, 0.15];
+    for (let i = 0; i < 4; i++) wood += `<path d="M0 ${i * 0.15}H1.8M${offs[i]} ${i * 0.15}v0.15M${offs[i] + 0.9} ${i * 0.15}v0.15" stroke="${G}" stroke-width="0.005"/>`;
+    return `<defs>
+  <pattern id="${u}wood" patternUnits="userSpaceOnUse" width="1.8" height="0.6">${wood}</pattern>
+  <pattern id="${u}tat" patternUnits="userSpaceOnUse" width="0.06" height="0.06"><rect width="0.06" height="0.06" fill="#fff"/><path d="M0 0.03H0.06" stroke="#e1e3e7" stroke-width="0.006"/></pattern>
+  <pattern id="${u}tile" patternUnits="userSpaceOnUse" width="0.3" height="0.3"><rect width="0.3" height="0.3" fill="#fff"/><path d="M0 0H0.3M0 0V0.3" stroke="${G}" stroke-width="0.006"/></pattern>
+  <pattern id="${u}stone" patternUnits="userSpaceOnUse" width="0.45" height="0.45"><rect width="0.45" height="0.45" fill="#fff"/><path d="M0 0H0.45M0 0V0.45M0 0L0.45 0.45" stroke="${g2}" stroke-width="0.007"/></pattern>
+  <pattern id="${u}conc" patternUnits="userSpaceOnUse" width="0.6" height="0.6"><rect width="0.6" height="0.6" fill="#fff"/><circle cx="0.12" cy="0.2" r="0.012" fill="${g2}"/><circle cx="0.42" cy="0.46" r="0.009" fill="${g2}"/><path d="M0.3 0.1l0.04 0.06h-0.08z" fill="none" stroke="${g2}" stroke-width="0.006"/></pattern>
+  <pattern id="${u}wdeck" patternUnits="userSpaceOnUse" width="0.13" height="1.8"><rect width="0.13" height="1.8" fill="#fff"/><path d="M0.12 0V1.8" stroke="${g2}" stroke-width="0.008"/></pattern>
+  <pattern id="${u}deck" patternUnits="userSpaceOnUse" width="0.13" height="1"><rect width="0.13" height="1" fill="#fff"/><path d="M0.12 0V1" stroke="${G}" stroke-width="0.006"/></pattern>
+  <pattern id="${u}grass" patternUnits="userSpaceOnUse" width="1" height="1"><rect width="1" height="1" fill="#fff"/></pattern>
+  <pattern id="${u}asph" patternUnits="userSpaceOnUse" width="1" height="1"><rect width="1" height="1" fill="#f0f1f3"/></pattern>
+  <pattern id="${u}wh" patternUnits="userSpaceOnUse" width="0.05" height="0.05" patternTransform="rotate(45)"><rect width="0.05" height="0.05" fill="#fff"/><path d="M0 0V0.05" stroke="#1b1b1f" stroke-width="0.012"/></pattern>
+  <pattern id="${u}sb" patternUnits="userSpaceOnUse" width="0.2" height="0.2" patternTransform="rotate(45)"><rect width="0.2" height="0.2" fill="#fff"/><line x1="0" y1="0" x2="0" y2="0.2" stroke="#d9837a" stroke-width="0.02"/></pattern>
+  </defs>`;
+  }
+  var FLOOR_FILL = { wood: "wood", tatami: "tat", wet: "tile", stone: "stone", stair: "wood", deck: "deck", wdeck: "wdeck" };
+  function tatamiLines(r) {
+    let d = "";
+    const U = 0.91;
+    const rows = Math.max(1, Math.round(r.h / U)), rh = r.h / rows;
+    for (let j = 0; j < rows; j++) {
+      const y = r.y + j * rh;
+      if (j) d += `M${r3(r.x)} ${r3(y)}H${r3(r.x + r.w)}`;
+      for (let x = r.x + (j % 2 ? U : 2 * U); x < r.x + r.w - 0.05; x += 2 * U) d += `M${r3(x)} ${r3(y)}V${r3(y + rh)}`;
+    }
+    return d;
+  }
+  function furnSym(it, d) {
+    var _a;
+    const W = d.w, D = d.d, x0 = -W / 2, y0 = -D / 2;
+    const kind = it.inv ? ((_a = INV[it.inv]) == null ? void 0 : _a.kind) || "" : String(it.kind);
+    const st = 'stroke="#2e2e34" stroke-width="0.75" vector-effect="non-scaling-stroke"';
+    const mono = (c) => c === "none" ? "none" : /^#(1f|22|2b|3b|55)/i.test(c) ? "#d4d5d9" : "#ffffff";
+    const R = (x, y, w, h2, fill, rx = 0.02, extra = "") => `<rect x="${r3(x)}" y="${r3(y)}" width="${r3(Math.max(0.01, w))}" height="${r3(Math.max(0.01, h2))}" rx="${rx}" fill="${mono(fill)}" ${st} ${extra}/>`;
+    const sym = d.s || { fridge: "fridge", cupboard: "store", shelf: "store", wardrobe: "store", washer: "washer", vanity: "vanity", piano: "piano", bike: "bike", mirror: "mirror" }[kind] || "box";
     let h = "";
-    h += `<rect x="0" y="0" width="${st.w}" height="${st.d}" fill="#f6f7f1" stroke="#a9bf8c" stroke-width="1.5" stroke-dasharray="6 4" ${ns}/>`;
+    switch (sym) {
+      case "sofa": {
+        const arm = Math.min(0.2, W * 0.12), back = Math.min(0.24, D * 0.28);
+        h += R(x0, y0, W, D, "#9fadbd", 0.06) + R(x0, y0, W, back, "#8797ab", 0.05) + R(x0, y0, arm, D, "#8797ab", 0.05) + R(-x0 - arm, y0, arm, D, "#8797ab", 0.05);
+        const n = Math.max(1, Math.round((W - arm * 2) / 0.65)), cw = (W - arm * 2) / n;
+        for (let i = 0; i < n; i++) h += R(x0 + arm + i * cw + 0.015, y0 + back + 0.015, cw - 0.03, D - back - 0.04, "#aab8c7", 0.04);
+        break;
+      }
+      case "bed": {
+        h += R(x0, y0, W, D, "#d9c8ab", 0.03) + R(x0 + 0.03, y0 + 0.03, W - 0.06, D - 0.06, "#fbfaf6", 0.03);
+        const np = W >= 1.2 ? 2 : 1, pw = (W - 0.16) / np;
+        for (let i = 0; i < np; i++) h += R(x0 + 0.08 + i * pw + 0.02, y0 + 0.08, pw - 0.04, 0.3, "#ffffff", 0.06);
+        h += R(x0 + 0.03, y0 + 0.5, W - 0.06, D - 0.53, "#c7d5e3", 0.02) + `<path d="M${x0 + 0.03} ${y0 + 0.68}H${-x0 - 0.03}" ${st}/>`;
+        break;
+      }
+      case "dining": {
+        const n = W > 1.55 ? 3 : 2, cw = 0.42, gap = W / n;
+        for (let i = 0; i < n; i++) {
+          const cx = x0 + gap * (i + 0.5) - cw / 2;
+          h += R(cx, y0 - 0.36, cw, 0.4, "#b48c62", 0.06) + R(cx, -y0 - 0.04, cw, 0.4, "#b48c62", 0.06);
+        }
+        h += R(x0, y0, W, D, "#c9a173", 0.03) + R(x0 + 0.05, y0 + 0.05, W - 0.1, D - 0.1, "none", 0.02, 'stroke-opacity=".35"');
+        break;
+      }
+      case "table":
+        h += R(x0, y0, W, D, "#c9a173", 0.03) + R(x0 + 0.04, y0 + 0.04, W - 0.08, D - 0.08, "none", 0.02, 'stroke-opacity=".35"');
+        break;
+      case "tv":
+        h += R(x0, y0, W, D, "#7a6656", 0.02) + R(-W * 0.36, y0 + 0.03, W * 0.72, 0.06, "#1f1f24", 0.01);
+        break;
+      case "kitchen": {
+        h += R(x0, y0, W, D, "#f1f0ed", 0.02) + R(x0 + 0.04, y0 + 0.04, W - 0.08, D - 0.08, "none", 0.01, 'stroke-opacity=".3"');
+        const sw = Math.min(0.75, W * 0.3);
+        h += R(-W * 0.12 - sw / 2, -D * 0.27, sw, D * 0.5, "#d4dee5", 0.06);
+        for (const [cx, cy] of [[W * 0.24, -D * 0.12], [W * 0.38, -D * 0.12], [W * 0.31, D * 0.14]]) h += `<circle cx="${r3(cx)}" cy="${r3(cy)}" r="0.085" fill="none" ${st}/><circle cx="${r3(cx)}" cy="${r3(cy)}" r="0.035" fill="#2e2e34"/>`;
+        break;
+      }
+      case "tub":
+        h += R(x0, y0, W, D, "#f5f8f9", 0.06) + R(x0 + 0.07, y0 + 0.07, W - 0.14, D - 0.14, "#d6e8f1", 0.18) + `<circle cx="${r3(-x0 - 0.22)}" cy="0" r="0.03" fill="none" ${st}/>`;
+        break;
+      case "toilet":
+        h += R(x0 + W * 0.05, y0, W * 0.9, D * 0.25, "#ffffff", 0.03) + `<ellipse cx="0" cy="${r3(y0 + D * 0.6)}" rx="${r3(W * 0.42)}" ry="${r3(D * 0.36)}" fill="#ffffff" ${st}/><ellipse cx="0" cy="${r3(y0 + D * 0.62)}" rx="${r3(W * 0.26)}" ry="${r3(D * 0.22)}" fill="#fff" ${st}/>`;
+        break;
+      case "fridge":
+        h += R(x0, y0, W, D, "#e4e7ea", 0.03) + `<path d="M0 ${r3(y0 + D * 0.2)}V${r3(-y0)}M${x0} ${r3(y0 + D * 0.2)}H${-x0}" ${st}/>`;
+        break;
+      case "washer":
+        h += R(x0, y0, W, D, "#f2f4f6", 0.05) + `<circle cx="0" cy="${r3(D * 0.06)}" r="${r3(Math.min(W, D) * 0.32)}" fill="#fff" ${st}/>`;
+        break;
+      case "vanity":
+        h += R(x0, y0, W, D, "#f4f4f2", 0.03) + `<ellipse cx="0" cy="${r3(D * 0.06)}" rx="${r3(W * 0.3)}" ry="${r3(D * 0.28)}" fill="#fff" ${st}/>`;
+        break;
+      case "store":
+        h += R(x0, y0, W, D, "#cfae86", 0.01) + `<path d="M${x0} ${y0}L${-x0} ${-y0}M${-x0} ${y0}L${x0} ${-y0}" ${st} stroke-opacity=".45"/>`;
+        break;
+      case "piano":
+        h += R(x0, y0, W, D, "#2b2725", 0.02) + R(x0 + 0.05, -y0 - D * 0.28, W - 0.1, D * 0.22, "#ffffff", 5e-3);
+        break;
+      case "plant":
+        h += `<circle r="${r3(Math.min(W, D) / 2)}" fill="#fff" ${st} stroke-dasharray="3 2"/><circle cx="${r3(W * 0.12)}" cy="${r3(-D * 0.1)}" r="${r3(Math.min(W, D) * 0.28)}" fill="none" ${st}/><circle r="${r3(Math.min(W, D) * 0.1)}" fill="#fff" ${st}/>`;
+        break;
+      case "car":
+        h += R(x0, y0, W, D, d.c || "#7a8ca5", 0.35) + R(x0 + 0.12, y0 + D * 0.3, W - 0.24, D * 0.4, "rgba(255,255,255,.28)", 0.15) + R(x0 + 0.16, -y0 - D * 0.3 - 0.1, W - 0.32, 0.3, "#3b4552", 0.08) + R(x0 + 0.16, y0 + D * 0.2, W - 0.32, 0.22, "#3b4552", 0.08);
+        break;
+      case "bike":
+        h = `<circle cx="0" cy="${r3(y0 + 0.3)}" r="0.3" fill="none" ${st}/><circle cx="0" cy="${r3(-y0 - 0.3)}" r="0.3" fill="none" ${st}/><path d="M0 ${r3(y0 + 0.3)}V${r3(-y0 - 0.3)}M${-W / 2} ${r3(y0 + 0.2)}H${W / 2}" ${st}/>`;
+        break;
+      case "mirror":
+        h += R(x0, y0 + D * 0.3, W, D * 0.4, "#d6dde4", 0.01);
+        break;
+      default:
+        h += R(x0, y0, W, D, d.photo ? "#efe9df" : "#ece5d9", 0.04) + R(x0 + 0.04, y0 + 0.04, W - 0.08, D - 0.08, "none", 0.03, 'stroke-opacity=".3"');
+    }
+    return { h, generic: sym === "box" || sym === "custom" };
+  }
+  function planSVG(p, fi, o = {}) {
+    var _a, _b, _c, _d, _e, _f, _g;
+    const st = p.site, k = o.k || 30, fs = (o.fs || 12) / k, f = p.floors[fi] || { rooms: [], furn: [], open: [] };
+    const ns = 'vector-effect="non-scaling-stroke"';
+    const u = o.interactive ? "hbM" : "hb" + ++svgSeq + "_";
+    let h = planDefs(u);
+    h += `<rect x="-2" y="${st.d}" width="${st.w + 4}" height="${st.road}" fill="url(#${u}asph)"/>`;
+    h += `<path d="M-2 ${st.d}H${st.w + 2}M-2 ${st.d + st.road}H${st.w + 2}" stroke="#8b8e96" stroke-width="1" ${ns}/>`;
+    if (+st.road >= 4) h += `<path d="M-2 ${st.d + st.road / 2}H${st.w + 2}" stroke="#a4a7ae" stroke-width="0.8" stroke-dasharray="14 5 2 5" ${ns}/>`;
+    h += `<rect x="0" y="0" width="${st.w}" height="${st.d}" fill="url(#${u}grass)"/>`;
+    const sbk = roadSetback(st);
+    if (sbk) h += `<rect x="0" y="${st.d - sbk}" width="${st.w}" height="${sbk}" fill="url(#${u}sb)"/><text class="t" x="${st.w / 2}" y="${st.d - sbk / 2}" font-size="${fs * 0.8}" fill="#b24a40" text-anchor="middle" dominant-baseline="central">\u30BB\u30C3\u30C8\u30D0\u30C3\u30AF ${fmt(sbk, 2)}m</text>`;
     if (o.grid !== false) {
       let g = "";
       for (let x = 0.91; x < st.w - 1e-6; x += 0.91) g += `M${r3(x)} 0V${st.d}`;
       for (let y = 0.91; y < st.d - 1e-6; y += 0.91) g += `M0 ${r3(y)}H${st.w}`;
-      h += `<path d="${g}" stroke="#e6eadb" stroke-width="1" fill="none" ${ns}/>`;
+      h += `<path d="${g}" stroke="#e3e6eb" stroke-width="0.6" fill="none" ${ns}/>`;
     }
-    h += `<rect x="-2" y="${st.d}" width="${st.w + 4}" height="${st.road}" fill="#e7e6ec"/>`;
-    h += `<text class="t" x="${st.w / 2}" y="${st.d + st.road / 2}" font-size="${fs}" fill="#6f6f6a" text-anchor="middle" dominant-baseline="central">\u524D\u9762\u9053\u8DEF \u5E45\u54E1 ${st.road}m\uFF08${esc(st.roadDir)}\uFF09</text>`;
+    h += `<rect x="0" y="0" width="${st.w}" height="${st.d}" fill="none" stroke="#b5544a" stroke-width="1.3" stroke-dasharray="10 3 2 3" ${ns}/>`;
+    h += `<text class="t" x="${st.w / 2}" y="${st.d + st.road / 2}" font-size="${fs}" fill="#55565c" text-anchor="middle" dominant-baseline="central" style="paint-order:stroke" stroke="#f0f1f3" stroke-width="${fs * 0.5}">\u524D\u9762\u9053\u8DEF \u5E45\u54E1 ${st.road}m\uFF08${esc(st.roadDir)}\uFF09</text>`;
     const [sx, sy] = southVec(st.roadDir);
     const nx = -sx, ny = -sy;
     const ax = -0.9, ay = -0.9, al = 0.55;
     h += `<g><circle cx="${ax}" cy="${ay}" r="${al}" fill="#fff" stroke="#888" stroke-width="1" ${ns}/><path d="M${ax + nx * al * 0.85} ${ay + ny * al * 0.85}L${ax - ny * al * 0.35} ${ay + nx * al * 0.35}L${ax + ny * al * 0.35} ${ay - nx * al * 0.35}Z" fill="#c0392b"/><text class="t" x="${ax + nx * al * 1.5}" y="${ay + ny * al * 1.5}" font-size="${fs}" font-weight="700" fill="#c0392b" text-anchor="middle" dominant-baseline="central">N</text></g>`;
-    h += `<text class="t" x="${st.w / 2}" y="${-0.35}" font-size="${fs}" fill="#5f7d42" text-anchor="middle" dominant-baseline="central">${fmm(st.w)}</text>`;
-    h += `<text class="t" transform="translate(${st.w + 0.4},${st.d / 2}) rotate(90)" font-size="${fs}" fill="#5f7d42" text-anchor="middle" dominant-baseline="central">${fmm(st.d)}</text>`;
+    h += `<text class="t" x="${st.w / 2}" y="${-0.35}" font-size="${fs}" fill="#8a4a42" text-anchor="middle" dominant-baseline="central">${fmm(st.w)}</text>`;
+    h += `<text class="t" transform="translate(${st.w + 0.4},${st.d / 2}) rotate(90)" font-size="${fs}" fill="#8a4a42" text-anchor="middle" dominant-baseline="central">${fmm(st.d)}</text>`;
     if (o.under !== false && ((_a = f.under) == null ? void 0 : _a.src)) {
-      const u = f.under;
-      h += `<image href="${u.src}" x="${u.x}" y="${u.y}" width="${u.w}" height="${u.w * u.ar}" opacity="${(_b = u.op) != null ? _b : 0.5}" preserveAspectRatio="none" pointer-events="none"/>`;
+      const un = f.under;
+      h += `<image href="${un.src}" x="${un.x}" y="${un.y}" width="${un.w}" height="${un.w * un.ar}" opacity="${(_b = un.op) != null ? _b : 0.5}" preserveAspectRatio="none" pointer-events="none"/>`;
     }
+    const dim = ((_c = f.under) == null ? void 0 : _c.src) && o.under !== false;
+    const inR = f.rooms.filter((r) => !isOut(r));
     if (o.ghost) {
-      const og = p.floors[1 - fi];
-      for (const r of og.rooms) h += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="#9a948a" stroke-dasharray="4 3" stroke-width="1" ${ns} pointer-events="none"/>`;
+      const og = p.floors[fi > 0 ? fi - 1 : 1] || { rooms: [] };
+      for (const r of og.rooms) h += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="#8d877c" stroke-dasharray="4 3" stroke-width="1" ${ns} pointer-events="none"/>`;
     }
-    const selId = (_c = o.sel) == null ? void 0 : _c.id;
-    const dim = ((_d = f.under) == null ? void 0 : _d.src) && o.under !== false;
+    const selId = (_d = o.sel) == null ? void 0 : _d.id;
     for (const r of f.rooms) {
       const t = rt(r.type), on = selId === r.id, out = isOut(r);
-      h += `<g data-id="${r.id}" data-t="room"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${t.c}" fill-opacity="${dim ? 0.55 : 1}" stroke="${on ? "#f5b62a" : out ? "#9a98a8" : "#cfc6b4"}" stroke-width="${on ? 3 : out ? 1.2 : 0.6}" ${ns} ${r.type === "\u5439\u629C" || out ? 'stroke-dasharray="5 4"' : ""}/>`;
-      if (r.type === "\u5439\u629C") h += `<path d="M${r.x} ${r.y}L${r.x + r.w} ${r.y + r.h}M${r.x + r.w} ${r.y}L${r.x} ${r.y + r.h}" stroke="#c9c7d4" stroke-width="1" ${ns}/>`;
+      const pat = r.type === "\u30AC\u30EC\u30FC\u30B8" ? "conc" : FLOOR_FILL[t.f];
+      const fill = r.type === "\u5439\u629C" || !pat ? "#ffffff" : `url(#${u}${pat})`;
+      h += `<g data-id="${r.id}" data-t="room"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${fill}" fill-opacity="${dim ? 0.5 : 1}" stroke="${on ? "#f5b62a" : out ? "#8f8d9c" : "none"}" stroke-width="${on ? 3 : 1.2}" ${ns} ${r.type === "\u5439\u629C" || out ? 'stroke-dasharray="5 4"' : ""}/>`;
+      if (t.f === "tatami") h += `<path d="${tatamiLines(r)}" stroke="#3a3a40" stroke-width="0.014" fill="none"/>`;
+      if (r.type === "\u5439\u629C") h += `<path d="M${r.x} ${r.y}L${r.x + r.w} ${r.y + r.h}M${r.x + r.w} ${r.y}L${r.x} ${r.y + r.h}" stroke="#b9b6c6" stroke-width="1" ${ns}/>`;
       if (r.type === "\u968E\u6BB5") {
         let sp = "";
         const n = Math.max(2, Math.round(Math.max(r.w, r.h) / 0.23));
         const ax2 = r.w >= r.h;
         for (let i = 1; i < n; i++) sp += ax2 ? `M${r3(r.x + r.w * i / n)} ${r.y}V${r.y + r.h}` : `M${r.x} ${r3(r.y + r.h * i / n)}H${r.x + r.w}`;
-        h += `<path d="${sp}" stroke="#bfae92" stroke-width="0.8" ${ns}/>`;
+        h += `<path d="${sp}" stroke="#3a3a40" stroke-width="0.012"/>`;
+        const up = (((_e = p.floors[fi + 1]) == null ? void 0 : _e.rooms) || []).some((x) => x.type === "\u968E\u6BB5"), m = 0.2;
+        const [x1, y1, x2, y2] = ax2 ? [r.x + m, r.y + r.h / 2, r.x + r.w - m, r.y + r.h / 2] : [r.x + r.w / 2, r.y + r.h - m, r.x + r.w / 2, r.y + m];
+        const ah = 0.16, ux = ax2 ? 1 : 0, uy = ax2 ? 0 : -1;
+        h += `<path d="M${x1} ${y1}L${x2} ${y2}M${x2 - ux * ah - uy * ah * 0.6} ${y2 - uy * ah + ux * ah * 0.6}L${x2} ${y2}L${x2 - ux * ah + uy * ah * 0.6} ${y2 - uy * ah - ux * ah * 0.6}" stroke="#1b1b1f" stroke-width="0.018" fill="none"/>`;
+        h += `<circle cx="${x1}" cy="${y1}" r="0.05" fill="#1b1b1f"/><text class="t" x="${x1 + (ax2 ? 0.05 : 0.18)}" y="${y1 + (ax2 ? -0.2 : 0)}" font-size="${fs * 0.65}" fill="#1b1b1f" font-weight="700" dominant-baseline="central">${up ? "UP" : "DN"}</text>`;
       }
       h += `</g>`;
     }
-    const segs = wallSegs(f.rooms.filter((r) => !isOut(r)));
+    const segs = wallSegs(inR), outer = outerSegs(inR);
     let wp = "";
-    for (const s of segs) wp += s.dir === "h" ? `M${r3(s.s)} ${s.c}H${r3(s.e)}` : `M${s.c} ${r3(s.s)}V${r3(s.e)}`;
-    h += `<path d="${wp}" stroke="#1d1d22" stroke-width="${WT + 0.02}" stroke-linecap="square" fill="none" pointer-events="none"/>`;
+    for (const s2 of segs) wp += s2.dir === "h" ? `M${r3(s2.s)} ${s2.c}H${r3(s2.e)}` : `M${s2.c} ${r3(s2.s)}V${r3(s2.e)}`;
+    h += `<path d="${wp}" stroke="#1b1b1f" stroke-width="0.11" stroke-linecap="square" fill="none" pointer-events="none"/><path d="${wp}" stroke="url(#${u}wh)" stroke-width="0.08" stroke-linecap="square" fill="none" pointer-events="none"/>`;
+    let op2 = "";
+    for (const s2 of outer) op2 += s2.dir === "h" ? `M${r3(s2.s)} ${s2.c}H${r3(s2.e)}` : `M${s2.c} ${r3(s2.s)}V${r3(s2.e)}`;
+    h += `<path d="${op2}" stroke="#1b1b1f" stroke-width="0.17" stroke-linecap="square" fill="none" pointer-events="none"/><path d="${op2}" stroke="url(#${u}wh)" stroke-width="0.135" stroke-linecap="square" fill="none" pointer-events="none"/>`;
+    const posts = /* @__PURE__ */ new Map();
+    for (const s2 of segs) for (const v of [s2.s, s2.e]) {
+      const [x, y] = s2.dir === "h" ? [v, s2.c] : [s2.c, v];
+      posts.set(`${r3(x)},${r3(y)}`, [x, y]);
+    }
+    h += `<g fill="#ffffff" stroke="#1b1b1f" stroke-width="0.014" pointer-events="none">${[...posts.values()].map(([x, y]) => `<rect x="${r3(x - 0.07)}" y="${r3(y - 0.07)}" width="0.14" height="0.14"/><path d="M${r3(x - 0.07)} ${r3(y - 0.07)}l0.14 0.14m0 -0.14l-0.14 0.14"/>`).join("")}</g>`;
+    const bR = inR.filter(isBuild);
+    if (bR.length && o.dims !== false) {
+      const X0 = Math.min(...bR.map((r) => r.x)), X1 = Math.max(...bR.map((r) => r.x + r.w)), Y0 = Math.min(...bR.map((r) => r.y)), Y1 = Math.max(...bR.map((r) => r.y + r.h));
+      const xs = [...new Set(bR.flatMap((r) => [r3(r.x), r3(r.x + r.w)]))].sort((a2, b2) => a2 - b2);
+      const ys = [...new Set(bR.flatMap((r) => [r3(r.y), r3(r.y + r.h)]))].sort((a2, b2) => a2 - b2);
+      const fsz = fs * 0.62, gap = Math.max(0.35, fs * 1.6), tk = 0.07;
+      let dl = "", dt = "";
+      const fits = (L, t) => L * k > t.length * fsz * k * 0.62 + 4;
+      const chainH = (arr, y) => {
+        dl += `M${arr[0]} ${y}H${arr[arr.length - 1]}`;
+        arr.forEach((x) => {
+          dl += `M${x - tk} ${y + tk}L${x + tk} ${y - tk}M${x} ${y + gap * 0.35}V${y - tk}`;
+        });
+        for (let i = 0; i < arr.length - 1; i++) {
+          const L = arr[i + 1] - arr[i], t = fmm(L);
+          if (fits(L, t)) dt += `<text class="t" x="${(arr[i] + arr[i + 1]) / 2}" y="${y - fsz * 0.65}" font-size="${fsz}" fill="#26262b" text-anchor="middle" dominant-baseline="central">${t}</text>`;
+        }
+      };
+      const chainV = (arr, x) => {
+        dl += `M${x} ${arr[0]}V${arr[arr.length - 1]}`;
+        arr.forEach((y) => {
+          dl += `M${x - tk} ${y + tk}L${x + tk} ${y - tk}M${x + gap * 0.35} ${y}H${x - tk}`;
+        });
+        for (let i = 0; i < arr.length - 1; i++) {
+          const L = arr[i + 1] - arr[i], t = fmm(L);
+          if (fits(L, t)) dt += `<text class="t" transform="translate(${x - fsz * 0.65},${(arr[i] + arr[i + 1]) / 2}) rotate(-90)" font-size="${fsz}" fill="#26262b" text-anchor="middle" dominant-baseline="central">${t}</text>`;
+        }
+      };
+      const gx = Math.min(gap, Math.max(0.2, X0 / 2.4)), gy = Math.min(gap, Math.max(0.2, Y0 / 2.4));
+      chainH(xs, Y0 - gy);
+      chainV(ys, X0 - gx);
+      if (xs.length > 2) chainH([r3(X0), r3(X1)], Y0 - gy * 2);
+      if (ys.length > 2) chainV([r3(Y0), r3(Y1)], X0 - gx * 2);
+      h += `<path d="${dl}" stroke="#3c3c44" stroke-width="0.8" fill="none" ${ns} pointer-events="none"/><g pointer-events="none">${dt}</g>`;
+    }
     if (o.interactive) wallPieces(f).forEach((w, i) => {
       const a = w.s + 0.08, b = w.e - 0.08;
       if (b <= a) return;
       h += w.dir === "h" ? `<line data-id="w${i}" data-t="wall" data-i="${i}" x1="${a}" y1="${w.c}" x2="${b}" y2="${w.c}" stroke="transparent" stroke-width="22" ${ns}/>` : `<line data-id="w${i}" data-t="wall" data-i="${i}" x1="${w.c}" y1="${a}" x2="${w.c}" y2="${b}" stroke="transparent" stroke-width="22" ${ns}/>`;
     });
-    if (((_e = o.sel) == null ? void 0 : _e.t) === "wall" && o.interactive) {
+    if (((_f = o.sel) == null ? void 0 : _f.t) === "wall" && o.interactive) {
       const w = o.sel.w, hz = w.dir === "h", m = (w.s + w.e) / 2;
-      h += hz ? `<line x1="${w.s}" y1="${w.c}" x2="${w.e}" y2="${w.c}" stroke="#f5b62a" stroke-width="${WT + 0.06}" pointer-events="none"/>` : `<line x1="${w.c}" y1="${w.s}" x2="${w.c}" y2="${w.e}" stroke="#f5b62a" stroke-width="${WT + 0.06}" pointer-events="none"/>`;
+      h += hz ? `<line x1="${w.s}" y1="${w.c}" x2="${w.e}" y2="${w.c}" stroke="#f5b62a" stroke-width="0.2" pointer-events="none"/>` : `<line x1="${w.c}" y1="${w.s}" x2="${w.c}" y2="${w.e}" stroke="#f5b62a" stroke-width="0.2" pointer-events="none"/>`;
       const gx = hz ? m : w.c, gy = hz ? w.c : m, R2 = 15 / k;
       h += `<circle cx="${gx}" cy="${gy}" r="${R2}" fill="#1d1d22" stroke="#fff" stroke-width="2" ${ns} pointer-events="none"/>`;
       h += `<text class="t" x="${gx}" y="${gy}" font-size="${R2 * 1.3}" fill="#fff" font-weight="800" text-anchor="middle" dominant-baseline="central" ${hz ? "" : `transform="rotate(90 ${gx} ${gy})"`}>\u21D5</text>`;
     }
     for (const op of f.open) {
       const d = odim(op), w = d.w, on = selId === op.id, s = op.flip ? -1 : 1;
-      const col = on ? "#e09a00" : "#55555f";
+      const col = on ? "#e09a00" : "#3d3d45", T2 = 0.17;
       h += `<g data-id="${op.id}" data-t="open" transform="translate(${op.x},${op.y}) rotate(${op.rot || 0})">`;
-      h += `<rect x="${-w / 2}" y="${-WT / 2 - 0.03}" width="${w}" height="${WT + 0.06}" fill="#ffffff"/>`;
+      h += `<rect x="${-w / 2}" y="${-T2 / 2}" width="${w}" height="${T2}" fill="${on ? "#fff4d6" : "#ffffff"}"/>`;
+      h += `<path d="M${-w / 2} ${-T2 / 2}V${T2 / 2}M${w / 2} ${-T2 / 2}V${T2 / 2}" stroke="#2a2a30" stroke-width="0.03"/>`;
       if (d.t === "win") {
-        h += `<rect x="${-w / 2}" y="${-WT / 2}" width="${w}" height="${WT}" fill="#ffffff" stroke="${on ? col : "#8a8a96"}" stroke-width="${on ? 2.5 : 1}" ${ns}/>`;
-        h += `<path d="M${-w / 2} 0H${w / 2}" stroke="#8a8a96" stroke-width="1" ${ns}/>`;
-        if (op.kind === "tall_window") h += `<path d="M${-w / 2} ${WT / 2 + 0.07}H${w / 2}" stroke="#8a8a96" stroke-width="1" stroke-dasharray="3 2" ${ns}/>`;
+        h += `<path d="M${-w / 2} ${-T2 / 2}H${w / 2}M${-w / 2} ${T2 / 2}H${w / 2}" stroke="#1b1b1f" stroke-width="0.012"/>`;
+        if (op.kind === "small_window") h += `<path d="M${-w / 2} 0H${w / 2}" stroke="${on ? col : "#1b1b1f"}" stroke-width="0.02"/>`;
+        else h += `<path d="M${-w / 2} -0.025H${w * 0.06}M${-w * 0.06} 0.025H${w / 2}" stroke="${on ? col : "#1b1b1f"}" stroke-width="0.02"/>`;
+        if (op.kind === "tall_window") h += `<path d="M${-w / 2} ${T2 / 2 + 0.07}H${w / 2}" stroke="#9a9aa4" stroke-width="1" stroke-dasharray="3 2" ${ns}/>`;
       } else if (d.t === "slide") {
-        h += `<path d="M${-w / 2} ${-0.025}H${w * 0.15}M${-w * 0.15} ${0.025}H${w / 2}" stroke="${col}" stroke-width="${on ? 2.5 : 1.5}" ${ns}/>`;
-        h += `<rect x="${-w / 2}" y="${-WT / 2}" width="${w}" height="${WT}" fill="transparent"/>`;
+        h += `<rect x="${-w / 2}" y="-0.045" width="${w * 0.55}" height="0.035" fill="#ffffff" stroke="${col}" stroke-width="${on ? 2 : 0.9}" ${ns}/><rect x="${-w * 0.05}" y="0.01" width="${w * 0.55}" height="0.035" fill="#ffffff" stroke="${col}" stroke-width="${on ? 2 : 0.9}" ${ns}/>`;
       } else {
-        h += `<path d="M${-w / 2} 0L${-w / 2} ${s * w}M${w / 2} 0A${w} ${w} 0 0 ${s > 0 ? 1 : 0} ${-w / 2} ${s * w}" fill="none" stroke="${col}" stroke-width="${on ? 2.5 : 1}" ${ns}/>`;
-        h += `<path d="M${-w / 2} 0L${w / 2} 0L${-w / 2} ${s * w}Z" fill="${on ? "rgba(245,182,42,.15)" : "rgba(0,0,0,.015)"}"/>`;
+        const lt = op.kind === "entrance" ? 0.06 : 0.04;
+        h += `<path d="M${-w / 2} 0L${w / 2} 0L${-w / 2} ${s * w}Z" fill="${on ? "rgba(245,182,42,.15)" : "none"}"/>`;
+        h += `<path d="M${w / 2} 0A${w} ${w} 0 0 ${s > 0 ? 1 : 0} ${-w / 2} ${s * w}" fill="none" stroke="${col}" stroke-width="${on ? 2 : 0.7}" ${ns}/>`;
+        h += `<rect x="${-w / 2 - lt / 2}" y="${s > 0 ? 0 : -w}" width="${lt}" height="${w}" fill="${op.kind === "entrance" ? "#d8d8dc" : "#ffffff"}" stroke="${col}" stroke-width="${on ? 2 : 0.9}" ${ns}/>`;
       }
       h += `</g>`;
     }
     const bad = o.interactive ? furnIssues(p, fi) : {};
     if (o.furn !== false) for (const it of f.furn) {
       const d = fdim(it), on = selId === it.id, ng = bad[it.id];
-      const lab = Math.min(d.w, d.d) * k > 24;
-      h += `<g data-id="${it.id}" data-t="furn" transform="translate(${it.x},${it.y}) rotate(${it.rot || 0})">`;
-      h += `<rect x="${-d.w / 2}" y="${-d.d / 2}" width="${d.w}" height="${d.d}" rx="${Math.min(0.06, Math.min(d.w, d.d) * 0.1)}" fill="${ng ? "url(#hatch)" : "#ffffff"}" stroke="${ng ? "#d63c34" : on ? "#f5b62a" : "#55555f"}" stroke-width="${on ? 3 : ng ? 2 : 1.2}" ${ns}/>`;
-      if (["sofa", "bed", "tv", "toilet", "car", "kitchen", "dining"].includes(d.s) || d.inv) h += `<path d="M${-d.w * 0.3} ${d.d / 2 - Math.min(0.08, d.d * 0.15)}H${d.w * 0.3}" stroke="#55555f" stroke-width="1.6" ${ns}/>`;
+      const { h: sy2, generic } = furnSym(it, d);
+      h += `<g data-id="${it.id}" data-t="furn" transform="translate(${it.x},${it.y}) rotate(${it.rot || 0})">${sy2}`;
+      h += `<rect x="${-d.w / 2}" y="${-d.d / 2}" width="${d.w}" height="${d.d}" rx="0.03" fill="${ng ? "url(#hatch)" : "transparent"}" fill-opacity="${ng ? 0.75 : 1}" stroke="${ng ? "#d63c34" : on ? "#f5b62a" : "none"}" stroke-width="${on ? 3 : 2}" ${ns}/>`;
       h += `</g>`;
+      const lab = generic && Math.min(d.w, d.d) * k > 24;
       if (lab) {
         const bx = fbox(it);
         const ff = Math.min(fs * 0.72, bx.w * 0.88 / Math.max(1, [...d.n].length));
-        if (ff > fs * 0.38) h += `<text class="t" x="${it.x}" y="${it.y}" font-size="${ff}" font-weight="600" fill="#55555f" text-anchor="middle" dominant-baseline="central">${esc(d.n)}</text>`;
+        if (ff > fs * 0.38) h += `<text class="t" x="${it.x}" y="${it.y}" font-size="${ff}" font-weight="600" fill="#55555f" text-anchor="middle" dominant-baseline="central" pointer-events="none">${esc(d.n)}</text>`;
       }
     }
     const blocks = (o.furn !== false ? f.furn.map(fbox) : []).concat(f.open.map(swingBox).filter(Boolean));
@@ -1744,7 +1936,7 @@
         if (!best || score < best.score) best = { cx: cx2, cy: cy2, score };
       }
       const { cx, cy } = best;
-      h += `<rect x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx="${Math.min(bh / 2, fs * 0.55)}" fill="#ffffff" stroke="#d9d6e2" stroke-width="1" ${ns} pointer-events="none"/>`;
+      h += `<rect x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx="${Math.min(bh / 2, fs * 0.55)}" fill="#ffffff" fill-opacity=".92" pointer-events="none"/>`;
       if (two) {
         const top = cy - bh / 2 + fN * 0.38;
         h += `<text class="t" x="${cx}" y="${top + fN / 2}" font-size="${fN}" font-weight="800" fill="#16161a" text-anchor="middle" dominant-baseline="central">${esc(nm)}</text>`;
@@ -1752,7 +1944,7 @@
       } else h += `<text class="t" x="${cx}" y="${cy}" font-size="${fN}" font-weight="700" fill="#16161a" text-anchor="middle" dominant-baseline="central">${esc(nm)}</text>`;
     }
     if (o.sel && o.interactive) {
-      const it = (_f = f[{ room: "rooms", furn: "furn", open: "open" }[o.sel.t]]) == null ? void 0 : _f.find((x) => x.id === o.sel.id);
+      const it = (_g = f[{ room: "rooms", furn: "furn", open: "open" }[o.sel.t]]) == null ? void 0 : _g.find((x) => x.id === o.sel.id);
       if (it && o.sel.t === "room") {
         const hs = 18 / k;
         h += `<text class="t" x="${it.x + it.w / 2}" y="${it.y - fs * 0.9}" font-size="${fs * 0.95}" font-weight="800" fill="#b07800" text-anchor="middle" dominant-baseline="central">${fmm(it.w)}</text>`;
@@ -2213,14 +2405,14 @@
       <div class="row2"><div><label>\u5DE6\u304B\u3089\u306E\u4F4D\u7F6E (mm)</label><input type="number" inputmode="numeric" step="455" data-f="x" data-mm value="${mm(o.x)}"></div><div><label>\u4E0A\u304B\u3089\u306E\u4F4D\u7F6E (mm)</label><input type="number" inputmode="numeric" step="455" data-f="y" data-mm value="${mm(o.y)}"></div></div>
       <div class="info">${fmt(area, 2)}\u33A1 \u30FB ${fmt(area / JO)}\u5E16 \u30FB ${fmt(area / TSUBO, 2)}\u576A${isFloor(o) ? "" : "\uFF08\u5EF6\u5E8A\u9762\u7A4D\u306B\u5165\u308A\u307E\u305B\u3093\uFF09"}</div>
       <div class="sub">\u6577\u5730\u306E\u7AEF\u307E\u3067\uFF1A\u5DE6 ${fmt(o.x, 2)}m \uFF0F \u4E0A ${fmt(o.y, 2)}m \uFF0F \u53F3 ${fmt(st.w - o.x - o.w, 2)}m \uFF0F \u9053\u8DEF\u5074 ${fmt(st.d - o.y - o.h, 2)}m</div>
-      <div class="btns"><button class="btn" data-a="dup">\u8907\u88FD</button><button class="btn" data-a="copy">${cur ? "1F" : "2F"}\u306B\u3082\u30B3\u30D4\u30FC</button><button class="btn" data-a="move">${cur ? "1F" : "2F"}\u3078\u79FB\u3059</button><button class="btn danger" data-a="del">\u524A\u9664</button></div>
+      <div class="btns"><button class="btn" data-a="dup">\u8907\u88FD</button>${otherFloors().map((i) => `<button class="btn" data-a="copy" data-to="${i}">${i + 1}F\u306B\u3082\u30B3\u30D4\u30FC</button>`).join("")}${otherFloors().map((i) => `<button class="btn" data-a="move" data-to="${i}">${i + 1}F\u3078\u79FB\u3059</button>`).join("")}<button class="btn danger" data-a="del">\u524A\u9664</button></div>
       ${isFloor(o) && !["\u5ECA\u4E0B", "\u30DB\u30FC\u30EB", "\u968E\u6BB5", "\u5439\u629C"].includes(o.type) ? `<div class="btns"><button class="btn" id="aiFurnRoom">\u{1F916} \u3053\u306E\u90E8\u5C4B\u306BAI\u3067\u5BB6\u5177\u3092\u7F6E\u304F</button><button class="btn" id="walkRoom">\u{1F6B6} \u3053\u306E\u90E8\u5C4B\u30923D\u3067\u6B69\u304F</button></div>` : ""}`;
     } else if (sel.t === "furn") {
       const d = fdim(o);
       box.innerHTML = `
       <div class="row2"><div><label>\u540D\u524D</label><input data-f="name" value="${esc(d.n)}"></div><div><label>\u7A2E\u985E</label><input value="${esc(((_a = fdef(o.kind)) == null ? void 0 : _a.n) || "")}" disabled></div></div>
       <div class="row3"><div><label>\u5E45 (mm)</label><input type="number" inputmode="numeric" data-f="w" data-mm value="${mm(d.w)}"></div><div><label>\u5965\u884C (mm)</label><input type="number" inputmode="numeric" data-f="d" data-mm value="${mm(d.d)}"></div><div><label>\u9AD8\u3055 (mm)</label><input type="number" inputmode="numeric" data-f="h" data-mm value="${mm(d.h)}"></div></div>
-      <div class="btns"><button class="btn pri" data-a="rot">\u21BB 90\xB0\u56DE\u8EE2</button><button class="btn" data-a="dup">\u8907\u88FD</button><button class="btn" data-a="move">${cur ? "1F" : "2F"}\u3078\u79FB\u3059</button><button class="btn danger" data-a="del">\u524A\u9664</button></div>
+      <div class="btns"><button class="btn pri" data-a="rot">\u21BB 90\xB0\u56DE\u8EE2</button><button class="btn" data-a="dup">\u8907\u88FD</button>${otherFloors().map((i) => `<button class="btn" data-a="move" data-to="${i}">${i + 1}F\u3078\u79FB\u3059</button>`).join("")}<button class="btn danger" data-a="del">\u524A\u9664</button></div>
       ${String(o.kind).startsWith("custom:") ? `<p class="hint">\u5199\u771F\u304B\u3089\u4F5C\u3063\u305F\u5BB6\u5177\u3067\u3059\u3002</p><button class="btn danger" id="delCustom">\u3053\u306E\u5BB6\u5177\u3092\u300C\u308F\u304C\u5BB6\u306E\u5BB6\u5177\u300D\u304B\u3089\u6D88\u3059</button>` : ""}`;
     } else {
       const d = odim(o);
@@ -2252,7 +2444,7 @@
         changed();
       };
     });
-    $$("[data-a]", box).forEach((b) => b.onclick = () => selAction(b.dataset.a));
+    $$("[data-a]", box).forEach((b) => b.onclick = () => selAction(b.dataset.a, b.dataset.to != null ? +b.dataset.to : void 0));
     const dc = $("#delCustom", box);
     if (dc) dc.onclick = () => delCustom(o.kind.slice(7));
     const af = $("#aiFurnRoom", box);
@@ -2286,7 +2478,8 @@
     sel = { t: "wall", w: { ...w, c: r3(w.c + d), s: grp.s, e: grp.e } };
     changed();
   }
-  function selAction(a) {
+  var otherFloors = () => P.floors.map((_, i) => i).filter((i) => i !== cur);
+  function selAction(a, to) {
     if ((sel == null ? void 0 : sel.t) === "wall") {
       if (a === "del") removeWall(sel.w);
       return;
@@ -2308,12 +2501,14 @@
       list.push(c);
       sel = { t: sel.t, id: c.id };
     } else if (a === "copy") {
-      P.floors[1 - cur].rooms.push({ ...o, id: uid() });
-      toast(`${cur ? "1F" : "2F"}\u306B\u3082\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F`);
+      const t = to != null ? to : otherFloors()[0];
+      P.floors[t].rooms.push({ ...o, id: uid() });
+      toast(`${t + 1}F\u306B\u3082\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F`);
     } else if (a === "move") {
+      const t = to != null ? to : otherFloors()[0];
       list.splice(list.indexOf(o), 1);
-      P.floors[1 - cur][{ room: "rooms", furn: "furn", open: "open" }[sel.t]].push(o);
-      setFloor(1 - cur);
+      P.floors[t][{ room: "rooms", furn: "furn", open: "open" }[sel.t]].push(o);
+      setFloor(t);
       sel = { t: sel.t, id: o.id };
     } else if (a === "rot") o.rot = ((o.rot || 0) + 90) % 360;
     else if (a === "flip") o.flip = !o.flip;
@@ -2430,6 +2625,8 @@
   function changed(save = true) {
     if (save) touch();
     $("#planName").textContent = P.name;
+    if (cur >= P.floors.length) cur = P.floors.length - 1;
+    renderFloorUI();
     renderPlan();
     renderChips();
     renderSel();
@@ -2442,6 +2639,52 @@
     if (view === "set") renderSettings();
     if (view === "items") renderItems();
   }
+  function renderFloorUI() {
+    const n = P.floors.length;
+    $("#floorSeg").innerHTML = P.floors.map((_, i) => `<button data-f="${i}" class="${i === cur ? "on" : ""}">${i + 1}F</button>`).join("") + (n < 3 ? `<button data-f="add" title="${n + 1}\u968E\u3092\u8DB3\u3059">\uFF0B</button>` : "");
+    if (o3.levels > n) o3.levels = n;
+    $("#lvSeg").innerHTML = P.floors.map((_, i) => `<button data-l="${i + 1}" class="${o3.levels === i + 1 ? "on" : ""}">${i === 0 ? "1F" : `${i + 1}F\u307E\u3067`}</button>`).join("");
+    $("#wFloor").innerHTML = P.floors.map((_, i) => `<button data-wf="${i}">${i + 1}F</button>`).join("");
+    $("#mDelFloor").classList.toggle("hidden", n < 3);
+  }
+  $("#mLand").onclick = () => {
+    closeMenu();
+    openLand();
+  };
+  $("#floorSeg").onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.f !== "add") return setFloor(+b.dataset.f);
+    if (P.floors.length >= 3) return;
+    commit();
+    P.floors.push({ rooms: [], furn: [], open: [] });
+    cur = P.floors.length - 1;
+    changed();
+    toast(`${cur + 1}\u968E\u3092\u8DB3\u3057\u307E\u3057\u305F\u3002\u968E\u6BB5\u306F\u4E0B\u306E\u968E\u304B\u3089\u30B3\u30D4\u30FC\u3067\u304D\u307E\u3059`);
+  };
+  $("#mDelFloor").onclick = () => {
+    closeMenu();
+    const top = P.floors[P.floors.length - 1];
+    const n = top.rooms.length + top.furn.length + top.open.length;
+    if (n && !confirm(`${P.floors.length}F\u306E\u90E8\u5C4B\u30FB\u5BB6\u5177\u30FB\u7A93\uFF08${n}\u500B\uFF09\u3082\u6D88\u3048\u307E\u3059\u3002\u3088\u308D\u3057\u3044\u3067\u3059\u304B\uFF1F\uFF08\u21B6\u3067\u623B\u305B\u307E\u3059\uFF09`)) return;
+    commit();
+    P.floors.pop();
+    changed();
+    toast("3F\u3092\u306A\u304F\u3057\u307E\u3057\u305F");
+  };
+  $("#lvSeg").onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    o3.levels = +b.dataset.l;
+    $$("#lvSeg button").forEach((x) => x.classList.toggle("on", x === b));
+    V3 == null ? void 0 : V3.build(o3);
+  };
+  $("#wFloor").onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b || !V3) return;
+    V3.walkFloor(+b.dataset.wf);
+    updWalkFloor(+b.dataset.wf);
+  };
   function setFloor(f) {
     cur = f;
     sel = null;
@@ -2459,7 +2702,7 @@
     closeMenu();
   }
   var V3 = null;
-  var o3 = { levels: 2, walls: "full", labels: true, roof: false };
+  var o3 = { levels: 3, walls: "full", labels: true, roof: false };
   function show3d() {
     if (!V3) {
       V3 = create3D($("#three"), { getPlan: () => P });
@@ -2504,11 +2747,6 @@
   }
   $("#season").onchange = updSun;
   $("#hour").oninput = updSun;
-  $$("#lvSeg button").forEach((b) => b.onclick = () => {
-    o3.levels = +b.dataset.l;
-    $$("#lvSeg button").forEach((x) => x.classList.toggle("on", x === b));
-    V3 == null ? void 0 : V3.build(o3);
-  });
   $$("#wallSeg button").forEach((b) => b.onclick = () => {
     o3.walls = b.dataset.w;
     $$("#wallSeg button").forEach((x) => x.classList.toggle("on", x === b));
@@ -2538,9 +2776,9 @@
   function startWalk(fi, id) {
     walkSaved = { ...o3 };
     o3.walls = "full";
-    o3.levels = 2;
+    o3.levels = P.floors.length;
     $$("#wallSeg button").forEach((x) => x.classList.toggle("on", x.dataset.w === "full"));
-    $$("#lvSeg button").forEach((x) => x.classList.toggle("on", x.dataset.l === "2"));
+    $$("#lvSeg button").forEach((x) => x.classList.toggle("on", +x.dataset.l === o3.levels));
     if (!V3.walk(fi, id)) return toast("\u3053\u306E\u968E\u306B\u90E8\u5C4B\u304C\u3042\u308A\u307E\u305B\u3093");
     V3.build(o3);
     $("#walkui").classList.remove("hidden");
@@ -2582,10 +2820,6 @@
     startWalk(fi, r.id);
   });
   $("#ovBtn").onclick = () => V3 && (V3.mode === "walk" ? exitWalk() : (V3.overview(), V3.build(o3)));
-  $$("#wFloor button").forEach((b) => b.onclick = () => {
-    V3.walkFloor(+b.dataset.wf);
-    updWalkFloor(+b.dataset.wf);
-  });
   $$("#wEye button").forEach((b) => b.onclick = () => {
     V3.setEye(+b.dataset.eh);
     $$("#wEye button").forEach((x) => x.classList.toggle("on", x === b));
@@ -2691,6 +2925,7 @@
     }
   });
   function renderNums() {
+    var _a, _b, _c;
     const s = stats(), st = P.site, L = limitState(s);
     const bar = (v, lim) => {
       const r = v / lim * 100;
@@ -2706,8 +2941,13 @@
       return `<tr><td>${esc(name)}</td><td>${fmt(pr, 0)}\u4E07</td><td>${fmt(body, 0)}\u4E07</td><td>${fmt(bodyC, 0)}\u4E07</td><td><b>${fmt(body * (1 + pct / 100), 0)}\u4E07</b></td></tr>`;
     };
     const rooms = (fi) => P.floors[fi].rooms.map((r) => `<tr><td>${esc(r.name)}${isFloor(r) ? "" : ' <span class="sub">(\u5EF6\u5E8A\u5916)</span>'}</td><td>${fmm(r.w)}\xD7${fmm(r.h)}</td><td>${fmt(r.w * r.h, 2)}</td><td>${fmt(r.w * r.h / JO)}</td></tr>`).join("");
-    const perim1 = s.per[0].perim, perim2 = s.per[1].perim;
+    const lc = landCosts(st), bodyPr = +((_a = makers[0]) == null ? void 0 : _a.price) || +st.tsubo || 0, bodyAll = s.tsubo * bodyPr * (1 + pct / 100);
     $("#nums").innerHTML = `
+  <div class="card landcard"><div class="lh"><h3>\u{1F3DE} \u571F\u5730${st.landName ? `\u300C${esc(st.landName)}\u300D` : ""}</h3><button class="btn pri" id="openLand">\u571F\u5730\u306E\u60C5\u5831\u3092\u5165\u308C\u308B</button></div>
+    <div class="sub">${esc(st.address || "\u4F4F\u6240\u672A\u5165\u529B")}\u30FB${esc(st.zone || "")}\u30FB${st.roadDir}\u9053\u8DEF ${st.road}m${st.fire && st.fire !== "\u306A\u3057" ? `\u30FB${esc(st.fire)}` : ""}${roadSetback(st) ? `\u30FB\u30BB\u30C3\u30C8\u30D0\u30C3\u30AF ${fmt(roadSetback(st), 2)}m` : ""}</div>
+    ${((_b = st.photos) == null ? void 0 : _b.length) ? `<div class="thumbs">${st.photos.map((x) => `<img src="${x}" alt="">`).join("")}</div>` : ""}
+    ${lc.sum ? `<table class="t" style="margin-top:8px"><tr><td>\u571F\u5730</td><td>${fmt(lc.price, 0)}\u4E07</td></tr>${lc.fee ? `<tr><td>\u4EF2\u4ECB\u30FB\u767B\u8A18\u306A\u3069</td><td>${fmt(lc.fee, 0)}\u4E07</td></tr>` : ""}${lc.ground ? `<tr><td>\u5730\u76E4\u6539\u826F</td><td>${fmt(lc.ground, 0)}\u4E07</td></tr>` : ""}${lc.infra ? `<tr><td>\u5F15\u8FBC\u307F\u30FB\u89E3\u4F53\u306A\u3069</td><td>${fmt(lc.infra, 0)}\u4E07</td></tr>` : ""}${lc.ext ? `<tr><td>\u5916\u69CB</td><td>${fmt(lc.ext, 0)}\u4E07</td></tr>` : ""}<tr><td>\u5EFA\u7269\uFF08${esc(((_c = makers[0]) == null ? void 0 : _c.name) || "\u76EE\u5B89")}\u30FB\u4ED8\u5E2F+${pct}%\u8FBC\u307F\uFF09</td><td>${fmt(bodyAll, 0)}\u4E07</td></tr><tr><th>\u7DCF\u984D\u306E\u76EE\u5B89</th><th>${fmt(lc.sum + bodyAll, 0)}\u4E07\u5186</th></tr></table>` : `<p class="hint">\u571F\u5730\u306E\u4FA1\u683C\u3092\u5165\u308C\u308B\u3068\u3001\u5EFA\u7269\u3068\u5408\u308F\u305B\u305F\u7DCF\u984D\u304C\u3053\u3053\u306B\u51FA\u307E\u3059\u3002</p>`}
+    ${st.landAI ? landAIHtml(st.landAI) : ""}</div>
   <div class="grid2">
     <div class="card"><h3>\u5EFA\u853D\u7387\uFF08\u5EFA\u7269\u3092\u771F\u4E0A\u304B\u3089\u898B\u305F\u5E83\u3055\uFF09</h3>
       <div class="big-n">${fmt(s.kr)}%<small>/ \u4E0A\u9650 ${s.kl}%${st.corner ? "\uFF08\u89D2\u5730\u7DE9\u548C\u8FBC\u307F\uFF09" : ""}</small></div>${bar(s.kr, s.kl)}
@@ -2725,20 +2965,20 @@
   <div class="card"><h3>\u9762\u7A4D</h3>
     <div class="big-n">${fmt(s.total, 2)}\u33A1<small>${fmt(s.tsubo, 2)}\u576A \u30FB ${fmt(s.total / JO, 1)}\u5E16</small></div>
     <div class="kv"><span>\u6577\u5730\u9762\u7A4D</span><span>${fmt(s.site, 2)}\u33A1\uFF08${fmt(s.site / TSUBO, 2)}\u576A\uFF09${+st.area > 0 ? "\u30FB\u767B\u8A18\u306E\u5024" : `\u30FB${st.w}m\xD7${st.d}m`}</span></div>
-    <div class="kv"><span>1F \u5E8A\u9762\u7A4D</span><span>${fmt(s.fa[0], 2)}\u33A1\uFF08${fmt(s.fa[0] / TSUBO, 2)}\u576A\uFF09</span></div>
-    <div class="kv"><span>2F \u5E8A\u9762\u7A4D</span><span>${fmt(s.fa[1], 2)}\u33A1\uFF08${fmt(s.fa[1] / TSUBO, 2)}\u576A\uFF09</span></div>
+    ${s.fa.map((a, i) => `<div class="kv"><span>${i + 1}F \u5E8A\u9762\u7A4D</span><span>${fmt(a, 2)}\u33A1\uFF08${fmt(a / TSUBO, 2)}\u576A\uFF09</span></div>`).join("")}
     <div class="kv"><span>\u5439\u629C\u30FB\u30D0\u30EB\u30B3\u30CB\u30FC\u30FB\u30DD\u30FC\u30C1\u306A\u3069\uFF08\u5EF6\u5E8A\u5916\uFF09</span><span>${fmt(extraArea, 2)}\u33A1</span></div>
     <div class="kv"><span>\u65BD\u5DE5\u5E8A\u9762\u7A4D\u306E\u76EE\u5B89\uFF08\u5EF6\u5E8A\uFF0B\u5EF6\u5E8A\u5916\uFF09</span><span>${fmt(construct, 2)}\u33A1\uFF08${fmt(construct / TSUBO, 2)}\u576A\uFF09</span></div>
-    <div class="kv"><span>\u5916\u5468\u306E\u9577\u3055 1F / 2F</span><span>${fmt(perim1, 2)}m / ${fmt(perim2, 2)}m</span></div>
-    <div class="kv"><span>\u5916\u58C1\u9762\u7A4D\u306E\u76EE\u5B89</span><span>\u7D04 ${fmt((perim1 + perim2) * 2.9 * 0.85, 0)}\u33A1\uFF08\u7A93\u309215%\u5F15\u3044\u305F\u5024\uFF09</span></div></div>
+    <div class="kv"><span>\u5916\u5468\u306E\u9577\u3055 ${s.per.map((_, i) => `${i + 1}F`).join(" / ")}</span><span>${s.per.map((x) => fmt(x.perim, 2) + "m").join(" / ")}</span></div>
+    <div class="kv"><span>\u5916\u58C1\u9762\u7A4D\u306E\u76EE\u5B89</span><span>\u7D04 ${fmt(s.per.reduce((a, x) => a + x.perim, 0) * 2.9 * 0.85, 0)}\u33A1\uFF08\u7A93\u309215%\u5F15\u3044\u305F\u5024\uFF09</span></div>
+    <div class="kv"><span>\u9AD8\u3055\u306E\u76EE\u5B89\uFF08\u5C4B\u6839\u307E\u3067\uFF09</span><span>\u7D04 ${fmt(eaveH(Math.max(0, s.fa.map((a) => a > 0).lastIndexOf(true))) + 1.6, 1)}m</span></div></div>
   <div class="card"><h3>\u8CBB\u7528\u306E\u76EE\u5B89</h3>
     <table class="t"><tr><th></th><th>\u576A\u5358\u4FA1</th><th>\u5EF6\u5E8A\xD7\u5358\u4FA1</th><th>\u65BD\u5DE5\u5E8A\xD7\u5358\u4FA1</th><th>\u7DCF\u984D\u76EE\u5B89(+${pct}%)</th></tr>
     ${makers.map((m) => priceRow(m.name, +m.price)).join("")}${priceRow("\u76EE\u5B89\uFF08\u8A2D\u5B9A\u306E\u576A\u5358\u4FA1\uFF09", +st.tsubo || 0)}</table>
     <p class="hint">\u576A\u5358\u4FA1\u306F\u4F1A\u793E\u306B\u3088\u3063\u3066\u300C\u5EF6\u5E8A\u300D\u3067\u5272\u308B\u304B\u300C\u65BD\u5DE5\u5E8A\uFF08\u5439\u629C\u30FB\u30D0\u30EB\u30B3\u30CB\u30FC\u8FBC\u307F\uFF09\u300D\u3067\u5272\u308B\u304B\u304C\u9055\u3044\u307E\u3059\u3002\u898B\u7A4D\u3082\u308A\u3068\u6BD4\u3079\u308B\u3068\u304D\u306F\u3001\u3069\u3061\u3089\u306E\u9762\u7A4D\u3067\u5272\u3063\u3066\u3044\u308B\u304B\u3092\u62C5\u5F53\u8005\u306B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u7DCF\u984D\u76EE\u5B89\u306F\u672C\u4F53\u4FA1\u683C\u306B\u3001\u4ED8\u5E2F\u5DE5\u4E8B\u30FB\u8AF8\u8CBB\u7528\u3068\u3057\u3066 ${pct}% \u3092\u8DB3\u3057\u305F\u5024\u3067\u3059\uFF08\u300C\u6577\u5730\u30FB\u6848\u300D\u3067\u5909\u66F4\u3067\u304D\u307E\u3059\uFF09\u3002</p></div>
   <div class="card"><h3>\u90E8\u5C4B\u306E\u4E00\u89A7</h3>
-    <table class="t"><tr><th>1F</th><th>\u5BF8\u6CD5(mm)</th><th>\u33A1</th><th>\u5E16</th></tr>${rooms(0)}</table>
-    <table class="t" style="margin-top:10px"><tr><th>2F</th><th>\u5BF8\u6CD5(mm)</th><th>\u33A1</th><th>\u5E16</th></tr>${rooms(1)}</table>
+    ${P.floors.map((_, i) => `<table class="t" style="margin-top:${i ? 10 : 0}px"><tr><th>${i + 1}F</th><th>\u5BF8\u6CD5(mm)</th><th>\u33A1</th><th>\u5E16</th></tr>${rooms(i)}</table>`).join("")}
     <p class="hint">\u5E16\u6570\u306F 1\u5E16\uFF1D1.62\u33A1\uFF08\u4E0D\u52D5\u7523\u306E\u8868\u793A\u30EB\u30FC\u30EB\uFF09\u3067\u8A08\u7B97\u3002\u9762\u7A4D\u306F\u58C1\u306E\u4E2D\u5FC3\u7DDA\u3067\u6E2C\u3063\u305F\u5024\u3067\u3001\u78BA\u8A8D\u7533\u8ACB\u306E\u9762\u7A4D\u306F\u8A2D\u8A08\u8005\u304C\u6700\u7D42\u7684\u306B\u6C7A\u3081\u307E\u3059\u3002</p></div>`;
+    $("#openLand").onclick = openLand;
   }
   var ckFilter = "all";
   function renderChecks() {
@@ -2922,6 +3162,8 @@
     const s = stats(p), st = p.site;
     return { lot_w_mm: Math.round(st.w * 1e3), lot_d_mm: Math.round(st.d * 1e3), road: `${st.roadDir}\u5074\u30FB\u5E45\u54E1${st.road}m`, kenpei_limit: s.kl, youseki_limit: Math.round(s.yl), max_build_area_m2: +s.maxB.toFixed(2), max_floor_area_m2: +s.maxF.toFixed(2), now_build_area_m2: +s.build.toFixed(2), now_floor_area_m2: +s.total.toFixed(2) };
   }
+  var fvSeg = (np, fiv) => Array.from({ length: Math.max(P.floors.length, np.floors.length) }, (_, i) => `<button data-fv="${i}" class="${fiv === i ? "on" : ""}">${i + 1}F</button>`).join("");
+  var flIdx = (v) => Math.max(0, Math.min(2, (Math.round(+v) || 1) - 1));
   function normType(t) {
     return RT[t] ? t : "\u6D0B\u5BA4";
   }
@@ -2934,7 +3176,11 @@
   }
   function planFromAI(ai, base, { snap, rel }) {
     const p = fixPlan(JSON.parse(JSON.stringify(base)));
-    p.floors = [{ rooms: [], furn: [], open: [], under: base.floors[0].under }, { rooms: [], furn: [], open: [], under: base.floors[1].under }];
+    const nF = Math.max(2, base.floors.length, ...[...ai.rooms || [], ...ai.openings || [], ...ai.furniture || []].map((x) => flIdx(x.floor) + 1));
+    p.floors = Array.from({ length: nF }, (_, i) => {
+      var _a;
+      return { rooms: [], furn: [], open: [], under: (_a = base.floors[i]) == null ? void 0 : _a.under };
+    });
     const rooms = (ai.rooms || []).filter((r) => +r.w > 100 && +r.h > 100);
     let ox = 0, oy = 0, mx = 0, my = 0;
     if (rel && rooms.length) {
@@ -2951,7 +3197,7 @@
     }
     const conv = { x: (v) => r3((+v - mx) / 1e3 + ox), y: (v) => r3((+v - my) / 1e3 + oy) };
     for (const r of rooms) {
-      const fi = +r.floor === 2 ? 1 : 0;
+      const fi = flIdx(r.floor);
       let x0 = conv.x(r.x), y0 = conv.y(r.y), x1 = conv.x(+r.x + +r.w), y1 = conv.y(+r.y + +r.h);
       if (snap) {
         x0 = snapTo(x0, MOD);
@@ -2963,7 +3209,7 @@
       p.floors[fi].rooms.push({ id: uid(), type, name: String(r.name || type).slice(0, 30), x: r3(x0), y: r3(y0), w: r3(x1 - x0), h: r3(y1 - y0) });
     }
     for (const o of ai.openings || []) {
-      const fi = +o.floor === 2 ? 1 : 0;
+      const fi = flIdx(o.floor);
       const it = openFromAI(o, conv);
       const keep = cur;
       cur = fi;
@@ -2973,7 +3219,7 @@
     }
     for (const o of ai.furniture || []) {
       if (!fdef(o.kind) || String(o.kind).startsWith("custom:") && !CUSTOM[o.kind.slice(7)]) continue;
-      const fi = +o.floor === 2 ? 1 : 0;
+      const fi = flIdx(o.floor);
       p.floors[fi].furn.push({ id: uid(), kind: o.kind, x: conv.x(o.x), y: conv.y(o.y), rot: [0, 90, 180, 270].includes(+o.rot) ? +o.rot : 0 });
     }
     return p;
@@ -3140,18 +3386,19 @@
     const tmp = planFromAI({ ...ai, openings: [] }, P, { snap, rel: true });
     const rooms = (ai.rooms || []).filter((r) => +r.w > 100 && +r.h > 100);
     const mx = rooms.length ? Math.min(...rooms.map((r) => +r.x)) : 0, my = rooms.length ? Math.min(...rooms.map((r) => +r.y)) : 0;
-    const allR = [...tmp.floors[0].rooms, ...tmp.floors[1].rooms];
+    const allR = tmp.floors.flatMap((f) => f.rooms);
     const ox = allR.length ? Math.min(...allR.map((r) => r.x)) : 0, oy = allR.length ? Math.min(...allR.map((r) => r.y)) : 0;
     const conv = { x: (v) => r3((+v - mx) / 1e3 + ox), y: (v) => r3((+v - my) / 1e3 + oy) };
     withPlan(tmp, () => {
+      var _a;
       for (const o of ai.openings || []) {
-        const fi = +o.floor === 2 ? 1 : 0;
+        const fi = flIdx(o.floor);
         const it = openFromAI(o, conv);
         const keep = cur;
         cur = fi;
         snapOpening(it, { x: it.x, y: it.y });
         cur = keep;
-        tmp.floors[fi].open.push(it);
+        (_a = tmp.floors[fi]) == null ? void 0 : _a.open.push(it);
       }
     });
     return tmp;
@@ -3174,14 +3421,15 @@
       const tmp = planFromAI({ ...ai, openings: [] }, P, { snap, rel: false });
       const conv = { x: (v) => r3(+v / 1e3), y: (v) => r3(+v / 1e3) };
       withPlan(tmp, () => {
+        var _a;
         for (const o of ai.openings || []) {
-          const fi = +o.floor === 2 ? 1 : 0;
+          const fi = flIdx(o.floor);
           const it = openFromAI(o, conv);
           const keep = cur;
           cur = fi;
           snapOpening(it, { x: it.x, y: it.y });
           cur = keep;
-          tmp.floors[fi].open.push(it);
+          (_a = tmp.floors[fi]) == null ? void 0 : _a.open.push(it);
         }
       });
       return tmp;
@@ -3196,7 +3444,7 @@
       const box = modal(
         opt.title || "\u4ECA\u306E\u9593\u53D6\u308A\u306B\u53CD\u6620\u3057\u305F\u6848",
         `
-      <div class="seg" style="margin-bottom:8px;display:inline-flex"><button data-fv="0" class="${fiv === 0 ? "on" : ""}">1F</button><button data-fv="1" class="${fiv === 1 ? "on" : ""}">2F</button></div>
+      <div class="seg" style="margin-bottom:8px;display:inline-flex">${fvSeg(np, fiv)}</div>
       <div class="minis"><figure>${miniSVG(P, fiv)}<figcaption>\u3044\u307E\u306E\u6848</figcaption></figure><figure>${miniSVG(np, fiv)}<figcaption>${opt.onlyNew ? "AI\u306E\u6848" : "\u53CD\u6620\u5F8C"}</figcaption></figure></div>
       ${La.ng ? `<div class="ck ng"><div class="ic">\u2715</div><div><b>\u53CD\u6620\u5F8C\u306E\u6848\u306F${La.ngY ? "\u5BB9\u7A4D\u7387" : "\u5EFA\u853D\u7387"}\u304C\u30AA\u30FC\u30D0\u30FC\u3057\u307E\u3059</b><p>\u4FDD\u5B58\u3057\u305F\u3042\u3068\u3067\u90E8\u5C4B\u3092\u5C0F\u3055\u304F\u3057\u3066\u304F\u3060\u3055\u3044\u3002</p></div></div>` : ""}
       <table class="t"><tr><th></th><th>\u3044\u307E</th><th>${opt.onlyNew ? "AI\u306E\u6848" : "\u53CD\u6620\u5F8C"}</th><th>\u5DEE</th></tr>
@@ -3550,11 +3798,12 @@
       <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="image/*" capture="environment" class="hidden" data-rd><span class="lic y">\u{1F4F7}</span><span><b>\u9593\u53D6\u308A\u56F3\u3092\u64AE\u308B</b><small>\u7D19\u306E\u56F3\u9762\u3092\u64AE\u5F71\u3002AI\u304C\u90E8\u5C4B\u30FB\u7A93\u30FB\u30C9\u30A2\u3092\u8AAD\u307F\u53D6\u308A\u307E\u3059</small></span><span class="chev">\u203A</span></label>
       <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="image/*" multiple class="hidden" data-rd><span class="lic">\u{1F5BC}</span><span><b>\u5199\u771F\u304B\u3089\u9078\u3076</b><small>\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306E\u56F3\u9762\u3084Instagram\u306E\u30B9\u30AF\u30EA\u30FC\u30F3\u30B7\u30E7\u30C3\u30C8\u306A\u3069</small></span><span class="chev">\u203A</span></label>
       <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="application/pdf,image/*" multiple class="hidden" data-rd><span class="lic">\u{1F4C4}</span><span><b>\u30D5\u30A1\u30A4\u30EB\u304B\u3089\u9078\u3076</b><small>PDF \u3084\u753B\u50CF\u30D5\u30A1\u30A4\u30EB</small></span><span class="chev">\u203A</span></label>
+      <button class="li" data-new="land"><span class="lic">\u{1F3DE}</span><span><b>\u571F\u5730\u306E\u60C5\u5831</b><small>\u4F4F\u6240\u30FB\u4FA1\u683C\u30FB\u6CD5\u898F\u30FB\u9053\u8DEF\u306A\u3069\u3002\u8CC7\u6599\u3092\u64AE\u308B\u3068AI\u304C\u8AAD\u307F\u53D6\u308A\u307E\u3059</small></span><span class="chev">\u203A</span></button>
       <button class="li" data-new="ai"><span class="lic">\u2728</span><span><b>\u8981\u671B\u304B\u3089AI\u3067\u3064\u304F\u308B</b><small>\u5BB6\u65CF\u69CB\u6210\u3084\u5E83\u3055\u3092\u66F8\u304F\u3068\u3001\u6577\u5730\u306B\u5408\u3046\u6848\u3092\u4F5C\u308A\u307E\u3059</small></span><span class="chev">\u203A</span></button>
       <button class="li" data-new="empty"><span class="lic">\uFF0B</span><span><b>\u7A7A\u306E\u6848</b><small>\u540C\u3058\u6577\u5730\u3067\u3001\u90E8\u5C4B\u3092\u81EA\u5206\u3067\u7F6E\u3044\u3066\u3044\u304F</small></span><span class="chev">\u203A</span></button>
       <button class="li" data-new="sample"><span class="lic">\u{1F4D0}</span><span><b>\u30B5\u30F3\u30D7\u30EB\u304B\u3089</b><small>4LDK \u7DCF\u4E8C\u968E\u306E\u30B5\u30F3\u30D7\u30EB\u3092\u5143\u306B\u3059\u308B</small></span><span class="chev">\u203A</span></button>
     </div>
-    <button class="btn big" data-new="set">\u6577\u5730\u30FB\u6848\u30FB\u8CBB\u7528\u306E\u8A2D\u5B9A</button>
+    <button class="btn big" data-new="set">\u6848\u30FB\u8CBB\u7528\u306E\u8A2D\u5B9A</button>
   </div></div>`;
     document.body.appendChild(m);
     const close = () => m.remove();
@@ -3614,7 +3863,322 @@
         setView("plan");
       }
       if (k === "set") setView("set");
+      if (k === "land") openLand();
     });
+  }
+  var LAND_OPT = {
+    chimoku: ["", "\u5B85\u5730", "\u7530", "\u7551", "\u5C71\u6797", "\u96D1\u7A2E\u5730", "\u305D\u306E\u4ED6"],
+    shape: ["", "\u6574\u5F62\u5730\uFF08\u56DB\u89D2\uFF09", "\u65D7\u7AFF\u5730", "\u4E0D\u6574\u5F62\u5730", "\u50BE\u659C\u5730\u30FB\u9AD8\u4F4E\u5DEE\u3042\u308A"],
+    roadType: ["\u516C\u9053", "\u79C1\u9053", "42\u67612\u9805\u9053\u8DEF", "\u4F4D\u7F6E\u6307\u5B9A\u9053\u8DEF", "\u305D\u306E\u4ED6\u30FB\u4E0D\u660E"],
+    fire: ["\u306A\u3057", "\u6CD522\u6761\u533A\u57DF", "\u6E96\u9632\u706B\u5730\u57DF", "\u9632\u706B\u5730\u57DF"],
+    koudo: ["\u306A\u3057", "\u7B2C1\u7A2E\u9AD8\u5EA6\u5730\u533A", "\u7B2C2\u7A2E\u9AD8\u5EA6\u5730\u533A", "\u7B2C3\u7A2E\u9AD8\u5EA6\u5730\u533A", "\u305D\u306E\u4ED6"],
+    water: ["", "\u5F15\u8FBC\u6E08", "\u524D\u9762\u9053\u8DEF\u307E\u3067\uFF08\u5F15\u8FBC\u5DE5\u4E8B\u304C\u5FC5\u8981\uFF09", "\u306A\u3057\u30FB\u4E0D\u660E"],
+    sewer: ["", "\u516C\u5171\u4E0B\u6C34", "\u6D44\u5316\u69FD", "\u4E0D\u660E"],
+    gas: ["", "\u90FD\u5E02\u30AC\u30B9", "\u30D7\u30ED\u30D1\u30F3", "\u30AA\u30FC\u30EB\u96FB\u5316\u306B\u3059\u308B", "\u4E0D\u660E"],
+    ground: ["", "\u826F\u3044", "\u666E\u901A", "\u5F31\u3044\uFF08\u6539\u826F\u304C\u5FC5\u8981\u305D\u3046\uFF09", "\u4E0D\u660E\uFF08\u8ABF\u67FB\u524D\uFF09"]
+  };
+  var LOW_ZONES = ["\u7B2C\u4E00\u7A2E\u4F4E\u5C64\u4F4F\u5C45\u5C02\u7528\u5730\u57DF", "\u7B2C\u4E8C\u7A2E\u4F4E\u5C64\u4F4F\u5C45\u5C02\u7528\u5730\u57DF", "\u7530\u5712\u4F4F\u5C45\u5730\u57DF"];
+  var MID_ZONES = ["\u7B2C\u4E00\u7A2E\u4E2D\u9AD8\u5C64\u4F4F\u5C45\u5C02\u7528\u5730\u57DF", "\u7B2C\u4E8C\u7A2E\u4E2D\u9AD8\u5C64\u4F4F\u5C45\u5C02\u7528\u5730\u57DF"];
+  function roadSetback(st) {
+    return st.roadType === "42\u67612\u9805\u9053\u8DEF" && +st.road > 0 && +st.road < 4 ? (4 - +st.road) / 2 : 0;
+  }
+  function landCosts(st) {
+    const price = +st.price || 0;
+    const fee = price * ((+st.landFeePct || 0) / 100);
+    const ground = +st.groundCost || 0, infra = +st.infraCost || 0, ext = +st.extCost || 0;
+    return { price, fee, ground, infra, ext, sum: price + fee + ground + infra + ext };
+  }
+  var eaveH = (fi) => BASE + fi * FH + SLAB + CEIL + 0.25;
+  function heightChecks(p, s, add) {
+    var _a;
+    const st = p.site;
+    const used = p.floors.map((f) => f.rooms.filter((r) => isBuild(r) && !isOut(r)));
+    let top = used.length - 1;
+    while (top > 0 && !used[top].length) top--;
+    if (!((_a = used[top]) == null ? void 0 : _a.length)) return;
+    const nF = top + 1, H = eaveH(top), Hr = H + 1.6;
+    const zone = st.zone || "";
+    const absH = +st.absH || (LOW_ZONES.includes(zone) ? 10 : 0);
+    if (absH) {
+      if (H > absH) add("ng", `\u5EFA\u7269\u306E\u9AD8\u3055\u304C\u5236\u9650\u3092\u8D85\u3048\u305D\u3046\uFF08\u8ED2 \u7D04${fmt(H, 1)}m / \u4E0A\u9650 ${absH}m\uFF09`, `${zone || "\u3053\u306E\u5730\u57DF"}\u306F\u9AD8\u3055${absH}m\u307E\u3067\u3002${nF}\u968E\u5EFA\u3066\u306A\u3089\u968E\u9AD8\u3092\u4E0B\u3052\u308B\u304B\u3001\u968E\u6570\u3092\u6E1B\u3089\u3059\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\u3002`);
+      else if (Hr > absH) add("warn", `\u5C4B\u6839\u3092\u542B\u3081\u308B\u3068\u9AD8\u3055\u5236\u9650\u3092\u8D85\u3048\u308B\u304B\u3082\uFF08\u7D04${fmt(Hr, 1)}m / \u4E0A\u9650 ${absH}m\uFF09`, "\u52FE\u914D\u306E\u7DE9\u3044\u5C4B\u6839\u3084\u7247\u6D41\u308C\u5C4B\u6839\u306B\u3059\u308B\u3068\u53CE\u307E\u308B\u3053\u3068\u304C\u3042\u308A\u307E\u3059\u3002\u5C4B\u6839\u306E\u5F62\u3092\u62C5\u5F53\u8005\u3068\u76F8\u8AC7\u3057\u3066\u304F\u3060\u3055\u3044\u3002");
+      else add("ok", `\u9AD8\u3055 \u7D04${fmt(Hr, 1)}m\uFF08\u4E0A\u9650 ${absH}m\uFF09`, "\u5C4B\u6839\u306E\u9802\u4E0A\u307E\u3067\u5165\u308C\u305F\u304A\u304A\u3088\u305D\u306E\u9AD8\u3055\u3067\u3059\u3002");
+    }
+    const [sx, sy] = southVec(st.roadDir);
+    const nx = -sx, ny = -sy;
+    const distN = (x, y) => {
+      if (ny < -0.5) return y;
+      if (ny > 0.5) return st.d - y + (+st.road || 0);
+      if (nx > 0.5) return st.w - x;
+      return x;
+    };
+    const rules = [];
+    if (LOW_ZONES.includes(zone)) rules.push({ n: "\u5317\u5074\u659C\u7DDA", f: (d) => 5 + 1.25 * d });
+    if (MID_ZONES.includes(zone)) rules.push({ n: "\u5317\u5074\u659C\u7DDA", f: (d) => 10 + 1.25 * d });
+    if (st.koudo === "\u7B2C1\u7A2E\u9AD8\u5EA6\u5730\u533A") rules.push({ n: "\u7B2C1\u7A2E\u9AD8\u5EA6\u5730\u533A", f: (d) => 5 + 0.6 * d });
+    if (st.koudo === "\u7B2C2\u7A2E\u9AD8\u5EA6\u5730\u533A") rules.push({ n: "\u7B2C2\u7A2E\u9AD8\u5EA6\u5730\u533A", f: (d) => d <= 8 ? 5 + 1.25 * d : 15 + 0.6 * (d - 8) });
+    if (st.koudo === "\u7B2C3\u7A2E\u9AD8\u5EA6\u5730\u533A") rules.push({ n: "\u7B2C3\u7A2E\u9AD8\u5EA6\u5730\u533A", f: (d) => d <= 8 ? 10 + 1.25 * d : 20 + 0.6 * (d - 8) });
+    for (const rule of rules) {
+      let worst = null;
+      used.forEach((rooms, fi) => {
+        if (!rooms.length) return;
+        const h = eaveH(fi);
+        for (const r of rooms) for (const [x, y] of [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]]) {
+          const d = Math.max(0, distN(x, y)), lim = rule.f(d), over = h - lim;
+          if (!worst || over > worst.over) worst = { over, fi, d, lim, h, r };
+        }
+      });
+      if (!worst) continue;
+      const w = worst, go = { fi: w.fi, t: "room", id: w.r.id };
+      if (w.over > 0) add("ng", `${rule.n}\u306B\u304B\u304B\u308A\u305D\u3046\uFF1A${w.fi + 1}F\u300C${w.r.name}\u300D\u306E\u5317\u5074`, `\u5317\u306E\u5883\u754C\u304B\u3089${fmt(w.d, 2)}m\u306E\u6240\u306F\u9AD8\u3055${fmt(w.lim, 1)}m\u307E\u3067\u3002\u5916\u58C1\u306E\u9AD8\u3055\u306F\u7D04${fmt(w.h, 1)}m\u3067\u3001${fmt(w.over, 2)}m\u8D85\u3048\u3066\u3044\u307E\u3059\u3002\u5317\u5074\u3092${fmt(w.over / (rule.n === "\u7B2C1\u7A2E\u9AD8\u5EA6\u5730\u533A" ? 0.6 : 1.25), 2)}m\u307B\u3069\u4E0B\u3052\u308B\u304B\u3001\u5317\u5074\u306E\u5C4B\u6839\u3092\u659C\u3081\u306B\u524A\u308B\uFF08\u7247\u6D41\u308C\u30FB\u5C4B\u6839\u52FE\u914D\uFF09\u306A\u3069\u304C\u5FC5\u8981\u3067\u3059\u3002`, go);
+      else if (w.over > -0.6) add("warn", `${rule.n}\u306B\u8FD1\u3044\uFF1A${w.fi + 1}F\u300C${w.r.name}\u300D\u306E\u5317\u5074`, `\u5916\u58C1 \u7D04${fmt(w.h, 1)}m / \u4E0A\u9650 ${fmt(w.lim, 1)}m\u3002\u5C4B\u6839\u306E\u5F62\u306B\u3088\u3063\u3066\u306F\u5F53\u305F\u308B\u306E\u3067\u3001\u62C5\u5F53\u8005\u306B\u659C\u7DDA\u306E\u56F3\u3092\u51FA\u3057\u3066\u3082\u3089\u3044\u307E\u3057\u3087\u3046\u3002`, go);
+      else add("ok", `${rule.n}\u306F\u5927\u4E08\u592B\u305D\u3046`, `\u3044\u3061\u3070\u3093\u53B3\u3057\u3044\u6240\u3067\u3082 ${fmt(-w.over, 1)}m \u306E\u4F59\u88D5\u304C\u3042\u308A\u307E\u3059\uFF08\u5C4B\u6839\u306E\u5F62\u306F\u542B\u307E\u306A\u3044\u304A\u304A\u3088\u305D\u306E\u8A08\u7B97\uFF09\u3002`);
+    }
+    const rd = +st.road || 0;
+    if (rd > 0) {
+      const coef = +st.coef === 0.6 ? 1.5 : 1.25;
+      let worst = null;
+      used.forEach((rooms, fi) => {
+        const h = eaveH(fi);
+        for (const r of rooms) {
+          const back = Math.max(0, st.d - (r.y + r.h) - roadSetback(st));
+          const lim = coef * (Math.max(rd, roadSetback(st) ? 4 : rd) + back * 2);
+          const over = h - lim;
+          if (!worst || over > worst.over) worst = { over, fi, back, lim, h, r };
+        }
+      });
+      if (worst && worst.over > 0) add("ng", `\u9053\u8DEF\u659C\u7DDA\u306B\u304B\u304B\u308A\u305D\u3046\uFF1A${worst.fi + 1}F\u300C${worst.r.name}\u300D`, `\u9053\u8DEF\u304B\u3089${fmt(worst.back, 2)}m\u4E0B\u304C\u3063\u305F\u6240\u306E\u4E0A\u9650\u306F\u7D04${fmt(worst.lim, 1)}m\u3001\u5916\u58C1\u306F\u7D04${fmt(worst.h, 1)}m\u3002\u4E0A\u306E\u968E\u3092\u9053\u8DEF\u304B\u3089\u96E2\u3059\u3068\u7DE9\u548C\u3055\u308C\u307E\u3059\u3002`, { fi: worst.fi, t: "room", id: worst.r.id });
+    }
+    if (nF >= 3) {
+      add("info", "3\u968E\u5EFA\u3066\u306F\u69CB\u9020\u8A08\u7B97\u304C\u5FC5\u8981", "\u6728\u90203\u968E\u5EFA\u3066\u306F\u300C\u8A31\u5BB9\u5FDC\u529B\u5EA6\u8A08\u7B97\u300D\u304C\u5FC5\u9808\u3067\u3001\u8A2D\u8A08\u8CBB\u30FB\u69CB\u9020\u6750\u304C\u5897\u3048\u307E\u3059\u3002\u968E\u6BB5\u30FB\u30DB\u30FC\u30EB\u3067\u5E8A\u9762\u7A4D\u3082\u53D6\u3089\u308C\u308B\u306E\u3067\u3001\u540C\u3058\u5EF6\u5E8A\u3067\u30822\u968E\u5EFA\u3066\u3088\u308A\u5272\u9AD8\u306B\u306A\u308A\u304C\u3061\u3067\u3059\u3002");
+      if (st.fire === "\u9632\u706B\u5730\u57DF") add("ng", "\u9632\u706B\u5730\u57DF\u30673\u968E\u5EFA\u3066", "\u9632\u706B\u5730\u57DF\u30673\u968E\u5EFA\u3066\uFF08\u307E\u305F\u306F100\u33A1\u8D85\uFF09\u306F\u8010\u706B\u5EFA\u7BC9\u7269\u304C\u5FC5\u8981\u3067\u3059\u3002\u6728\u9020\u3067\u3082\u53EF\u80FD\u3067\u3059\u304C\u30B3\u30B9\u30C8\u304C\u5927\u304D\u304F\u4E0A\u304C\u308A\u307E\u3059\u3002");
+      else if (st.fire === "\u6E96\u9632\u706B\u5730\u57DF") add("warn", "\u6E96\u9632\u706B\u5730\u57DF\u30673\u968E\u5EFA\u3066", "\u6E96\u8010\u706B\u5EFA\u7BC9\u7269\u306A\u3069\u306E\u57FA\u6E96\u3092\u6E80\u305F\u3059\u5FC5\u8981\u304C\u3042\u308A\u3001\u7A93\uFF08\u9632\u706B\u30B5\u30C3\u30B7\uFF09\u30FB\u5916\u58C1\u30FB\u8ED2\u88CF\u306E\u8CBB\u7528\u304C\u4E0A\u304C\u308A\u307E\u3059\u3002");
+    }
+    if (st.fire === "\u9632\u706B\u5730\u57DF" && nF < 3) add("warn", "\u9632\u706B\u5730\u57DF", "\u5EF6\u5E8A100\u33A1\u3092\u8D85\u3048\u308B\u3068\u8010\u706B\u5EFA\u7BC9\u7269\u304C\u5FC5\u8981\u3067\u3059\u3002100\u33A1\u4EE5\u4E0B\u3067\u3082\u6E96\u8010\u706B\u306E\u57FA\u6E96\u304C\u304B\u304B\u308A\u307E\u3059\u3002");
+    if (st.fire === "\u6E96\u9632\u706B\u5730\u57DF" && nF < 3) add("info", "\u6E96\u9632\u706B\u5730\u57DF", "\u9053\u8DEF\u3084\u96A3\u5730\u306B\u8FD1\u3044\u7A93\u306F\u9632\u706B\u30B5\u30C3\u30B7\uFF08\u7DB2\u5165\u308A\u30AC\u30E9\u30B9\u306A\u3069\uFF09\u304C\u5FC5\u8981\u3067\u30011\u304B\u6240\u3042\u305F\u308A\u6570\u4E07\u301C\u5341\u6570\u4E07\u5186\u4E0A\u304C\u308A\u307E\u3059\u3002");
+  }
+  function landChecks(p, s, add) {
+    const st = p.site;
+    const sb2 = roadSetback(st);
+    if (sb2) add("warn", `2\u9805\u9053\u8DEF\u306E\u30BB\u30C3\u30C8\u30D0\u30C3\u30AF ${fmt(sb2, 2)}m`, `\u9053\u8DEF\u306E\u4E2D\u5FC3\u304B\u30892m\u307E\u3067\u4E0B\u304C\u308B\u5FC5\u8981\u304C\u3042\u308A\u3001\u6577\u5730\u306E\u3046\u3061\u7D04${fmt(sb2 * st.w, 2)}\u33A1\u304C\u4F7F\u3048\u307E\u305B\u3093\uFF08\u5EFA\u853D\u7387\u30FB\u5BB9\u7A4D\u7387\u306E\u8A08\u7B97\u304B\u3089\u3082\u5F15\u3044\u3066\u3044\u307E\u3059\uFF09\u3002`);
+    if (st.frontage !== "" && st.frontage != null && +st.frontage < 2) add("ng", `\u63A5\u9053\u304C ${st.frontage}m\uFF082m\u672A\u6E80\uFF09`, "\u5EFA\u7BC9\u57FA\u6E96\u6CD5\u3067\u306F\u9053\u8DEF\u306B2m\u4EE5\u4E0A\u63A5\u3057\u3066\u3044\u306A\u3044\u3068\u5BB6\u3092\u5EFA\u3066\u3089\u308C\u307E\u305B\u3093\uFF08\u518D\u5EFA\u7BC9\u4E0D\u53EF\uFF09\u3002\u5FC5\u305A\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002");
+    if (st.roadType === "\u79C1\u9053") add("info", "\u524D\u9762\u9053\u8DEF\u304C\u79C1\u9053", "\u6C34\u9053\u30FB\u30AC\u30B9\u306E\u5F15\u8FBC\u307F\u5DE5\u4E8B\u306B\u3001\u79C1\u9053\u306E\u6301\u3061\u4E3B\u306E\u627F\u8AFE\uFF08\u6398\u524A\u627F\u8AFE\uFF09\u304C\u5FC5\u8981\u306A\u3053\u3068\u304C\u3042\u308A\u307E\u3059\u3002\u6301\u5206\u304C\u3042\u308B\u304B\u3082\u78BA\u8A8D\u3057\u307E\u3057\u3087\u3046\u3002");
+    if (Math.abs(+st.diff || 0) >= 0.5) add("warn", `\u9053\u8DEF\u3068\u306E\u9AD8\u4F4E\u5DEE ${fmt(+st.diff, 2)}m`, "\u968E\u6BB5\u30FB\u30B9\u30ED\u30FC\u30D7\u30FB\u64C1\u58C1\u30FB\u571F\u7559\u3081\u306E\u8CBB\u7528\u304C\u304B\u304B\u308A\u307E\u3059\uFF08\u6570\u5341\u4E07\u301C\u6570\u767E\u4E07\u5186\uFF09\u3002\u8ECA\u5EAB\u306E\u4F5C\u308A\u65B9\u306B\u3082\u5F71\u97FF\u3057\u307E\u3059\u3002");
+    if (/弱い/.test(st.ground || "")) add("warn", "\u5730\u76E4\u304C\u5F31\u305D\u3046", `\u5730\u76E4\u6539\u826F\u306F 50\u301C200\u4E07\u5186\u307B\u3069\u304B\u304B\u308B\u3053\u3068\u304C\u3042\u308A\u307E\u3059\u3002${+st.groundCost ? `\u3044\u307E\u306F ${st.groundCost}\u4E07\u5186 \u3067\u898B\u8FBC\u3093\u3067\u3044\u307E\u3059\u3002` : "\u300C\u571F\u5730\u306E\u60C5\u5831\u300D\u3067\u898B\u8FBC\u307F\u984D\u3092\u5165\u308C\u3066\u304A\u304F\u3068\u7DCF\u984D\u306B\u5165\u308A\u307E\u3059\u3002"}`);
+    if (/引込工事/.test(st.water || "")) add("info", "\u6C34\u9053\u306E\u5F15\u8FBC\u307F\u304C\u5FC5\u8981", `\u524D\u9762\u9053\u8DEF\u304B\u3089\u6577\u5730\u3078\u306E\u5F15\u8FBC\u307F\u306F 50\u301C100\u4E07\u5186\u307B\u3069\u304C\u76EE\u5B89\u3067\u3059\u3002${+st.infraCost ? "" : "\u898B\u8FBC\u307F\u984D\u3092\u5165\u308C\u3066\u304A\u304D\u307E\u3057\u3087\u3046\u3002"}`);
+    if (st.sewer === "\u6D44\u5316\u69FD") add("info", "\u4E0B\u6C34\u304C\u6D44\u5316\u69FD", "\u6D44\u5316\u69FD\u306E\u8A2D\u7F6E\uFF08\u7D0480\u301C120\u4E07\u5186\uFF09\u3068\u3001\u6BCE\u5E74\u306E\u70B9\u691C\u30FB\u6E05\u6383\u8CBB\u304C\u304B\u304B\u308A\u307E\u3059\u3002");
+    if (st.chimoku && !/宅地/.test(st.chimoku)) add("warn", `\u5730\u76EE\u304C\u300C${st.chimoku}\u300D`, "\u5B85\u5730\u4EE5\u5916\u306F\u5730\u76EE\u5909\u66F4\u3084\u3001\u8FB2\u5730\u306A\u3089\u8FB2\u5730\u8EE2\u7528\u306E\u624B\u7D9A\u304D\u304C\u5FC5\u8981\u306A\u3053\u3068\u304C\u3042\u308A\u307E\u3059\u3002");
+    if (/旗竿/.test(st.shape || "")) add("info", "\u65D7\u7AFF\u5730", "\u7AFF\u306E\u90E8\u5206\uFF08\u901A\u8DEF\uFF09\u306F\u8ECA\u306E\u51FA\u3057\u5165\u308C\u30FB\u5DE5\u4E8B\u8ECA\u4E21\u306E\u5927\u304D\u3055\u306B\u6CE8\u610F\u3002\u65E5\u5F53\u305F\u308A\u306F\u5468\u308A\u306E\u5EFA\u7269\u3057\u3060\u3044\u306A\u306E\u3067\u3001\u6642\u9593\u3092\u5909\u3048\u3066\u73FE\u5730\u3092\u898B\u3066\u304A\u304D\u307E\u3057\u3087\u3046\u3002");
+    if (st.hazard) add("info", "\u30CF\u30B6\u30FC\u30C9\u60C5\u5831", st.hazard);
+  }
+  function openLand() {
+    var _a, _b;
+    const st = P.site;
+    st.photos || (st.photos = []);
+    const sel2 = (k) => `<select data-l="${k}">${LAND_OPT[k].map((v) => {
+      var _a2;
+      return `<option ${v === ((_a2 = st[k]) != null ? _a2 : "") ? "selected" : ""} value="${esc(v)}">${v || "\u2014"}</option>`;
+    }).join("")}</select>`;
+    const num = (k, lab, ph = "", step = "0.01") => {
+      var _a2;
+      return `<div><label>${lab}</label><input type="number" inputmode="decimal" step="${step}" data-l="${k}" value="${(_a2 = st[k]) != null ? _a2 : ""}" placeholder="${ph}"></div>`;
+    };
+    const txt = (k, lab, ph = "") => {
+      var _a2;
+      return `<div><label>${lab}</label><input data-l="${k}" value="${esc((_a2 = st[k]) != null ? _a2 : "")}" placeholder="${ph}"></div>`;
+    };
+    const ai = st.landAI;
+    const m = modal("\u571F\u5730\u306E\u60C5\u5831", `
+    <div class="land">
+    <div class="ai-row">
+      <label class="btn pri"><input type="file" accept="image/*" capture="environment" class="hidden" data-lr>\u{1F4F7} \u8CC7\u6599\u3092\u64AE\u3063\u3066\u8AAD\u3080</label>
+      <label class="btn"><input type="file" accept="image/*,application/pdf" multiple class="hidden" data-lr>\u{1F4C4} \u8CC7\u6599\u30D5\u30A1\u30A4\u30EB</label>
+      <button class="btn" id="lAsk">\u{1F916} \u6CE8\u610F\u70B9\u3092\u805E\u304F</button>
+    </div>
+    <p class="hint">\u8CA9\u58F2\u56F3\u9762\u30FB\u91CD\u8981\u4E8B\u9805\u8AAC\u660E\u66F8\u30FB\u6E2C\u91CF\u56F3\u30FB\u516C\u56F3\u306A\u3069\u3092\u64AE\u308B\u3068\u3001AI\u304C\u6570\u5B57\u3092\u8AAD\u307F\u53D6\u3063\u3066\u4E0B\u306B\u5165\u308C\u307E\u3059\u3002</p>
+    <div id="lCalc"></div>
+    <div id="lAI">${ai ? landAIHtml(ai) : ""}</div>
+    <div class="form">
+    <h4>\u57FA\u672C</h4>
+    <div class="row2">${txt("landName", "\u540D\u524D\uFF08\u547C\u3073\u65B9\uFF09", "\u4F8B\uFF1A\u25CB\u25CB\u753A\u306E\u571F\u5730")}${num("price", "\u571F\u5730\u306E\u4FA1\u683C\uFF08\u4E07\u5186\uFF09", "\u4F8B\uFF1A2480", "1")}</div>
+    <div class="row"><label>\u6240\u5728\u5730\u30FB\u4F4F\u6240</label><div style="display:flex;gap:6px"><input data-l="address" value="${esc((_a = st.address) != null ? _a : "")}" placeholder="\u4F8B\uFF1A\u6A2A\u6D5C\u5E02\u25CB\u25CB\u533A\u25CB\u25CB\u753A1-2" style="flex:1"><a class="btn" id="lMap" target="_blank" rel="noopener">\u5730\u56F3</a></div></div>
+    <div class="row2"><div><label>\u5730\u76EE</label>${sel2("chimoku")}</div><div><label>\u571F\u5730\u306E\u5F62</label>${sel2("shape")}</div></div>
+    <h4>\u5927\u304D\u3055</h4>
+    <div class="row2">${num("w", "\u9593\u53E3\u30FB\u6A2A\uFF08m\uFF09")}${num("d", "\u5965\u884C\u30FB\u7E26\uFF08m\uFF09")}</div>
+    <div class="row2">${num("area", "\u6577\u5730\u9762\u7A4D\uFF08\u767B\u8A18\u30FB\u5B9F\u6E2C \u33A1\uFF09", "\u7A7A\u6B04\u306A\u3089 \u9593\u53E3\xD7\u5965\u884C")}${num("diff", "\u9053\u8DEF\u3068\u306E\u9AD8\u4F4E\u5DEE\uFF08m\uFF09", "\u9AD8\u3044\uFF0B / \u4F4E\u3044\u2212", "0.1")}</div>
+    <h4>\u9053\u8DEF</h4>
+    <div class="row3">${num("road", "\u5E45\u54E1\uFF08m\uFF09", "", "0.1")}<div><label>\u65B9\u89D2</label><select data-l="roadDir">${["\u5357", "\u5317", "\u6771", "\u897F"].map((d) => `<option ${d === st.roadDir ? "selected" : ""}>${d}</option>`).join("")}</select></div>${num("frontage", "\u63A5\u9053\u306E\u9577\u3055\uFF08m\uFF09", "2m\u4EE5\u4E0A\u5FC5\u8981", "0.1")}</div>
+    <div class="row2"><div><label>\u9053\u8DEF\u306E\u7A2E\u985E</label>${sel2("roadType")}</div><div><label>\u5BB9\u7A4D\u7387\u306E\u9053\u8DEF\u4FC2\u6570</label><select data-l="coef"><option value="0.4" ${+st.coef === 0.4 ? "selected" : ""}>4/10\uFF08\u4F4F\u5C45\u7CFB\uFF09</option><option value="0.6" ${+st.coef === 0.6 ? "selected" : ""}>6/10\uFF08\u305D\u306E\u4ED6\uFF09</option></select></div></div>
+    <label class="cbx"><input type="checkbox" data-l="corner" ${st.corner ? "checked" : ""}> \u89D2\u5730\uFF08\u5EFA\u853D\u7387 +10% \u306E\u7DE9\u548C\u3042\u308A\uFF09</label>
+    <h4>\u6CD5\u5F8B\u306E\u6C7A\u307E\u308A</h4>
+    <div class="row"><label>\u7528\u9014\u5730\u57DF\uFF08\u9078\u3076\u3068\u3088\u304F\u3042\u308B\u5024\u304C\u5165\u308A\u307E\u3059\uFF09</label><select data-l="zone">${Object.keys(ZONES).map((z) => `<option ${z === st.zone ? "selected" : ""}>${z}</option>`).join("")}</select></div>
+    <div class="row3">${num("kenpei", "\u5EFA\u853D\u7387\uFF08%\uFF09", "", "1")}${num("youseki", "\u5BB9\u7A4D\u7387\uFF08%\uFF09", "", "1")}${num("setback", "\u5916\u58C1\u5F8C\u9000\uFF08m\uFF09", "", "0.1")}</div>
+    <div class="row3"><div><label>\u9632\u706B</label>${sel2("fire")}</div><div><label>\u9AD8\u5EA6\u5730\u533A</label>${sel2("koudo")}</div>${num("absH", "\u7D76\u5BFE\u9AD8\u3055\uFF08m\uFF09", LOW_ZONES.includes(st.zone) ? "10" : "\u306A\u3057", "0.5")}</div>
+    <h4>\u6C34\u9053\u30FB\u30AC\u30B9\u30FB\u5730\u76E4</h4>
+    <div class="row3"><div><label>\u4E0A\u6C34\u9053</label>${sel2("water")}</div><div><label>\u4E0B\u6C34</label>${sel2("sewer")}</div><div><label>\u30AC\u30B9</label>${sel2("gas")}</div></div>
+    <div class="row2"><div><label>\u5730\u76E4</label>${sel2("ground")}</div>${num("groundCost", "\u5730\u76E4\u6539\u826F\u306E\u898B\u8FBC\u307F\uFF08\u4E07\u5186\uFF09", "\u4F8B\uFF1A100", "1")}</div>
+    <h4>\u571F\u5730\u307E\u308F\u308A\u306E\u8CBB\u7528</h4>
+    <div class="row3">${num("landFeePct", "\u4EF2\u4ECB\u30FB\u767B\u8A18\u306A\u3069\uFF08\u571F\u5730\u4FA1\u683C\u306E%\uFF09", "\u4F8B\uFF1A6", "0.5")}${num("infraCost", "\u5F15\u8FBC\u307F\u30FB\u89E3\u4F53\u306A\u3069\uFF08\u4E07\u5186\uFF09", "", "1")}${num("extCost", "\u5916\u69CB\uFF08\u4E07\u5186\uFF09", "\u4F8B\uFF1A200", "1")}</div>
+    <h4>\u307E\u308F\u308A\u306E\u69D8\u5B50\u30FB\u30E1\u30E2</h4>
+    <div class="row2">${txt("nbN", "\u5317\u5074\u306E\u3068\u306A\u308A", "\u4F8B\uFF1A2\u968E\u5EFA\u3066\u306E\u5BB6")}${txt("nbE", "\u6771\u5074")}</div>
+    <div class="row2">${txt("nbW", "\u897F\u5074")}${txt("hazard", "\u30CF\u30B6\u30FC\u30C9\uFF08\u6D78\u6C34\u30FB\u571F\u7802\uFF09", "\u4F8B\uFF1A\u6D78\u6C340.5m\u672A\u6E80")}</div>
+    <div class="row"><label>\u30E1\u30E2\uFF08\u5EFA\u7BC9\u6761\u4EF6\u30FB\u5730\u533A\u8A08\u753B\u30FB\u64C1\u58C1\u30FB\u96FB\u67F1\u306A\u3069\uFF09</label><textarea data-l="memo">${esc((_b = st.memo) != null ? _b : "")}</textarea></div>
+    <h4>\u73FE\u5730\u306E\u5199\u771F</h4>
+    <div class="thumbs" id="lPh">${st.photos.map((src, i) => `<span class="ph"><img src="${src}" alt=""><button data-lpd="${i}">\xD7</button></span>`).join("")}</div>
+    <label class="drop"><input type="file" accept="image/*" multiple data-lp>\u{1F4F7} \u5199\u771F\u3092\u8DB3\u3059\uFF086\u679A\u307E\u3067\uFF09</label>
+    </div>
+    <p class="hint">\u5317\u5074\u659C\u7DDA\u30FB\u9AD8\u3055\u30FB\u9053\u8DEF\u659C\u7DDA\u306F\u3001\u3053\u3053\u3067\u5165\u308C\u305F\u5024\u3068\u9593\u53D6\u308A\u304B\u3089\u300C\u78BA\u8A8D\u300D\u30BF\u30D6\u3067\u304A\u304A\u3088\u305D\u30C1\u30A7\u30C3\u30AF\u3057\u307E\u3059\u3002</p>
+    </div>`);
+    const calc = () => {
+      var _a2;
+      const s = stats(), c = landCosts(st), sb2 = roadSetback(st);
+      const bld = s.tsubo * (+((_a2 = (st.makers || []).find((x) => +x.price)) == null ? void 0 : _a2.price) || +st.tsubo || 0) * (1 + (+st.extraPct || 0) / 100);
+      $("#lCalc", m).innerHTML = `<div class="lsum">
+      <div><b>${fmt(s.site, 2)}</b>\u33A1<small>${fmt(s.site / TSUBO, 2)}\u576A${sb2 ? `\uFF08\u30BB\u30C3\u30C8\u30D0\u30C3\u30AF \u2212${fmt(sb2 * st.w, 2)}\u33A1\uFF09` : ""}</small></div>
+      <div><b>${fmt(s.maxB, 1)}</b>\u33A1<small>\u5EFA\u3066\u3089\u308C\u308B\u5EFA\u7BC9\u9762\u7A4D</small></div>
+      <div><b>${fmt(s.maxF, 1)}</b>\u33A1<small>\u5EF6\u5E8A\u306E\u4E0A\u9650\uFF08${fmt(s.maxF / TSUBO, 1)}\u576A\uFF09</small></div>
+      ${c.price ? `<div><b>${fmt(c.price / (s.site / TSUBO), 1)}</b>\u4E07<small>\u576A\u5358\u4FA1\uFF08\u571F\u5730\uFF09</small></div>` : ""}
+      ${c.sum ? `<div><b>${fmt(c.sum + bld, 0)}</b>\u4E07<small>\u571F\u5730\uFF0B\u5EFA\u7269\u306E\u7DCF\u984D\u76EE\u5B89</small></div>` : ""}
+    </div>`;
+      const a = $("#lMap", m);
+      if (st.address) {
+        a.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.address)}`;
+        a.classList.remove("dis");
+      } else {
+        a.removeAttribute("href");
+        a.classList.add("dis");
+      }
+    };
+    calc();
+    const NUMS = ["w", "d", "kenpei", "youseki", "road", "coef", "setback", "price", "diff", "frontage", "absH", "groundCost", "landFeePct", "infraCost", "extCost"];
+    $$("[data-l]", m).forEach((inp) => inp.onchange = () => {
+      const k = inp.dataset.l;
+      let v = inp.type === "checkbox" ? inp.checked : inp.value;
+      commit();
+      if (NUMS.includes(k)) {
+        if (v === "") v = k === "w" || k === "d" || k === "road" ? st[k] : "";
+        else {
+          v = +v;
+          if (!isFinite(v)) return;
+        }
+      }
+      if (k === "area") v = v === "" ? "" : +v;
+      st[k] = v;
+      if (k === "zone" && ZONES[v]) {
+        const [a, b, c] = ZONES[v];
+        st.kenpei = a;
+        st.youseki = b;
+        st.coef = c;
+        $("[data-l=kenpei]", m).value = a;
+        $("[data-l=youseki]", m).value = b;
+        $("[data-l=coef]", m).value = String(c);
+      }
+      if (k === "w" || k === "d") V.fitted = false;
+      changed();
+      calc();
+    });
+    $$("[data-lp]", m).forEach((inp) => inp.onchange = async (e) => {
+      for (const f of [...e.target.files]) {
+        if (st.photos.length >= 6) break;
+        try {
+          st.photos.push("data:image/jpeg;base64," + await imgToJpeg(f, 900, 0.75));
+        } catch (err) {
+          toast(err.message, "ng");
+        }
+      }
+      touch();
+      openLand();
+    });
+    $$("[data-lpd]", m).forEach((b) => b.onclick = () => {
+      st.photos.splice(+b.dataset.lpd, 1);
+      touch();
+      openLand();
+    });
+    $$("[data-lr]", m).forEach((inp) => inp.onchange = async (e) => {
+      const files = [...e.target.files];
+      if (!files.length) return;
+      if (!session) return toast("AI\u3067\u8AAD\u307F\u53D6\u308B\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u304C\u5FC5\u8981\u3067\u3059", "ng");
+      busy("\u8CC7\u6599\u3092\u6E96\u5099\u4E2D\u2026");
+      try {
+        const imgs = await prepFiles(files, busyMsg);
+        busyMsg("AI\u304C\u571F\u5730\u306E\u8CC7\u6599\u3092\u8AAD\u307F\u53D6\u3063\u3066\u3044\u307E\u3059\u2026\uFF0830\u79D2\u301C1\u5206\uFF09");
+        const d = await callAI({ action: "land", images: imgs.map((x) => x.b64), land: landBrief(st) });
+        unbusy();
+        landResult(d.land);
+      } catch (err) {
+        unbusy();
+        toast(err.message, "ng");
+      }
+    });
+    $("#lAsk", m).onclick = async () => {
+      if (!session) return toast("AI\u3092\u4F7F\u3046\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u304C\u5FC5\u8981\u3067\u3059", "ng");
+      busy("AI\u304C\u3053\u306E\u571F\u5730\u306E\u6CE8\u610F\u70B9\u3092\u8003\u3048\u3066\u3044\u307E\u3059\u2026");
+      try {
+        const d = await callAI({ action: "land", images: [], land: { ...landBrief(st), plan_floors: P.floors.filter((f) => f.rooms.length).length, plan_total_m2: +stats().total.toFixed(1) } });
+        unbusy();
+        st.landAI = { summary: d.land.summary, cautions: d.land.cautions, at: Date.now() };
+        touch();
+        openLand();
+      } catch (err) {
+        unbusy();
+        toast(err.message, "ng");
+      }
+    };
+  }
+  function landBrief(st) {
+    const o = {};
+    for (const k of ["landName", "address", "price", "area", "w", "d", "chimoku", "shape", "zone", "kenpei", "youseki", "fire", "koudo", "absH", "road", "roadDir", "frontage", "roadType", "setback", "corner", "diff", "water", "sewer", "gas", "ground", "hazard", "memo", "nbN", "nbE", "nbW"]) if (st[k] !== "" && st[k] != null) o[k] = st[k];
+    return o;
+  }
+  function landAIHtml(ai) {
+    const ic = { ng: "\u2715", warn: "\u25B3", info: "i" };
+    return `<div class="card lai"><h3>\u{1F916} \u3053\u306E\u571F\u5730\u3067\u6C17\u3092\u3064\u3051\u308B\u3053\u3068</h3>${ai.summary ? `<p>${esc(ai.summary)}</p>` : ""}
+    ${(ai.cautions || []).map((c) => `<div class="ck ${c.level}"><span class="ic">${ic[c.level] || "i"}</span><div><b>${esc(c.title)}</b><p>${esc(c.detail)}</p></div></div>`).join("")}
+    <div class="sub">${new Date(ai.at || Date.now()).toLocaleDateString("ja-JP")} \u306EAI\u306E\u610F\u898B\u3002\u6700\u7D42\u7684\u306B\u306F\u4E0D\u52D5\u7523\u4F1A\u793E\u30FB\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002</div></div>`;
+  }
+  function landResult(res) {
+    var _a;
+    const st = P.site;
+    const f = res.fields || {};
+    const LAB = { address: "\u6240\u5728\u5730", price: "\u4FA1\u683C\uFF08\u4E07\u5186\uFF09", area: "\u6577\u5730\u9762\u7A4D\uFF08\u33A1\uFF09", w: "\u9593\u53E3\uFF08m\uFF09", d: "\u5965\u884C\uFF08m\uFF09", chimoku: "\u5730\u76EE", zone: "\u7528\u9014\u5730\u57DF", kenpei: "\u5EFA\u853D\u7387\uFF08%\uFF09", youseki: "\u5BB9\u7A4D\u7387\uFF08%\uFF09", fire: "\u9632\u706B", koudo: "\u9AD8\u5EA6\u5730\u533A", absH: "\u7D76\u5BFE\u9AD8\u3055\uFF08m\uFF09", road: "\u9053\u8DEF\u5E45\u54E1\uFF08m\uFF09", roadDir: "\u9053\u8DEF\u306E\u65B9\u89D2", frontage: "\u63A5\u9053\uFF08m\uFF09", roadType: "\u9053\u8DEF\u306E\u7A2E\u985E", setback: "\u5916\u58C1\u5F8C\u9000\uFF08m\uFF09", corner: "\u89D2\u5730", diff: "\u9AD8\u4F4E\u5DEE\uFF08m\uFF09", water: "\u4E0A\u6C34\u9053", sewer: "\u4E0B\u6C34", gas: "\u30AC\u30B9", ground: "\u5730\u76E4", hazard: "\u30CF\u30B6\u30FC\u30C9", memo: "\u305D\u306E\u4ED6" };
+    const norm = (k, v) => {
+      var _a2, _b;
+      if (LAND_OPT[k]) {
+        const hit = LAND_OPT[k].find((o) => o && (o === v || o.startsWith(String(v)) || String(v).includes(o.replace(/（.*$/, ""))));
+        return hit != null ? hit : null;
+      }
+      if (k === "zone") return ZONES[v] !== void 0 ? v : (_a2 = Object.keys(ZONES).find((z) => String(v).includes(z.replace("\u5730\u57DF", "")))) != null ? _a2 : null;
+      if (k === "roadDir") return (_b = ["\u5357", "\u5317", "\u6771", "\u897F"].find((d) => String(v).includes(d))) != null ? _b : null;
+      return v;
+    };
+    const rows = Object.entries(f).filter(([k, v]) => LAB[k] && v !== null && v !== "" && v !== void 0).map(([k, v]) => [k, norm(k, v)]).filter(([, v]) => v !== null);
+    if (!rows.length && !((_a = res.cautions) == null ? void 0 : _a.length)) return toast("\u8CC7\u6599\u304B\u3089\u5024\u3092\u8AAD\u307F\u53D6\u308C\u307E\u305B\u3093\u3067\u3057\u305F", "ng");
+    modal("\u8CC7\u6599\u304B\u3089\u8AAD\u307F\u53D6\u3063\u305F\u5024", `
+    ${res.summary ? `<p>${esc(res.summary)}</p>` : ""}
+    <table class="t"><tr><th></th><th>\u3044\u307E</th><th>\u8CC7\u6599</th></tr>${rows.map(([k, v]) => {
+      var _a2;
+      return `<tr><td><label class="cbx"><input type="checkbox" data-take="${k}" checked> ${LAB[k]}</label></td><td>${esc(st[k] === true ? "\u3042\u308A" : st[k] === false ? "\u306A\u3057" : (_a2 = st[k]) != null ? _a2 : "\u2014")}</td><td><b>${esc(v === true ? "\u3042\u308A" : v === false ? "\u306A\u3057" : v)}</b></td></tr>`;
+    }).join("")}</table>
+    <p class="hint">\u30C1\u30A7\u30C3\u30AF\u3057\u305F\u9805\u76EE\u3060\u3051\u5165\u308C\u307E\u3059\u3002\u8AAD\u307F\u9593\u9055\u3044\u304C\u306A\u3044\u304B\u3001\u5143\u306E\u8CC7\u6599\u3068\u898B\u6BD4\u3079\u3066\u304F\u3060\u3055\u3044\u3002</p>
+    <div class="btns"><button class="btn pri" id="takeBtn">\u30C1\u30A7\u30C3\u30AF\u3057\u305F\u5024\u3092\u5165\u308C\u308B</button></div>`);
+    $("#takeBtn").onclick = () => {
+      var _a2;
+      const take = new Set($$("[data-take]").filter((x) => x.checked).map((x) => x.dataset.take));
+      closeModal();
+      commit();
+      for (const [k, v] of rows) if (take.has(k)) st[k] = v;
+      if (take.has("zone") && ZONES[st.zone] && !take.has("kenpei")) {
+        const [a, b, c] = ZONES[st.zone];
+        st.kenpei = a;
+        st.youseki = b;
+        st.coef = c;
+      }
+      if ((_a2 = res.cautions) == null ? void 0 : _a2.length) st.landAI = { summary: res.summary, cautions: res.cautions, at: Date.now() };
+      V.fitted = false;
+      changed();
+      openLand();
+      toast("\u571F\u5730\u306E\u60C5\u5831\u3092\u5165\u308C\u307E\u3057\u305F");
+    };
   }
   function makeFurnFlow(preFiles) {
     const box = modal(
@@ -3787,6 +4351,7 @@
     }
   }
   async function doFurnish(target) {
+    var _a;
     busy("AI\u304C\u5BB6\u5177\u3092\u7F6E\u3044\u3066\u3044\u307E\u3059\u2026\uFF0830\u79D2\u301C1\u5206\uFF09");
     try {
       const custom = Object.entries(CUSTOM).filter(([k]) => k !== "_tmp").map(([id, c]) => ({ kind: "custom:" + id, name: c.name, w: mm(c.w), d: mm(c.d) }));
@@ -3797,18 +4362,18 @@
       np.floors.forEach((f) => f.furn = []);
       for (const o of res.furniture || []) {
         if (!fdef(o.kind) || String(o.kind).startsWith("custom:") && !CUSTOM[o.kind.slice(7)]) continue;
-        const fi = +o.floor === 2 ? 1 : 0;
-        np.floors[fi].furn.push({ id: uid(), kind: o.kind, x: r3(+o.x / 1e3), y: r3(+o.y / 1e3), rot: [0, 90, 180, 270].includes(+o.rot) ? +o.rot : 0 });
+        const fi = flIdx(o.floor);
+        (_a = np.floors[fi]) == null ? void 0 : _a.furn.push({ id: uid(), kind: o.kind, x: r3(+o.x / 1e3), y: r3(+o.y / 1e3), rot: [0, 90, 180, 270].includes(+o.rot) ? +o.rot : 0 });
       }
       let fiv = cur;
       const show = () => {
-        var _a;
+        var _a2;
         const box = modal(
           "AI\u306E\u5BB6\u5177\u914D\u7F6E",
           `
-        <div class="seg" style="margin-bottom:8px;display:inline-flex"><button data-fv="0" class="${fiv === 0 ? "on" : ""}">1F</button><button data-fv="1" class="${fiv === 1 ? "on" : ""}">2F</button></div>
+        <div class="seg" style="margin-bottom:8px;display:inline-flex">${fvSeg(np, fiv)}</div>
         <div class="minis"><figure>${miniSVG(P, fiv, true)}<figcaption>\u3044\u307E</figcaption></figure><figure>${miniSVG(np, fiv, true)}<figcaption>AI\u306E\u914D\u7F6E</figcaption></figure></div>
-        ${((_a = res.notes) == null ? void 0 : _a.length) ? `<b>\u30DD\u30A4\u30F3\u30C8</b><ul class="tight">${res.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`,
+        ${((_a2 = res.notes) == null ? void 0 : _a2.length) ? `<b>\u30DD\u30A4\u30F3\u30C8</b><ul class="tight">${res.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`,
           [["ok", "\u3053\u306E\u914D\u7F6E\u306B\u3059\u308B", "pri"]],
           (act) => {
             if (act === "ok") {
@@ -3833,7 +4398,6 @@
     }
   }
   function renderSettings() {
-    var _a;
     const st = P.site;
     const s = stats();
     const all = DB.plans.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
@@ -3849,28 +4413,10 @@
     <div class="btns"><button class="btn pri" id="newPlan">\uFF0B \u65B0\u3057\u3044\u6848\uFF08\u540C\u3058\u6577\u5730\u30FB\u7A7A\uFF09</button><button class="btn" id="newSample">\uFF0B \u30B5\u30F3\u30D7\u30EB\u304B\u3089</button></div>
     ${all.length > 1 ? `<h3 style="margin-top:14px">\u6848\u306E\u6BD4\u3079\u3063\u3053</h3><div style="overflow-x:auto"><table class="t"><tr><th>\u6848</th><th>\u5EF6\u5E8A\u33A1</th><th>\u576A</th><th>\u5EFA\u853D\u7387</th><th>\u5BB9\u7A4D\u7387</th><th>\u672C\u4F53\u76EE\u5B89</th><th>\u8981\u78BA\u8A8D</th></tr>${cmpRows}</table></div>` : ""}</div>
 
-  <div class="card"><h3>\u6577\u5730\uFF08\u300C${esc(P.name)}\u300D\uFF09</h3>
-    <div class="row2"><div><label>\u9593\u53E3\u30FB\u6A2A\uFF08m\uFF09</label><input type="number" inputmode="decimal" step="0.01" data-s="w" value="${st.w}"></div><div><label>\u5965\u884C\u30FB\u7E26\uFF08m\uFF09</label><input type="number" inputmode="decimal" step="0.01" data-s="d" value="${st.d}"></div></div>
-    <div class="row"><label>\u6577\u5730\u9762\u7A4D\uFF08\u767B\u8A18\u30FB\u6E2C\u91CF\u306E\u5024\u3002\u7A7A\u6B04\u306A\u3089 \u9593\u53E3\xD7\u5965\u884C = ${fmt(st.w * st.d, 2)}\u33A1\uFF09</label><input type="number" inputmode="decimal" step="0.01" data-s="area" value="${(_a = st.area) != null ? _a : ""}" placeholder="\u4F8B\uFF1A158.42"></div>
-    <div class="row"><label>\u7528\u9014\u5730\u57DF\uFF08\u9078\u3076\u3068\u3088\u304F\u3042\u308B\u5024\u304C\u5165\u308A\u307E\u3059\uFF09</label><select data-s="zone">${Object.keys(ZONES).map((z) => `<option ${z === st.zone ? "selected" : ""}>${z}</option>`).join("")}</select></div>
-    <div class="row3"><div><label>\u5EFA\u853D\u7387\uFF08%\uFF09</label><input type="number" inputmode="decimal" data-s="kenpei" value="${st.kenpei}"></div><div><label>\u5BB9\u7A4D\u7387\uFF08%\uFF09</label><input type="number" inputmode="decimal" data-s="youseki" value="${st.youseki}"></div><div><label>\u5916\u58C1\u5F8C\u9000\uFF08m\uFF09</label><input type="number" inputmode="decimal" step="0.1" data-s="setback" value="${st.setback || 0}"></div></div>
-    <div class="row3"><div><label>\u524D\u9762\u9053\u8DEF\u306E\u5E45\u54E1\uFF08m\uFF09</label><input type="number" inputmode="decimal" step="0.1" data-s="road" value="${st.road}"></div><div><label>\u9053\u8DEF\u306E\u4FC2\u6570</label><select data-s="coef"><option value="0.4" ${+st.coef === 0.4 ? "selected" : ""}>4/10\uFF08\u4F4F\u5C45\u7CFB\uFF09</option><option value="0.6" ${+st.coef === 0.6 ? "selected" : ""}>6/10\uFF08\u305D\u306E\u4ED6\uFF09</option></select></div><div><label>\u9053\u8DEF\u306E\u65B9\u89D2</label><select data-s="roadDir">${["\u5357", "\u5317", "\u6771", "\u897F"].map((d) => `<option ${d === st.roadDir ? "selected" : ""}>${d}</option>`).join("")}</select></div></div>
-    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="corner" ${st.corner ? "checked" : ""}> \u89D2\u5730\u306E\u7DE9\u548C\u3042\u308A\uFF08\u5EFA\u853D\u7387 +10%\uFF09</label>
-    <p class="hint">\u5EFA\u853D\u7387\u30FB\u5BB9\u7A4D\u7387\u30FB\u5916\u58C1\u5F8C\u9000\u306F\u3001\u5E02\u306E\u90FD\u5E02\u8A08\u753B\u60C5\u5831\uFF08\u6A2A\u6D5C\u5E02\u306A\u3089\u300Ci\u30DE\u30C3\u30D4\u30FC\u300D\uFF09\u304B\u3001\u91CD\u8981\u4E8B\u9805\u8AAC\u660E\u66F8\u3067\u6B63\u78BA\u306A\u5024\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u56F3\u306E\u4E0A\u5074\u304C\u5965\u3001\u4E0B\u5074\u304C\u9053\u8DEF\u3067\u3059\u3002\u65B9\u89D2\u306F\u65E5\u5F53\u305F\u308A\u306E3D\u8868\u793A\u3068\u65B9\u4F4D\u30DE\u30FC\u30AF\u306B\u4F7F\u3044\u307E\u3059\u3002</p></div>
-
-  <div class="card"><h3>\u8CBB\u7528\uFF08\u576A\u5358\u4FA1\uFF09</h3>
-    ${(st.makers || []).map((m, i) => `<div class="row2"><div><label>\u4F1A\u793E\u540D</label><input data-mk="${i}" data-k="name" value="${esc(m.name)}"></div><div><label>\u576A\u5358\u4FA1\uFF08\u4E07\u5186\uFF09</label><input type="number" inputmode="decimal" data-mk="${i}" data-k="price" value="${m.price}" placeholder="\u898B\u7A4D\u3082\u308A \xF7 \u576A\u6570"></div></div>`).join("")}
-    <div class="btns"><button class="btn" id="addMk">\uFF0B \u4F1A\u793E\u3092\u8FFD\u52A0</button></div>
-    <div class="row2" style="margin-top:10px"><div><label>\u76EE\u5B89\u306E\u576A\u5358\u4FA1\uFF08\u4E07\u5186\uFF09</label><input type="number" inputmode="decimal" data-s="tsubo" value="${st.tsubo}"></div><div><label>\u4ED8\u5E2F\u5DE5\u4E8B\u30FB\u8AF8\u8CBB\u7528\uFF08\u672C\u4F53\u306E%\uFF09</label><input type="number" inputmode="decimal" data-s="extraPct" value="${st.extraPct}"></div></div>
-    <p class="hint">\u3044\u307E\u306E\u5EF6\u5E8A ${fmt(s.tsubo, 2)}\u576A \u3067\u3001\u300C\u6570\u5B57\u300D\u30BF\u30D6\u306B\u4F1A\u793E\u3054\u3068\u306E\u76EE\u5B89\u304C\u51FA\u307E\u3059\u3002\u898B\u7A4D\u3082\u308A\u306E\u672C\u4F53\u4FA1\u683C \xF7 \u898B\u7A4D\u3082\u308A\u306E\u576A\u6570 \u3067\u576A\u5358\u4FA1\u3092\u51FA\u3059\u3068\u6BD4\u3079\u3084\u3059\u3044\u3067\u3059\u3002</p></div>
-
-  <div class="card"><h3>\u5BB6\u65CF\u30FB\u66AE\u3089\u3057\u65B9</h3>
-    <textarea data-s2="family" placeholder="\u4F8B\uFF1A\u592B\u5A66\uFF0B\u5B50\u3069\u30822\u4EBA\u3002\u5171\u50CD\u304D\u3002\u5728\u5B85\u52E4\u52D9\u3042\u308A\u3002\u8ECA1\u53F0\uFF0B\u81EA\u8EE2\u8ECA2\u53F0\u3002">${esc(P.family || "")}</textarea>
-    <p class="hint">AI\u306E\u30C1\u30A7\u30C3\u30AF\u3067\u4F7F\u3044\u307E\u3059\u3002</p></div>
-
-  <div class="card"><h3>\u66F8\u304D\u51FA\u3057\u30FB\u8AAD\u307F\u8FBC\u307F</h3>
-    <div class="btns"><button class="btn pri" id="pngBtn">\u9593\u53D6\u308A\u56F3\u3092\u753B\u50CF\u3067\u4FDD\u5B58</button><button class="btn" id="jsonOut">\u30C7\u30FC\u30BF\u3092\u4FDD\u5B58\uFF08JSON\uFF09</button><button class="btn" id="jsonInBtn">\u30C7\u30FC\u30BF\u3092\u8AAD\u307F\u8FBC\u3080</button></div>
-    <p class="hint">\u753B\u50CF\u306F1F\u30FB2F\u3092\u4E26\u3079\u305F\u56F3\u306B\u3001\u9762\u7A4D\u3068\u5EFA\u853D\u7387\u30FB\u5BB9\u7A4D\u7387\u3092\u66F8\u304D\u8FBC\u307F\u307E\u3059\u3002\u6253\u3061\u5408\u308F\u305B\u3067\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306B\u898B\u305B\u308B\u306E\u306B\u3069\u3046\u305E\u3002</p></div>
+  <div class="card"><h3>\u571F\u5730\u30FB\u6577\u5730\uFF08\u300C${esc(P.name)}\u300D\uFF09</h3>
+    <div class="sub">${st.w}m \xD7 ${st.d}m\u30FB${esc(st.zone)}\u30FB\u5EFA\u853D\u7387 ${st.kenpei}%\u30FB\u5BB9\u7A4D\u7387 ${st.youseki}%\u30FB${st.roadDir}\u9053\u8DEF ${st.road}m</div>
+    <div class="btns"><button class="btn pri" id="setLand">\u{1F3DE} \u571F\u5730\u306E\u60C5\u5831\u3092\u958B\u304F</button></div>
+    <p class="hint">\u753B\u50CF\u306F\u5404\u968E\u3092\u4E26\u3079\u305F\u56F3\u306B\u3001\u9762\u7A4D\u3068\u5EFA\u853D\u7387\u30FB\u5BB9\u7A4D\u7387\u3092\u66F8\u304D\u8FBC\u307F\u307E\u3059\u3002\u6253\u3061\u5408\u308F\u305B\u3067\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306B\u898B\u305B\u308B\u306E\u306B\u3069\u3046\u305E\u3002</p></div>
 
   <div class="card"><h3>\u30A2\u30AB\u30A6\u30F3\u30C8\u30FB\u540C\u671F</h3><div id="acct"></div></div>
   <p class="hint">House builder \u306F\u81EA\u5206\u306E\u5BB6\u3065\u304F\u308A\u306E\u691C\u8A0E\u7528\u3067\u3059\u3002\u9762\u7A4D\u30FB\u6CD5\u898F\u306E\u6570\u5B57\u306F\u76EE\u5B89\u3067\u3001\u6700\u7D42\u7684\u306A\u5224\u65AD\u306F\u8A2D\u8A08\u8005\u30FB\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002</p>`;
@@ -3928,6 +4474,7 @@
       markDirty(p.id);
       setView("plan");
     };
+    $("#setLand").onclick = openLand;
     $("#pngBtn").onclick = exportPNG;
     $("#jsonOut").onclick = () => {
       const blob = new Blob([JSON.stringify(P, null, 1)], { type: "application/json" });
@@ -4003,12 +4550,12 @@
     const head = 2.2;
     const one = (fi, ox) => `<g transform="translate(${ox + 1.6},${head + 1.6})"><text x="${st.w / 2}" y="${-1.45}" font-size="0.5" font-weight="700" text-anchor="middle" fill="#26292e">${fi + 1}F\u3000${fmt(s.fa[fi], 2)}\u33A1\uFF08${fmt(s.fa[fi] / TSUBO, 2)}\u576A\uFF09</text>${planSVG(P, fi, { k, fs: 12, ghost: false, under: false, furn: showFurn })}</g>`;
     const L = limitState(s);
-    const totalW = W * 2, totalH = Hh + head;
+    const nF = P.floors.length, totalW = W * nF, totalH = Hh + head;
     const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="${Math.round(totalW * k)}" height="${Math.round(totalH * k)}" font-family="-apple-system,'Hiragino Sans',sans-serif">
     <rect width="100%" height="100%" fill="#ffffff"/>
     <text x="0.6" y="0.85" font-size="0.62" font-weight="800" fill="#26292e">${esc(P.name)}</text>
     <text x="0.6" y="1.6" font-size="0.36" fill="#55585e">\u5EF6\u5E8A ${fmt(s.total, 2)}\u33A1\uFF08${fmt(s.tsubo, 2)}\u576A\uFF09\u30FB\u5EFA\u7BC9\u9762\u7A4D ${fmt(s.build, 2)}\u33A1\u30FB\u5EFA\u853D\u7387 ${fmt(s.kr)}%/${s.kl}%${L.ngB ? "\uFF08\u8D85\u904E\uFF09" : ""}\u30FB\u5BB9\u7A4D\u7387 ${fmt(s.yr)}%/${fmt(s.yl, 0)}%${L.ngY ? "\uFF08\u8D85\u904E\uFF09" : ""}\u30FB\u6577\u5730 ${fmt(s.site, 2)}\u33A1</text>
-    ${one(0, 0)}${one(1, W)}</svg>`.replace(/class="t"/g, "");
+    ${P.floors.map((_, i) => one(i, W * i)).join("")}</svg>`.replace(/class="t"/g, "");
     const img = new Image();
     const url = URL.createObjectURL(new Blob([svgStr], { type: "image/svg+xml" }));
     await new Promise((res, rej) => {
@@ -4365,7 +4912,6 @@
     exportPNG();
   };
   $("#mSet").onclick = () => setView("set");
-  $$("#floorSeg button").forEach((b) => b.onclick = () => setFloor(+b.dataset.f));
   $$(".stabs button[data-s]").forEach((b) => b.onclick = () => showSheet(b.dataset.s));
   $("#grip").onclick = () => {
     const s = $("#sheet");
@@ -4417,6 +4963,7 @@
   updUndo();
   $("#planName").textContent = P.name;
   ["ghostBtn", "snapBtn", "furnBtn"].forEach((id) => $("#" + id).classList.add("on"));
+  renderFloorUI();
   renderChips();
   renderSel();
   renderTray();

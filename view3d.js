@@ -246,10 +246,10 @@ export function create3D(el, api) {
 
   function roof(p, levels) {
     const g = new THREE.Group();
-    const f2 = (p.floors[1]?.rooms || []).filter((r) => isBuild(r) && !isOut(r));
-    const f1 = (p.floors[0]?.rooms || []).filter((r) => isBuild(r) && !isOut(r));
-    const topRooms = levels >= 2 && f2.length ? f2 : f1;
-    const topFi = topRooms === f2 ? 1 : 0;
+    const bl = (fi) => (p.floors[fi]?.rooms || []).filter((r) => isBuild(r) && !isOut(r));
+    let topFi = Math.min(levels, p.floors.length) - 1;
+    while (topFi > 0 && !bl(topFi).length) topFi--;
+    const topRooms = bl(topFi);
     if (!topRooms.length) return g;
     const roofC = "#4c5258";
     const gable = (rooms, fi) => {
@@ -276,15 +276,15 @@ export function create3D(el, api) {
       }
     };
     gable(topRooms, topFi);
-    // 2階がない部分の1階屋根（下屋）
-    if (topFi === 1) {
-      const info = unionInfo(f1);
-      const { xs, ys, cov } = info; const ny = ys.length - 1;
-      const top = BASE + SLAB + CEIL + 0.3;
+    // 上の階がない部分の屋根（下屋）
+    for (let fi = 0; fi < topFi; fi++) {
+      const lo = bl(fi), up = bl(fi + 1); if (!lo.length) continue;
+      const { xs, ys, cov } = unionInfo(lo); const ny = ys.length - 1;
+      const top = BASE + fi * FH + SLAB + CEIL + 0.3;
       for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ny; j++) {
         if (!cov[i * ny + j]) continue;
         const mx = (xs[i] + xs[i + 1]) / 2, my = (ys[j] + ys[j + 1]) / 2;
-        if (f2.some((r) => mx > r.x && mx < r.x + r.w && my > r.y && my < r.y + r.h)) continue;
+        if (up.some((r) => mx > r.x && mx < r.x + r.w && my > r.y && my < r.y + r.h)) continue;
         g.add(box(xs[i + 1] - xs[i] + 0.02, 0.12, ys[j + 1] - ys[j] + 0.02, roofC, mx, top, my));
       }
     }
@@ -303,8 +303,8 @@ export function create3D(el, api) {
     // 境界ブロック
     for (const [w, d, x, z] of [[st.w, 0.12, st.w / 2, 0.06], [0.12, st.d, 0.06, st.d / 2], [0.12, st.d, st.w - 0.06, st.d / 2]]) root.add(box(w, 0.3, d, "#c9c5bc", x, 0.15, z));
     const wallH = o.walls === "full" ? CEIL : o.walls === "low" ? 1.0 : 0;
-    const levels = o.levels ?? 2;
-    for (let fi = 0; fi < Math.min(levels, 2); fi++) {
+    const levels = Math.min(o.levels ?? 3, p.floors.length);
+    for (let fi = 0; fi < levels; fi++) {
       const f = p.floors[fi]; const e = BASE + fi * FH;
       for (const r of f.rooms) {
         const t = rt(r.type); const cx = r.x + r.w / 2, cz = r.y + r.h / 2;
@@ -317,7 +317,7 @@ export function create3D(el, api) {
           const th = isOut(r) ? 0.2 : (e + SLAB) - (BASE + SLAB + CEIL);
           root.add(box(r.w, th, r.h, col, cx, e + SLAB - th / 2, cz));
         }
-        if (r.type === "階段" && fi === 0) {
+        if (r.type === "階段" && fi < p.floors.length - 1) {
           // 簡易の階段：長い方向に段を並べる
           const n = 14, alongX = r.w >= r.h, len = alongX ? r.w : r.h, step = len / n, rise = FH / n;
           for (let i = 0; i < n; i++) {
@@ -328,29 +328,29 @@ export function create3D(el, api) {
         }
       }
       const inRooms = f.rooms.filter((r) => !isOut(r));
-      if (wallH === CEIL && (fi === 0 ? levels >= 2 || mode === "walk" : mode === "walk" || o.roof)) {
+      if (wallH === CEIL && (fi < levels - 1 || mode === "walk" || (o.roof && fi > 0))) {
         for (const r of inRooms) {
-          if (r.type === "吹抜" || (fi === 0 && p.floors[1].rooms.some((u) => u.type === "吹抜" && overlap2(u, r)))) continue;
+          if (r.type === "吹抜" || ((p.floors[fi + 1]?.rooms || []).some((u) => u.type === "吹抜" && overlap2(u, r)))) continue;
           const c = box(r.w + 0.02, 0.02, r.h + 0.02, "#f7f6f2", r.x + r.w / 2, e + SLAB + CEIL - 0.012, r.y + r.h / 2); c.castShadow = false; c.receiveShadow = false; root.add(c);
         }
       }
       const outRooms = f.rooms.filter((r) => isOut(r));
       root.add(walls(inRooms, f.open, e + SLAB, wallH === CEIL ? CEIL + 0.03 : wallH, "#fbfbfc"));
-      if (wallH > 0 && fi === 1) root.add(walls(outRooms, [], e + SLAB, Math.min(1.1, wallH), "#e9e6df"));
+      if (wallH > 0 && fi > 0) root.add(walls(outRooms, [], e + SLAB, Math.min(1.1, wallH), "#e9e6df"));
       if (o.furn !== false) for (const it of f.furn) {
         const inside = f.rooms.some((r) => it.x >= r.x && it.x <= r.x + r.w && it.y >= r.y && it.y <= r.y + r.h);
         const m = furn(it); m.position.set(it.x, inside || fi > 0 ? e + SLAB : 0, it.y); root.add(m);
       }
     }
     if (o.labels && mode === "over" && !(o.roof && wallH === CEIL)) {
-      const fi = Math.min(levels, 2) - 1; const f = p.floors[fi]; const e = BASE + fi * FH;
+      const fi = levels - 1; const f = p.floors[fi]; const e = BASE + fi * FH;
       for (const r of f.rooms) { if (r.type === "吹抜" || Math.min(r.w, r.h) < 0.8) continue; const s = floorLabel(r); s.position.set(r.x + r.w / 2, (fi === 0 && isOut(r) ? 0.21 : e + SLAB) + 0.012, r.y + r.h / 2); root.add(s); }
     }
     if (o.roof && wallH === CEIL && mode === "over") root.add(roof(p, levels));
     // 夜の照明（部屋ごとに天井の明かり）
     while (lamps.children.length) lamps.remove(lamps.children[0]);
     const lit = [];
-    for (let fi = 0; fi < Math.min(levels, 2); fi++) for (const r of p.floors[fi].rooms) if (!isOut(r) && r.type !== "吹抜") lit.push([r, fi]);
+    for (let fi = 0; fi < levels; fi++) for (const r of p.floors[fi].rooms) if (!isOut(r) && r.type !== "吹抜") lit.push([r, fi]);
     lit.sort((a, b) => b[0].w * b[0].h - a[0].w * a[0].h);
     for (const [r, fi] of lit.slice(0, touch ? 6 : 12)) { const L = new THREE.PointLight(0xffd9a8, 0.9, Math.max(r.w, r.h) * 1.6 + 1.5, 2); L.position.set(r.x + r.w / 2, BASE + fi * FH + SLAB + CEIL - 0.15, r.y + r.h / 2); lamps.add(L); }
     if (mode === "walk") walkBlocks();
@@ -440,7 +440,7 @@ export function create3D(el, api) {
   }
   function walkFloor(fi) {
     if (mode !== "walk") return;
-    const p = api.getPlan(); const rooms = p.floors[fi].rooms.filter((x) => !isOut(x));
+    const p = api.getPlan(); const rooms = (p.floors[fi]?.rooms || []).filter((x) => !isOut(x));
     if (!rooms.length) return;
     // 同じ場所に部屋があればそこへ、なければ階段へ
     const here = rooms.find((r) => W.x >= r.x && W.x <= r.x + r.w && W.z >= r.y && W.z <= r.y + r.h) || rooms.find((r) => r.type === "階段") || rooms[0];

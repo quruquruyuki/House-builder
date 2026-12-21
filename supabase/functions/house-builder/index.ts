@@ -119,7 +119,7 @@ const FURN_KINDS = [
 const ROOM_ITEM = {
   type: "object",
   properties: {
-    floor: { type: "integer", enum: [1, 2], description: "階" },
+    floor: { type: "integer", enum: [1, 2, 3], description: "階" },
     type: { type: "string", enum: ROOM_TYPES, description: "部屋の種類。いちばん近いもの" },
     name: { type: "string", description: "図に書かれている部屋名（例：LDK 18帖、洋室1）。なければ種類名" },
     x: { type: "number", description: "左端（mm）" },
@@ -132,7 +132,7 @@ const ROOM_ITEM = {
 const OPENING_ITEM = {
   type: "object",
   properties: {
-    floor: { type: "integer", enum: [1, 2] },
+    floor: { type: "integer", enum: [1, 2, 3] },
     kind: { type: "string", enum: OPENING_KINDS, description: "door=開き戸, sliding=引き戸, entrance=玄関ドア, window=腰窓, tall_window=掃き出し窓, small_window=小窓・トイレや浴室の窓" },
     x: { type: "number", description: "中心のX（mm）。壁の線の上" },
     y: { type: "number", description: "中心のY（mm）。壁の線の上" },
@@ -144,7 +144,7 @@ const OPENING_ITEM = {
 const FURN_ITEM = {
   type: "object",
   properties: {
-    floor: { type: "integer", enum: [1, 2] },
+    floor: { type: "integer", enum: [1, 2, 3] },
     kind: { type: "string", enum: FURN_KINDS },
     x: { type: "number", description: "中心X（mm）" },
     y: { type: "number", description: "中心Y（mm）" },
@@ -157,8 +157,8 @@ const PLAN_RULES = `座標のルール：
 - 単位は mm。画像の上を「上」とし、X は右へ、Y は下へ増える。
 - 日本の木造住宅は 910mm（半間 455mm）のマス目でできていることが多い。寸法線・帖数・マス目から縮尺を決め、部屋の端はできるだけ 455mm の倍数にそろえる。
 - 1つの階の部屋どうしは重ならず、すき間なく並ぶようにする（壁の厚みは考えず、壁の中心線で区切る）。
-- 階段は1階と2階で同じ位置・同じ大きさにする。
-- 吹抜は2階の部屋として入れる。バルコニーは2階、ポーチ・ウッドデッキは1階。
+- 階段は上下の階（1階と2階、3階があれば2階と3階）で同じ位置・同じ大きさにする。3階建ての図面なら3階もすべて読み取り、floor=3 で入れる。
+- 吹抜は上の階の部屋として入れる。バルコニーは2階か3階、ポーチ・ウッドデッキは1階。
 - 帖数から寸法を出すときは 1帖＝1.62㎡ で考える。
 - 窓・ドアは部屋の境目（壁の線）の上に置く。図に描かれているものだけでよい。`;
 
@@ -171,7 +171,7 @@ const READ_TOOL = {
       readable: { type: "boolean", description: "間取り図・建物の写真や動画として読み取れたら true" },
       source: { type: "string", enum: ["drawing", "photo", "video", "sketch"], description: "drawing=間取り図, photo=部屋の写真, video=ルームツアー動画のコマ, sketch=手書き" },
       title: { type: "string", description: "短い名前（例：4LDK 総二階 31坪）" },
-      floors: { type: "integer", enum: [1, 2] },
+      floors: { type: "integer", enum: [1, 2, 3] },
       building_w: { type: "number", description: "建物全体の横幅（mm）" },
       building_d: { type: "number", description: "建物全体の縦（mm）" },
       scale_basis: { type: "string", description: "縮尺を何で決めたか（寸法線、帖数、マス目、家具の大きさから推定 など）" },
@@ -256,6 +256,58 @@ function imageBlocks(list: string[], kinds: string[] = []): any[] {
     c.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } });
   });
   return c;
+}
+
+// ── 土地の資料を読む・土地の注意点 ──
+const S = (d: string) => ({ type: ["string", "null"], description: d });
+const N = (d: string) => ({ type: ["number", "null"], description: d });
+const LAND_TOOL = {
+  name: "save_land",
+  description: "土地の情報と、この土地で家を建てるときの注意点を記録する",
+  input_schema: {
+    type: "object",
+    properties: {
+      fields: {
+        type: "object",
+        description: "資料から読み取れた値だけ入れる。読めない・書いていない項目は null。推測で埋めない。",
+        properties: {
+          address: S("所在地・住所"), price: N("土地の価格（万円）"), area: N("敷地面積（㎡、登記・実測の値）"),
+          w: N("間口（m）"), d: N("奥行（m）"), chimoku: S("地目（宅地など）"),
+          zone: S("用途地域。次のどれか：第一種低層住居専用地域/第二種低層住居専用地域/田園住居地域/第一種中高層住居専用地域/第二種中高層住居専用地域/第一種住居地域/第二種住居地域/準住居地域/近隣商業地域/準工業地域"),
+          kenpei: N("建蔽率（%）"), youseki: N("容積率（%）"),
+          fire: S("防火の指定。なし/法22条区域/準防火地域/防火地域 のどれか"),
+          koudo: S("高度地区。なし/第1種/第2種/第3種/その他 のどれか"), absH: N("絶対高さ制限（m）"),
+          road: N("前面道路の幅員（m）"), roadDir: S("道路の方角。南/北/東/西"), frontage: N("接道の長さ（m）"),
+          roadType: S("道路の種類。公道/私道/42条2項道路/位置指定道路 のどれか"),
+          setback: N("外壁後退（m）"), corner: { type: ["boolean", "null"] },
+          diff: N("道路との高低差（m、敷地が高ければ正）"),
+          water: S("上水道（引込済/前面道路まで/なし）"), sewer: S("下水（公共下水/浄化槽）"), gas: S("ガス（都市ガス/プロパン/なし）"),
+          ground: S("地盤（良い/普通/弱い/不明）"), hazard: S("ハザード（浸水・土砂など）"), memo: S("その他の重要な条件（建築条件・地区計画・建築協定・擁壁など）"),
+        },
+      },
+      cautions: { type: "array", items: { type: "object", properties: { level: { type: "string", enum: ["ng", "warn", "info"] }, title: { type: "string" }, detail: { type: "string" } }, required: ["level", "title", "detail"] }, description: "この土地で家を建てるときに気をつけること・確認すべきこと（3〜10件）" },
+      summary: { type: "string", description: "この土地のひとことまとめ" },
+    },
+    required: ["fields", "cautions", "summary"],
+  },
+};
+async function land(body: any) {
+  const list = images(body);
+  const cur = JSON.stringify(body.land ?? {}).slice(0, 8000);
+  const content = [
+    ...imageBlocks(list),
+    {
+      type: "text",
+      text: [
+        list.length ? "これらは土地の資料（販売図面・重要事項説明書・測量図・公図・登記・現地の写真など）です。書かれている値を正確に読み取って save_land の fields に入れてください。" : "次の土地の情報をもとに、注意点をまとめて save_land に記録してください（fields は空のオブジェクトでかまいません）。",
+        `今アプリに入っている土地の情報：${cur}`,
+        "cautions には、この土地に家（木造2〜3階建て）を建てるときに施主が後悔しないための注意点を入れる。例：セットバック、接道2m、北側斜線・高さ制限で3階が難しいか、防火地域の窓や外壁のコスト、高低差・擁壁・地盤改良の費用、上下水道の引込み費用、浸水リスク、建築条件、日当たり。金額の目安があれば書く。",
+      ].join("\n"),
+    },
+  ];
+  const model = await setting("review_model", "claude-sonnet-5-5");
+  const { input } = await claude(model, content, LAND_TOOL, SYSTEM, 6000);
+  return { land: input, model };
 }
 
 // ── 読み取り ──
@@ -350,10 +402,10 @@ async function generate(body: any) {
     {
       type: "text",
       text: [
-        "次の敷地と要望に合う、日本の木造2階建て（または平屋）の間取りを1案つくって save_plan に記録してください。",
+        "次の敷地と要望に合う、日本の木造2階建て（要望や敷地が狭い場合は3階建て、または平屋）の間取りを1案つくって save_plan に記録してください。",
         "座標は敷地の左上が (0,0)、単位mm。Yが大きいほど道路側。roadDir は道路の方角（日当たりを考えて、LDKは南側を優先）。",
         "建蔽率・容積率の上限を必ず守る。外壁は敷地境界から600mm以上離す。駐車場の要望があれば、道路側に車を置けるスペースを残し、furniture に car を入れる。",
-        "910mmのマス目にそろえ、1Fと2Fの階段は同じ位置。窓・ドアもすべての部屋に入れる。主な家具（キッチン・冷蔵庫・ダイニング・ソファ・テレビ台・ベッド・洗濯機・浴槽・便器）も置く。",
+        "910mmのマス目にそろえ、上下の階の階段は同じ位置。窓・ドアもすべての部屋に入れる。主な家具（キッチン・冷蔵庫・ダイニング・ソファ・テレビ台・ベッド・洗濯機・浴槽・便器）も置く。",
         `敷地と制限：${site}`,
         wish ? `家族・要望：${wish}` : "",
         list.length ? "画像は、好みの雰囲気や間取りの参考です。" : "",
@@ -538,6 +590,7 @@ Deno.serve(async (req) => {
       case "render": return json(await render(body));
       case "apply": return json(await apply(body));
       case "review": return json(await review(body));
+      case "land": return json(await land(body));
       default: return json({ error: "unknown action" }, 400);
     }
   } catch (e) {

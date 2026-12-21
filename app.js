@@ -1,6 +1,6 @@
 // House builder — 間取り設計アプリ
 import {
-  TSUBO, JO, MOD, WT, RT, RT_GROUPS, FURN, OPEN, ZONES, rt, isFloor, isBuild, isOut, isHabitable,
+  TSUBO, JO, MOD, WT, BASE, FH, SLAB, CEIL, RT, RT_GROUPS, FURN, OPEN, ZONES, rt, isFloor, isBuild, isOut, isHabitable,
   fdim, odim, fbox, unionInfo, unionArea, wallSegs, outerSegs, overlap, r3, snapTo, uid, samplePlan, emptyPlan, fixPlan, CUSTOM, fdef, INV, TYPES, iconSvg, iconOf,
 } from "./consts.js";
 import { create3D, southVec, furnPreview } from "./view3d.js";
@@ -128,7 +128,8 @@ function splitRoom(r) {
 // ───────── 計算 ─────────
 function stats(p = P) {
   const st = p.site;
-  const site = +st.area > 0 ? +st.area : st.w * st.d;
+  const sbk = roadSetback(st);
+  const site = Math.max(1, (+st.area > 0 ? +st.area : st.w * st.d) - sbk * st.w);
   const allB = []; const fa = []; let extra = 0, garage = 0;
   p.floors.forEach((f) => {
     for (const r of f.rooms) { if (isBuild(r)) allB.push(r); if (!isFloor(r)) extra += r.w * r.h; if (r.type === "ガレージ") garage += r.w * r.h; }
@@ -139,7 +140,8 @@ function stats(p = P) {
   const relief = Math.min(garage, total / 5); // 車庫の緩和（延床の1/5まで）
   const yArea = total - relief;
   const kl = +st.kenpei + (st.corner ? 10 : 0);
-  const roadLim = +st.road < 12 ? +st.road * +st.coef * 100 : Infinity;
+  const roadW = sbk ? 4 : +st.road;
+  const roadLim = roadW < 12 ? roadW * +st.coef * 100 : Infinity;
   const yl = Math.min(+st.youseki, roadLim);
   const per = p.floors.map((f) => unionInfo(f.rooms.filter((r) => !isOut(r) && isBuild(r))));
   return {
@@ -195,7 +197,7 @@ function runChecks(p = P) {
   if (L.ngY) add("ng", `容積率オーバー：${fmt(s.yr)}%（上限 ${fmt(s.yl, 0)}%）`, `延床面積をあと ${fmt(s.yArea - s.maxF, 2)}㎡（${fmt((s.yArea - s.maxF) / JO)}帖）減らす必要があります。${s.roadLim < +st.youseki ? `前面道路の幅（${st.road}m）で上限が ${fmt(s.roadLim, 0)}% に下がっています。` : ""}`);
   else if (L.warnY) add("warn", `容積率が上限に近い：${fmt(s.yr)}% / ${fmt(s.yl, 0)}%`, `残り ${fmt(s.maxF - s.yArea, 2)}㎡。`);
   else add("ok", `容積率 ${fmt(s.yr)}%（上限 ${fmt(s.yl, 0)}%）`, `あと ${fmt(s.maxF - s.yArea, 2)}㎡（${fmt((s.maxF - s.yArea) / JO)}帖）広げられます。`);
-  if (+st.road < 4) add("warn", `前面道路が ${st.road}m（4m未満）`, "道路の中心から2m下がった線が敷地の境界になる「セットバック」が必要なことがあります。敷地面積が減るので、担当者に確認してください。");
+  if (+st.road < 4 && !roadSetback(st)) add("warn", `前面道路が ${st.road}m（4m未満）`, "道路の中心から2m下がった線が敷地の境界になる「セットバック」が必要なことがあります。敷地面積が減るので、担当者に確認してください。");
   // 敷地との関係
   p.floors.forEach((f, fi) => {
     for (const r of f.rooms) {
@@ -219,20 +221,25 @@ function runChecks(p = P) {
       if (a > 0.01) add("warn", `${fi + 1}F「${rs[i].name}」と「${rs[j].name}」が重なっています（${fmt(a, 2)}㎡）`, "重なった分は面積が二重にならないよう計算していますが、図面としては直しておきましょう。", { fi, t: "room", id: rs[j].id });
     }
   });
-  // 階段
-  const st1 = p.floors[0].rooms.filter((r) => r.type === "階段"), st2 = p.floors[1].rooms.filter((r) => r.type === "階段");
-  const has2 = p.floors[1].rooms.some((r) => !isOut(r));
-  if (has2 && (!st1.length || !st2.length)) add("ng", "階段が1Fと2Fの両方にありません", "2階がある場合は、両方の階の同じ位置に階段を置いてください（部屋を選んで「もう一方の階にコピー」が便利です）。");
-  else if (st1.length && st2.length && !st1.some((a) => st2.some((b) => overlap(a, b) > 0.3))) add("warn", "1Fと2Fの階段の位置がずれています", "階段は上下で同じ位置にそろえる必要があります。", { fi: 1, t: "room", id: st2[0].id });
-  // 2階の張り出し・総二階
-  const u1 = p.floors[0].rooms.filter((r) => isBuild(r) && !isOut(r)), u2 = p.floors[1].rooms.filter((r) => isBuild(r) && !isOut(r));
-  if (u2.length && u1.length) {
-    const a1 = unionArea(u1), a2 = unionArea(u2), both = unionArea([...u1, ...u2]);
-    const over = both - a1;
-    if (over > 0.3) add("info", `2Fが1Fより ${fmt(over, 2)}㎡ 張り出しています（オーバーハング）`, "下に柱や壁がない部分は構造の補強や断熱の工夫が必要で、費用が上がりやすい所です。");
-    const ratio = a2 / a1;
-    add(ratio > 0.9 ? "ok" : "info", `総二階率 ${fmt(ratio * 100, 0)}%（1F ${fmt(a1, 1)}㎡ / 2F ${fmt(a2, 1)}㎡）`, ratio > 0.9 ? "1Fと2Fがほぼ同じ形。屋根・基礎が小さく済み、坪単価を抑えやすい形です。" : "1Fが大きい分、屋根と基礎が増えるので、同じ延床でも総二階より割高になりがちです。");
+  // 階段（上下の階で同じ位置に）
+  const used = p.floors.map((f) => f.rooms.some((r) => !isOut(r)));
+  const has2 = used.slice(1).some(Boolean);
+  for (let fi = 1; fi < p.floors.length; fi++) {
+    if (!used[fi]) continue;
+    const lo = p.floors[fi - 1].rooms.filter((r) => r.type === "階段"), up = p.floors[fi].rooms.filter((r) => r.type === "階段");
+    if (!lo.length || !up.length) add("ng", `階段が${fi}Fと${fi + 1}Fの両方にありません`, `${fi + 1}階がある場合は、${fi}Fと${fi + 1}Fの同じ位置に階段を置いてください（部屋を選んで「○Fにもコピー」が便利です）。`);
+    else if (!lo.some((a) => up.some((b) => overlap(a, b) > 0.3))) add("warn", `${fi}Fと${fi + 1}Fの階段の位置がずれています`, "階段は上下で同じ位置にそろえる必要があります。", { fi, t: "room", id: up[0].id });
   }
+  // 上の階の張り出し・総二階
+  const bl = (fi) => p.floors[fi].rooms.filter((r) => isBuild(r) && !isOut(r));
+  for (let fi = 1; fi < p.floors.length; fi++) {
+    const u1 = bl(fi - 1), u2 = bl(fi); if (!u1.length || !u2.length) continue;
+    const a1 = unionArea(u1), a2 = unionArea(u2), over = unionArea([...u1, ...u2]) - a1;
+    if (over > 0.3) add("info", `${fi + 1}Fが${fi}Fより ${fmt(over, 2)}㎡ 張り出しています（オーバーハング）`, "下に柱や壁がない部分は構造の補強や断熱の工夫が必要で、費用が上がりやすい所です。");
+    if (fi === 1) { const ratio = a2 / a1; add(ratio > 0.9 ? "ok" : "info", `総二階率 ${fmt(ratio * 100, 0)}%（1F ${fmt(a1, 1)}㎡ / 2F ${fmt(a2, 1)}㎡）`, ratio > 0.9 ? "1Fと2Fがほぼ同じ形。屋根・基礎が小さく済み、坪単価を抑えやすい形です。" : "1Fが大きい分、屋根と基礎が増えるので、同じ延床でも総二階より割高になりがちです。"); }
+  }
+  heightChecks(p, s, add);
+  landChecks(p, s, add);
   const c1 = cornerCount(s.per[0]);
   if (c1) add(c1 > 8 ? "warn" : c1 > 4 ? "info" : "ok", `1Fの外形の角が ${c1} 個`, c1 > 4 ? "凹凸が増えるほど外壁・屋根・基礎の手間がかかり、費用と雨漏りリスクが増えます。四角（4つ）に近いほど有利です。" : "シンプルな四角形で、コスト面で有利です。");
   // 部屋ごと
@@ -262,7 +269,7 @@ function runChecks(p = P) {
   if (!cnt("玄関")) add("warn", "玄関がありません", "");
   if (!cnt("浴室")) add("warn", "浴室がありません", "");
   if (!cnt("トイレ")) add("warn", "トイレがありません", "");
-  else if (has2 && !p.floors[1].rooms.some((r) => r.type === "トイレ")) add("info", "2Fにトイレがありません", "夜中や朝の混雑、将来の介護を考えると、2Fにもあると便利です（約20〜40万円）。");
+  else if (has2 && !p.floors.slice(1).some((f) => f.rooms.some((r) => r.type === "トイレ"))) add("info", "2Fにトイレがありません", "夜中や朝の混雑、将来の介護を考えると、2Fにもあると便利です（約20〜40万円）。");
   const ldk = all.filter((r) => ["LDK", "リビング", "ダイニング", "キッチン"].includes(r.type) && r.fi === 0);
   if (ldk.length) { const j = ldk.reduce((a, r) => a + jo(r), 0); add(j < 16 ? "info" : "ok", `LDK まわり合計 ${fmt(j)}帖`, j < 16 ? "4人家族ならダイニングテーブルとソファを両方置くには16帖以上が目安です。" : "4人家族でもゆったり使える広さです。"); }
   const store = all.filter((r) => rt(r.type).cat === "store").reduce((a, r) => a + r.w * r.h, 0);
@@ -297,7 +304,7 @@ function runChecks(p = P) {
   const allF = p.floors.flatMap((f) => f.furn);
   if (!allF.some((o) => o.kind === "fridge")) add("info", "冷蔵庫の場所が決まっていません", "置き場所と幅を決めておくと、コンセントや買い替え時のサイズの失敗を防げます。");
   if (!allF.some((o) => o.kind === "washer")) add("info", "洗濯機の場所が決まっていません", "防水パン・排水・コンセントの位置に関わります。");
-  add("info", "このアプリで確認していないこと", "北側斜線・道路斜線・高さ制限、地区計画・建築協定、防火規制、日影規制、構造（耐震等級）は、ハウスメーカーに必ず確認してください。");
+  add("info", "このアプリで確認していないこと", "道路斜線・隣地斜線の細かい緩和、地区計画・建築協定、日影規制、構造（耐震等級・3階建ての構造計算）は、ハウスメーカーに必ず確認してください。北側斜線と高さは屋根を除いたおおよその計算です。");
   const order = { ng: 0, warn: 1, info: 2, ok: 3 };
   return out.sort((a, b) => order[a.lv] - order[b.lv]);
 }
@@ -323,44 +330,169 @@ function furnIssues(p, fi) {
 }
 
 // ───────── 図（SVG） ─────────
-function planSVG(p, fi, o = {}) {
-  const st = p.site, k = o.k || 30, fs = (o.fs || 12) / k, f = p.floors[fi];
-  const ns = 'vector-effect="non-scaling-stroke"';
+let svgSeq = 0;
+// 図面用の模様（床材・芝生・道路など）。id は図ごとに変える（隠れた図の模様を参照すると描かれないため）
+function planDefs(u) {
+  const G = "#c9ccd2", g2 = "#b7bbc2";
+  let wood = `<rect width="1.8" height="0.6" fill="#fff"/>`; const offs = [0.45, 1.25, 0.8, 0.15];
+  for (let i = 0; i < 4; i++) wood += `<path d="M0 ${i * 0.15}H1.8M${offs[i]} ${i * 0.15}v0.15M${offs[i] + 0.9} ${i * 0.15}v0.15" stroke="${G}" stroke-width="0.005"/>`;
+  return `<defs>
+  <pattern id="${u}wood" patternUnits="userSpaceOnUse" width="1.8" height="0.6">${wood}</pattern>
+  <pattern id="${u}tat" patternUnits="userSpaceOnUse" width="0.06" height="0.06"><rect width="0.06" height="0.06" fill="#fff"/><path d="M0 0.03H0.06" stroke="#e1e3e7" stroke-width="0.006"/></pattern>
+  <pattern id="${u}tile" patternUnits="userSpaceOnUse" width="0.3" height="0.3"><rect width="0.3" height="0.3" fill="#fff"/><path d="M0 0H0.3M0 0V0.3" stroke="${G}" stroke-width="0.006"/></pattern>
+  <pattern id="${u}stone" patternUnits="userSpaceOnUse" width="0.45" height="0.45"><rect width="0.45" height="0.45" fill="#fff"/><path d="M0 0H0.45M0 0V0.45M0 0L0.45 0.45" stroke="${g2}" stroke-width="0.007"/></pattern>
+  <pattern id="${u}conc" patternUnits="userSpaceOnUse" width="0.6" height="0.6"><rect width="0.6" height="0.6" fill="#fff"/><circle cx="0.12" cy="0.2" r="0.012" fill="${g2}"/><circle cx="0.42" cy="0.46" r="0.009" fill="${g2}"/><path d="M0.3 0.1l0.04 0.06h-0.08z" fill="none" stroke="${g2}" stroke-width="0.006"/></pattern>
+  <pattern id="${u}wdeck" patternUnits="userSpaceOnUse" width="0.13" height="1.8"><rect width="0.13" height="1.8" fill="#fff"/><path d="M0.12 0V1.8" stroke="${g2}" stroke-width="0.008"/></pattern>
+  <pattern id="${u}deck" patternUnits="userSpaceOnUse" width="0.13" height="1"><rect width="0.13" height="1" fill="#fff"/><path d="M0.12 0V1" stroke="${G}" stroke-width="0.006"/></pattern>
+  <pattern id="${u}grass" patternUnits="userSpaceOnUse" width="1" height="1"><rect width="1" height="1" fill="#fff"/></pattern>
+  <pattern id="${u}asph" patternUnits="userSpaceOnUse" width="1" height="1"><rect width="1" height="1" fill="#f0f1f3"/></pattern>
+  <pattern id="${u}wh" patternUnits="userSpaceOnUse" width="0.05" height="0.05" patternTransform="rotate(45)"><rect width="0.05" height="0.05" fill="#fff"/><path d="M0 0V0.05" stroke="#1b1b1f" stroke-width="0.012"/></pattern>
+  <pattern id="${u}sb" patternUnits="userSpaceOnUse" width="0.2" height="0.2" patternTransform="rotate(45)"><rect width="0.2" height="0.2" fill="#fff"/><line x1="0" y1="0" x2="0" y2="0.2" stroke="#d9837a" stroke-width="0.02"/></pattern>
+  </defs>`;
+}
+const FLOOR_FILL = { wood: "wood", tatami: "tat", wet: "tile", stone: "stone", stair: "wood", deck: "deck", wdeck: "wdeck" };
+// 畳の割り付け（910×1820 を互い違いに）
+function tatamiLines(r) {
+  let d = ""; const U = 0.91;
+  const rows = Math.max(1, Math.round(r.h / U)), rh = r.h / rows;
+  for (let j = 0; j < rows; j++) {
+    const y = r.y + j * rh; if (j) d += `M${r3(r.x)} ${r3(y)}H${r3(r.x + r.w)}`;
+    for (let x = r.x + (j % 2 ? U : 2 * U); x < r.x + r.w - 0.05; x += 2 * U) d += `M${r3(x)} ${r3(y)}V${r3(y + rh)}`;
+  }
+  return d;
+}
+// 家具の記号（中心が原点、回転0で背が上）
+function furnSym(it, d) {
+  const W = d.w, D = d.d, x0 = -W / 2, y0 = -D / 2;
+  const kind = it.inv ? INV[it.inv]?.kind || "" : String(it.kind);
+  const st = 'stroke="#2e2e34" stroke-width="0.75" vector-effect="non-scaling-stroke"';
+  const mono = (c) => c === "none" ? "none" : /^#(1f|22|2b|3b|55)/i.test(c) ? "#d4d5d9" : "#ffffff";
+  const R = (x, y, w, h, fill, rx = 0.02, extra = "") => `<rect x="${r3(x)}" y="${r3(y)}" width="${r3(Math.max(0.01, w))}" height="${r3(Math.max(0.01, h))}" rx="${rx}" fill="${mono(fill)}" ${st} ${extra}/>`;
+  const sym = d.s || ({ fridge: "fridge", cupboard: "store", shelf: "store", wardrobe: "store", washer: "washer", vanity: "vanity", piano: "piano", bike: "bike", mirror: "mirror" })[kind] || "box";
   let h = "";
-  h += `<rect x="0" y="0" width="${st.w}" height="${st.d}" fill="#f6f7f1" stroke="#a9bf8c" stroke-width="1.5" stroke-dasharray="6 4" ${ns}/>`;
+  switch (sym) {
+    case "sofa": {
+      const arm = Math.min(0.2, W * 0.12), back = Math.min(0.24, D * 0.28);
+      h += R(x0, y0, W, D, "#9fadbd", 0.06) + R(x0, y0, W, back, "#8797ab", 0.05) + R(x0, y0, arm, D, "#8797ab", 0.05) + R(-x0 - arm, y0, arm, D, "#8797ab", 0.05);
+      const n = Math.max(1, Math.round((W - arm * 2) / 0.65)), cw = (W - arm * 2) / n;
+      for (let i = 0; i < n; i++) h += R(x0 + arm + i * cw + 0.015, y0 + back + 0.015, cw - 0.03, D - back - 0.04, "#aab8c7", 0.04);
+      break;
+    }
+    case "bed": {
+      h += R(x0, y0, W, D, "#d9c8ab", 0.03) + R(x0 + 0.03, y0 + 0.03, W - 0.06, D - 0.06, "#fbfaf6", 0.03);
+      const np = W >= 1.2 ? 2 : 1, pw = (W - 0.16) / np;
+      for (let i = 0; i < np; i++) h += R(x0 + 0.08 + i * pw + 0.02, y0 + 0.08, pw - 0.04, 0.3, "#ffffff", 0.06);
+      h += R(x0 + 0.03, y0 + 0.5, W - 0.06, D - 0.53, "#c7d5e3", 0.02) + `<path d="M${x0 + 0.03} ${y0 + 0.68}H${-x0 - 0.03}" ${st}/>`;
+      break;
+    }
+    case "dining": {
+      const n = W > 1.55 ? 3 : 2, cw = 0.42, gap = W / n;
+      for (let i = 0; i < n; i++) { const cx = x0 + gap * (i + 0.5) - cw / 2; h += R(cx, y0 - 0.36, cw, 0.4, "#b48c62", 0.06) + R(cx, -y0 - 0.04, cw, 0.4, "#b48c62", 0.06); }
+      h += R(x0, y0, W, D, "#c9a173", 0.03) + R(x0 + 0.05, y0 + 0.05, W - 0.1, D - 0.1, "none", 0.02, 'stroke-opacity=".35"');
+      break;
+    }
+    case "table": h += R(x0, y0, W, D, "#c9a173", 0.03) + R(x0 + 0.04, y0 + 0.04, W - 0.08, D - 0.08, "none", 0.02, 'stroke-opacity=".35"'); break;
+    case "tv": h += R(x0, y0, W, D, "#7a6656", 0.02) + R(-W * 0.36, y0 + 0.03, W * 0.72, 0.06, "#1f1f24", 0.01); break;
+    case "kitchen": {
+      h += R(x0, y0, W, D, "#f1f0ed", 0.02) + R(x0 + 0.04, y0 + 0.04, W - 0.08, D - 0.08, "none", 0.01, 'stroke-opacity=".3"');
+      const sw = Math.min(0.75, W * 0.3); h += R(-W * 0.12 - sw / 2, -D * 0.27, sw, D * 0.5, "#d4dee5", 0.06);
+      for (const [cx, cy] of [[W * 0.24, -D * 0.12], [W * 0.38, -D * 0.12], [W * 0.31, D * 0.14]]) h += `<circle cx="${r3(cx)}" cy="${r3(cy)}" r="0.085" fill="none" ${st}/><circle cx="${r3(cx)}" cy="${r3(cy)}" r="0.035" fill="#2e2e34"/>`;
+      break;
+    }
+    case "tub": h += R(x0, y0, W, D, "#f5f8f9", 0.06) + R(x0 + 0.07, y0 + 0.07, W - 0.14, D - 0.14, "#d6e8f1", 0.18) + `<circle cx="${r3(-x0 - 0.22)}" cy="0" r="0.03" fill="none" ${st}/>`; break;
+    case "toilet": h += R(x0 + W * 0.05, y0, W * 0.9, D * 0.25, "#ffffff", 0.03) + `<ellipse cx="0" cy="${r3(y0 + D * 0.6)}" rx="${r3(W * 0.42)}" ry="${r3(D * 0.36)}" fill="#ffffff" ${st}/><ellipse cx="0" cy="${r3(y0 + D * 0.62)}" rx="${r3(W * 0.26)}" ry="${r3(D * 0.22)}" fill="#fff" ${st}/>`; break;
+    case "fridge": h += R(x0, y0, W, D, "#e4e7ea", 0.03) + `<path d="M0 ${r3(y0 + D * 0.2)}V${r3(-y0)}M${x0} ${r3(y0 + D * 0.2)}H${-x0}" ${st}/>`; break;
+    case "washer": h += R(x0, y0, W, D, "#f2f4f6", 0.05) + `<circle cx="0" cy="${r3(D * 0.06)}" r="${r3(Math.min(W, D) * 0.32)}" fill="#fff" ${st}/>`; break;
+    case "vanity": h += R(x0, y0, W, D, "#f4f4f2", 0.03) + `<ellipse cx="0" cy="${r3(D * 0.06)}" rx="${r3(W * 0.3)}" ry="${r3(D * 0.28)}" fill="#fff" ${st}/>`; break;
+    case "store": h += R(x0, y0, W, D, "#cfae86", 0.01) + `<path d="M${x0} ${y0}L${-x0} ${-y0}M${-x0} ${y0}L${x0} ${-y0}" ${st} stroke-opacity=".45"/>`; break;
+    case "piano": h += R(x0, y0, W, D, "#2b2725", 0.02) + R(x0 + 0.05, -y0 - D * 0.28, W - 0.1, D * 0.22, "#ffffff", 0.005); break;
+    case "plant": h += `<circle r="${r3(Math.min(W, D) / 2)}" fill="#fff" ${st} stroke-dasharray="3 2"/><circle cx="${r3(W * 0.12)}" cy="${r3(-D * 0.1)}" r="${r3(Math.min(W, D) * 0.28)}" fill="none" ${st}/><circle r="${r3(Math.min(W, D) * 0.1)}" fill="#fff" ${st}/>`; break;
+    case "car": h += R(x0, y0, W, D, d.c || "#7a8ca5", 0.35) + R(x0 + 0.12, y0 + D * 0.3, W - 0.24, D * 0.4, "rgba(255,255,255,.28)", 0.15) + R(x0 + 0.16, -y0 - D * 0.3 - 0.1, W - 0.32, 0.3, "#3b4552", 0.08) + R(x0 + 0.16, y0 + D * 0.2, W - 0.32, 0.22, "#3b4552", 0.08); break;
+    case "bike": h = `<circle cx="0" cy="${r3(y0 + 0.3)}" r="0.3" fill="none" ${st}/><circle cx="0" cy="${r3(-y0 - 0.3)}" r="0.3" fill="none" ${st}/><path d="M0 ${r3(y0 + 0.3)}V${r3(-y0 - 0.3)}M${-W / 2} ${r3(y0 + 0.2)}H${W / 2}" ${st}/>`; break;
+    case "mirror": h += R(x0, y0 + D * 0.3, W, D * 0.4, "#d6dde4", 0.01); break;
+    default: h += R(x0, y0, W, D, d.photo ? "#efe9df" : "#ece5d9", 0.04) + R(x0 + 0.04, y0 + 0.04, W - 0.08, D - 0.08, "none", 0.03, 'stroke-opacity=".3"');
+  }
+  return { h, generic: sym === "box" || sym === "custom" };
+}
+
+function planSVG(p, fi, o = {}) {
+  const st = p.site, k = o.k || 30, fs = (o.fs || 12) / k, f = p.floors[fi] || { rooms: [], furn: [], open: [] };
+  const ns = 'vector-effect="non-scaling-stroke"';
+  const u = o.interactive ? "hbM" : "hb" + (++svgSeq) + "_";
+  let h = planDefs(u);
+  // 敷地（芝生）・道路
+  h += `<rect x="-2" y="${st.d}" width="${st.w + 4}" height="${st.road}" fill="url(#${u}asph)"/>`;
+  h += `<path d="M-2 ${st.d}H${st.w + 2}M-2 ${st.d + st.road}H${st.w + 2}" stroke="#8b8e96" stroke-width="1" ${ns}/>`;
+  if (+st.road >= 4) h += `<path d="M-2 ${st.d + st.road / 2}H${st.w + 2}" stroke="#a4a7ae" stroke-width="0.8" stroke-dasharray="14 5 2 5" ${ns}/>`;
+  h += `<rect x="0" y="0" width="${st.w}" height="${st.d}" fill="url(#${u}grass)"/>`;
+  const sbk = roadSetback(st);
+  if (sbk) h += `<rect x="0" y="${st.d - sbk}" width="${st.w}" height="${sbk}" fill="url(#${u}sb)"/><text class="t" x="${st.w / 2}" y="${st.d - sbk / 2}" font-size="${fs * 0.8}" fill="#b24a40" text-anchor="middle" dominant-baseline="central">セットバック ${fmt(sbk, 2)}m</text>`;
   if (o.grid !== false) {
     let g = ""; for (let x = 0.91; x < st.w - 1e-6; x += 0.91) g += `M${r3(x)} 0V${st.d}`; for (let y = 0.91; y < st.d - 1e-6; y += 0.91) g += `M0 ${r3(y)}H${st.w}`;
-    h += `<path d="${g}" stroke="#e6eadb" stroke-width="1" fill="none" ${ns}/>`;
+    h += `<path d="${g}" stroke="#e3e6eb" stroke-width="0.6" fill="none" ${ns}/>`;
   }
-  h += `<rect x="-2" y="${st.d}" width="${st.w + 4}" height="${st.road}" fill="#e7e6ec"/>`;
-  h += `<text class="t" x="${st.w / 2}" y="${st.d + st.road / 2}" font-size="${fs}" fill="#6f6f6a" text-anchor="middle" dominant-baseline="central">前面道路 幅員 ${st.road}m（${esc(st.roadDir)}）</text>`;
+  h += `<rect x="0" y="0" width="${st.w}" height="${st.d}" fill="none" stroke="#b5544a" stroke-width="1.3" stroke-dasharray="10 3 2 3" ${ns}/>`;
+  h += `<text class="t" x="${st.w / 2}" y="${st.d + st.road / 2}" font-size="${fs}" fill="#55565c" text-anchor="middle" dominant-baseline="central" style="paint-order:stroke" stroke="#f0f1f3" stroke-width="${fs * 0.5}">前面道路 幅員 ${st.road}m（${esc(st.roadDir)}）</text>`;
   // 方位
   const [sx, sy] = southVec(st.roadDir); const nx = -sx, ny = -sy; const ax = -0.9, ay = -0.9, al = 0.55;
   h += `<g><circle cx="${ax}" cy="${ay}" r="${al}" fill="#fff" stroke="#888" stroke-width="1" ${ns}/><path d="M${ax + nx * al * 0.85} ${ay + ny * al * 0.85}L${ax - ny * al * 0.35} ${ay + nx * al * 0.35}L${ax + ny * al * 0.35} ${ay - nx * al * 0.35}Z" fill="#c0392b"/><text class="t" x="${ax + nx * al * 1.5}" y="${ay + ny * al * 1.5}" font-size="${fs}" font-weight="700" fill="#c0392b" text-anchor="middle" dominant-baseline="central">N</text></g>`;
-  h += `<text class="t" x="${st.w / 2}" y="${-0.35}" font-size="${fs}" fill="#5f7d42" text-anchor="middle" dominant-baseline="central">${fmm(st.w)}</text>`;
-  h += `<text class="t" transform="translate(${st.w + 0.4},${st.d / 2}) rotate(90)" font-size="${fs}" fill="#5f7d42" text-anchor="middle" dominant-baseline="central">${fmm(st.d)}</text>`;
+  h += `<text class="t" x="${st.w / 2}" y="${-0.35}" font-size="${fs}" fill="#8a4a42" text-anchor="middle" dominant-baseline="central">${fmm(st.w)}</text>`;
+  h += `<text class="t" transform="translate(${st.w + 0.4},${st.d / 2}) rotate(90)" font-size="${fs}" fill="#8a4a42" text-anchor="middle" dominant-baseline="central">${fmm(st.d)}</text>`;
   if (o.under !== false && f.under?.src) {
-    const u = f.under;
-    h += `<image href="${u.src}" x="${u.x}" y="${u.y}" width="${u.w}" height="${u.w * u.ar}" opacity="${u.op ?? 0.5}" preserveAspectRatio="none" pointer-events="none"/>`;
+    const un = f.under;
+    h += `<image href="${un.src}" x="${un.x}" y="${un.y}" width="${un.w}" height="${un.w * un.ar}" opacity="${un.op ?? 0.5}" preserveAspectRatio="none" pointer-events="none"/>`;
   }
+  const dim = f.under?.src && o.under !== false;
+  const inR = f.rooms.filter((r) => !isOut(r));
   if (o.ghost) {
-    const og = p.floors[1 - fi];
-    for (const r of og.rooms) h += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="#9a948a" stroke-dasharray="4 3" stroke-width="1" ${ns} pointer-events="none"/>`;
+    const og = p.floors[fi > 0 ? fi - 1 : 1] || { rooms: [] };
+    for (const r of og.rooms) h += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="#8d877c" stroke-dasharray="4 3" stroke-width="1" ${ns} pointer-events="none"/>`;
   }
   const selId = o.sel?.id;
-  // 部屋
-  const dim = f.under?.src && o.under !== false;
+  // 部屋（床の仕上げ）
   for (const r of f.rooms) {
     const t = rt(r.type), on = selId === r.id, out = isOut(r);
-    h += `<g data-id="${r.id}" data-t="room"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${t.c}" fill-opacity="${dim ? 0.55 : 1}" stroke="${on ? "#f5b62a" : out ? "#9a98a8" : "#cfc6b4"}" stroke-width="${on ? 3 : out ? 1.2 : 0.6}" ${ns} ${r.type === "吹抜" || out ? 'stroke-dasharray="5 4"' : ""}/>`;
-    if (r.type === "吹抜") h += `<path d="M${r.x} ${r.y}L${r.x + r.w} ${r.y + r.h}M${r.x + r.w} ${r.y}L${r.x} ${r.y + r.h}" stroke="#c9c7d4" stroke-width="1" ${ns}/>`;
-    if (r.type === "階段") { let sp = ""; const n = Math.max(2, Math.round(Math.max(r.w, r.h) / 0.23)); const ax2 = r.w >= r.h; for (let i = 1; i < n; i++) sp += ax2 ? `M${r3(r.x + (r.w * i) / n)} ${r.y}V${r.y + r.h}` : `M${r.x} ${r3(r.y + (r.h * i) / n)}H${r.x + r.w}`; h += `<path d="${sp}" stroke="#bfae92" stroke-width="0.8" ${ns}/>`; }
+    const pat = r.type === "ガレージ" ? "conc" : FLOOR_FILL[t.f];
+    const fill = r.type === "吹抜" || !pat ? "#ffffff" : `url(#${u}${pat})`;
+    h += `<g data-id="${r.id}" data-t="room"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${fill}" fill-opacity="${dim ? 0.5 : 1}" stroke="${on ? "#f5b62a" : out ? "#8f8d9c" : "none"}" stroke-width="${on ? 3 : 1.2}" ${ns} ${r.type === "吹抜" || out ? 'stroke-dasharray="5 4"' : ""}/>`;
+    if (t.f === "tatami") h += `<path d="${tatamiLines(r)}" stroke="#3a3a40" stroke-width="0.014" fill="none"/>`;
+    if (r.type === "吹抜") h += `<path d="M${r.x} ${r.y}L${r.x + r.w} ${r.y + r.h}M${r.x + r.w} ${r.y}L${r.x} ${r.y + r.h}" stroke="#b9b6c6" stroke-width="1" ${ns}/>`;
+    if (r.type === "階段") {
+      let sp = ""; const n = Math.max(2, Math.round(Math.max(r.w, r.h) / 0.23)); const ax2 = r.w >= r.h;
+      for (let i = 1; i < n; i++) sp += ax2 ? `M${r3(r.x + (r.w * i) / n)} ${r.y}V${r.y + r.h}` : `M${r.x} ${r3(r.y + (r.h * i) / n)}H${r.x + r.w}`;
+      h += `<path d="${sp}" stroke="#3a3a40" stroke-width="0.012"/>`;
+      const up = (p.floors[fi + 1]?.rooms || []).some((x) => x.type === "階段"), m = 0.2;
+      const [x1, y1, x2, y2] = ax2 ? [r.x + m, r.y + r.h / 2, r.x + r.w - m, r.y + r.h / 2] : [r.x + r.w / 2, r.y + r.h - m, r.x + r.w / 2, r.y + m];
+      const ah = 0.16, ux = ax2 ? 1 : 0, uy = ax2 ? 0 : -1;
+      h += `<path d="M${x1} ${y1}L${x2} ${y2}M${x2 - ux * ah - uy * ah * 0.6} ${y2 - uy * ah + ux * ah * 0.6}L${x2} ${y2}L${x2 - ux * ah + uy * ah * 0.6} ${y2 - uy * ah - ux * ah * 0.6}" stroke="#1b1b1f" stroke-width="0.018" fill="none"/>`;
+      h += `<circle cx="${x1}" cy="${y1}" r="0.05" fill="#1b1b1f"/><text class="t" x="${x1 + (ax2 ? 0.05 : 0.18)}" y="${y1 + (ax2 ? -0.2 : 0)}" font-size="${fs * 0.65}" fill="#1b1b1f" font-weight="700" dominant-baseline="central">${up ? "UP" : "DN"}</text>`;
+    }
     h += `</g>`;
   }
-  // 壁（黒い太線）
-  const segs = wallSegs(f.rooms.filter((r) => !isOut(r)));
-  let wp = ""; for (const s of segs) wp += s.dir === "h" ? `M${r3(s.s)} ${s.c}H${r3(s.e)}` : `M${s.c} ${r3(s.s)}V${r3(s.e)}`;
-  h += `<path d="${wp}" stroke="#1d1d22" stroke-width="${WT + 0.02}" stroke-linecap="square" fill="none" pointer-events="none"/>`;
+  // 壁：内壁は細め、外壁は太く。柱も描く
+  const segs = wallSegs(inR), outer = outerSegs(inR);
+  let wp = ""; for (const s2 of segs) wp += s2.dir === "h" ? `M${r3(s2.s)} ${s2.c}H${r3(s2.e)}` : `M${s2.c} ${r3(s2.s)}V${r3(s2.e)}`;
+  h += `<path d="${wp}" stroke="#1b1b1f" stroke-width="0.11" stroke-linecap="square" fill="none" pointer-events="none"/><path d="${wp}" stroke="url(#${u}wh)" stroke-width="0.08" stroke-linecap="square" fill="none" pointer-events="none"/>`;
+  let op2 = ""; for (const s2 of outer) op2 += s2.dir === "h" ? `M${r3(s2.s)} ${s2.c}H${r3(s2.e)}` : `M${s2.c} ${r3(s2.s)}V${r3(s2.e)}`;
+  h += `<path d="${op2}" stroke="#1b1b1f" stroke-width="0.17" stroke-linecap="square" fill="none" pointer-events="none"/><path d="${op2}" stroke="url(#${u}wh)" stroke-width="0.135" stroke-linecap="square" fill="none" pointer-events="none"/>`;
+  const posts = new Map(); for (const s2 of segs) for (const v of [s2.s, s2.e]) { const [x, y] = s2.dir === "h" ? [v, s2.c] : [s2.c, v]; posts.set(`${r3(x)},${r3(y)}`, [x, y]); }
+  h += `<g fill="#ffffff" stroke="#1b1b1f" stroke-width="0.014" pointer-events="none">${[...posts.values()].map(([x, y]) => `<rect x="${r3(x - 0.07)}" y="${r3(y - 0.07)}" width="0.14" height="0.14"/><path d="M${r3(x - 0.07)} ${r3(y - 0.07)}l0.14 0.14m0 -0.14l-0.14 0.14"/>`).join("")}</g>`;
+  // 寸法線（CADふう：外周の連続寸法＋全体寸法）
+  const bR = inR.filter(isBuild);
+  if (bR.length && o.dims !== false) {
+    const X0 = Math.min(...bR.map((r) => r.x)), X1 = Math.max(...bR.map((r) => r.x + r.w)), Y0 = Math.min(...bR.map((r) => r.y)), Y1 = Math.max(...bR.map((r) => r.y + r.h));
+    const xs = [...new Set(bR.flatMap((r) => [r3(r.x), r3(r.x + r.w)]))].sort((a2, b2) => a2 - b2);
+    const ys = [...new Set(bR.flatMap((r) => [r3(r.y), r3(r.y + r.h)]))].sort((a2, b2) => a2 - b2);
+    const fsz = fs * 0.62, gap = Math.max(0.35, fs * 1.6), tk = 0.07;
+    let dl = "", dt = "";
+    const fits = (L, t) => L * k > t.length * fsz * k * 0.62 + 4;
+    const chainH = (arr, y) => { dl += `M${arr[0]} ${y}H${arr[arr.length - 1]}`; arr.forEach((x) => { dl += `M${x - tk} ${y + tk}L${x + tk} ${y - tk}M${x} ${y + gap * 0.35}V${y - tk}`; }); for (let i = 0; i < arr.length - 1; i++) { const L = arr[i + 1] - arr[i], t = fmm(L); if (fits(L, t)) dt += `<text class="t" x="${(arr[i] + arr[i + 1]) / 2}" y="${y - fsz * 0.65}" font-size="${fsz}" fill="#26262b" text-anchor="middle" dominant-baseline="central">${t}</text>`; } };
+    const chainV = (arr, x) => { dl += `M${x} ${arr[0]}V${arr[arr.length - 1]}`; arr.forEach((y) => { dl += `M${x - tk} ${y + tk}L${x + tk} ${y - tk}M${x + gap * 0.35} ${y}H${x - tk}`; }); for (let i = 0; i < arr.length - 1; i++) { const L = arr[i + 1] - arr[i], t = fmm(L); if (fits(L, t)) dt += `<text class="t" transform="translate(${x - fsz * 0.65},${(arr[i] + arr[i + 1]) / 2}) rotate(-90)" font-size="${fsz}" fill="#26262b" text-anchor="middle" dominant-baseline="central">${t}</text>`; } };
+    const gx = Math.min(gap, Math.max(0.2, X0 / 2.4)), gy = Math.min(gap, Math.max(0.2, Y0 / 2.4));
+    chainH(xs, Y0 - gy); chainV(ys, X0 - gx);
+    if (xs.length > 2) chainH([r3(X0), r3(X1)], Y0 - gy * 2); if (ys.length > 2) chainV([r3(Y0), r3(Y1)], X0 - gx * 2);
+    h += `<path d="${dl}" stroke="#3c3c44" stroke-width="0.8" fill="none" ${ns} pointer-events="none"/><g pointer-events="none">${dt}</g>`;
+  }
   // 壁をつかむための見えない太い線（1本ずつ）
   if (o.interactive) wallPieces(f).forEach((w, i) => {
     const a = w.s + 0.08, b = w.e - 0.08; if (b <= a) return;
@@ -369,28 +501,31 @@ function planSVG(p, fi, o = {}) {
   });
   if (o.sel?.t === "wall" && o.interactive) {
     const w = o.sel.w, hz = w.dir === "h", m = (w.s + w.e) / 2;
-    h += hz ? `<line x1="${w.s}" y1="${w.c}" x2="${w.e}" y2="${w.c}" stroke="#f5b62a" stroke-width="${WT + 0.06}" pointer-events="none"/>`
-      : `<line x1="${w.c}" y1="${w.s}" x2="${w.c}" y2="${w.e}" stroke="#f5b62a" stroke-width="${WT + 0.06}" pointer-events="none"/>`;
+    h += hz ? `<line x1="${w.s}" y1="${w.c}" x2="${w.e}" y2="${w.c}" stroke="#f5b62a" stroke-width="0.2" pointer-events="none"/>`
+      : `<line x1="${w.c}" y1="${w.s}" x2="${w.c}" y2="${w.e}" stroke="#f5b62a" stroke-width="0.2" pointer-events="none"/>`;
     const gx = hz ? m : w.c, gy = hz ? w.c : m, R2 = 15 / k;
     h += `<circle cx="${gx}" cy="${gy}" r="${R2}" fill="#1d1d22" stroke="#fff" stroke-width="2" ${ns} pointer-events="none"/>`;
     h += `<text class="t" x="${gx}" y="${gy}" font-size="${R2 * 1.3}" fill="#fff" font-weight="800" text-anchor="middle" dominant-baseline="central" ${hz ? "" : `transform="rotate(90 ${gx} ${gy})"`}>⇕</text>`;
   }
-  // 窓・ドア
+  // 窓・ドア（壁を切り欠いて、サッシ・扉を描く）
   for (const op of f.open) {
     const d = odim(op), w = d.w, on = selId === op.id, s = op.flip ? -1 : 1;
-    const col = on ? "#e09a00" : "#55555f";
+    const col = on ? "#e09a00" : "#3d3d45", T = 0.17;
     h += `<g data-id="${op.id}" data-t="open" transform="translate(${op.x},${op.y}) rotate(${op.rot || 0})">`;
-    h += `<rect x="${-w / 2}" y="${-WT / 2 - 0.03}" width="${w}" height="${WT + 0.06}" fill="#ffffff"/>`;
+    h += `<rect x="${-w / 2}" y="${-T / 2}" width="${w}" height="${T}" fill="${on ? "#fff4d6" : "#ffffff"}"/>`;
+    h += `<path d="M${-w / 2} ${-T / 2}V${T / 2}M${w / 2} ${-T / 2}V${T / 2}" stroke="#2a2a30" stroke-width="0.03"/>`;
     if (d.t === "win") {
-      h += `<rect x="${-w / 2}" y="${-WT / 2}" width="${w}" height="${WT}" fill="#ffffff" stroke="${on ? col : "#8a8a96"}" stroke-width="${on ? 2.5 : 1}" ${ns}/>`;
-      h += `<path d="M${-w / 2} 0H${w / 2}" stroke="#8a8a96" stroke-width="1" ${ns}/>`;
-      if (op.kind === "tall_window") h += `<path d="M${-w / 2} ${WT / 2 + 0.07}H${w / 2}" stroke="#8a8a96" stroke-width="1" stroke-dasharray="3 2" ${ns}/>`;
+      h += `<path d="M${-w / 2} ${-T / 2}H${w / 2}M${-w / 2} ${T / 2}H${w / 2}" stroke="#1b1b1f" stroke-width="0.012"/>`;
+      if (op.kind === "small_window") h += `<path d="M${-w / 2} 0H${w / 2}" stroke="${on ? col : "#1b1b1f"}" stroke-width="0.02"/>`;
+      else h += `<path d="M${-w / 2} -0.025H${w * 0.06}M${-w * 0.06} 0.025H${w / 2}" stroke="${on ? col : "#1b1b1f"}" stroke-width="0.02"/>`;
+      if (op.kind === "tall_window") h += `<path d="M${-w / 2} ${T / 2 + 0.07}H${w / 2}" stroke="#9a9aa4" stroke-width="1" stroke-dasharray="3 2" ${ns}/>`;
     } else if (d.t === "slide") {
-      h += `<path d="M${-w / 2} ${-0.025}H${w * 0.15}M${-w * 0.15} ${0.025}H${w / 2}" stroke="${col}" stroke-width="${on ? 2.5 : 1.5}" ${ns}/>`;
-      h += `<rect x="${-w / 2}" y="${-WT / 2}" width="${w}" height="${WT}" fill="transparent"/>`;
+      h += `<rect x="${-w / 2}" y="-0.045" width="${w * 0.55}" height="0.035" fill="#ffffff" stroke="${col}" stroke-width="${on ? 2 : 0.9}" ${ns}/><rect x="${-w * 0.05}" y="0.01" width="${w * 0.55}" height="0.035" fill="#ffffff" stroke="${col}" stroke-width="${on ? 2 : 0.9}" ${ns}/>`;
     } else {
-      h += `<path d="M${-w / 2} 0L${-w / 2} ${s * w}M${w / 2} 0A${w} ${w} 0 0 ${s > 0 ? 1 : 0} ${-w / 2} ${s * w}" fill="none" stroke="${col}" stroke-width="${on ? 2.5 : 1}" ${ns}/>`;
-      h += `<path d="M${-w / 2} 0L${w / 2} 0L${-w / 2} ${s * w}Z" fill="${on ? "rgba(245,182,42,.15)" : "rgba(0,0,0,.015)"}"/>`;
+      const lt = op.kind === "entrance" ? 0.06 : 0.04;
+      h += `<path d="M${-w / 2} 0L${w / 2} 0L${-w / 2} ${s * w}Z" fill="${on ? "rgba(245,182,42,.15)" : "none"}"/>`;
+      h += `<path d="M${w / 2} 0A${w} ${w} 0 0 ${s > 0 ? 1 : 0} ${-w / 2} ${s * w}" fill="none" stroke="${col}" stroke-width="${on ? 2 : 0.7}" ${ns}/>`;
+      h += `<rect x="${-w / 2 - lt / 2}" y="${s > 0 ? 0 : -w}" width="${lt}" height="${w}" fill="${op.kind === "entrance" ? "#d8d8dc" : "#ffffff"}" stroke="${col}" stroke-width="${on ? 2 : 0.9}" ${ns}/>`;
     }
     h += `</g>`;
   }
@@ -398,12 +533,12 @@ function planSVG(p, fi, o = {}) {
   const bad = o.interactive ? furnIssues(p, fi) : {};
   if (o.furn !== false) for (const it of f.furn) {
     const d = fdim(it), on = selId === it.id, ng = bad[it.id];
-    const lab = Math.min(d.w, d.d) * k > 24;
-    h += `<g data-id="${it.id}" data-t="furn" transform="translate(${it.x},${it.y}) rotate(${it.rot || 0})">`;
-    h += `<rect x="${-d.w / 2}" y="${-d.d / 2}" width="${d.w}" height="${d.d}" rx="${Math.min(0.06, Math.min(d.w, d.d) * 0.1)}" fill="${ng ? "url(#hatch)" : "#ffffff"}" stroke="${ng ? "#d63c34" : on ? "#f5b62a" : "#55555f"}" stroke-width="${on ? 3 : ng ? 2 : 1.2}" ${ns}/>`;
-    if (["sofa", "bed", "tv", "toilet", "car", "kitchen", "dining"].includes(d.s) || d.inv) h += `<path d="M${-d.w * 0.3} ${d.d / 2 - Math.min(0.08, d.d * 0.15)}H${d.w * 0.3}" stroke="#55555f" stroke-width="1.6" ${ns}/>`;
+    const { h: sy, generic } = furnSym(it, d);
+    h += `<g data-id="${it.id}" data-t="furn" transform="translate(${it.x},${it.y}) rotate(${it.rot || 0})">${sy}`;
+    h += `<rect x="${-d.w / 2}" y="${-d.d / 2}" width="${d.w}" height="${d.d}" rx="0.03" fill="${ng ? "url(#hatch)" : "transparent"}" fill-opacity="${ng ? 0.75 : 1}" stroke="${ng ? "#d63c34" : on ? "#f5b62a" : "none"}" stroke-width="${on ? 3 : 2}" ${ns}/>`;
     h += `</g>`;
-    if (lab) { const bx = fbox(it); const ff = Math.min(fs * 0.72, (bx.w * 0.88) / Math.max(1, [...d.n].length)); if (ff > fs * 0.38) h += `<text class="t" x="${it.x}" y="${it.y}" font-size="${ff}" font-weight="600" fill="#55555f" text-anchor="middle" dominant-baseline="central">${esc(d.n)}</text>`; }
+    const lab = generic && Math.min(d.w, d.d) * k > 24;
+    if (lab) { const bx = fbox(it); const ff = Math.min(fs * 0.72, (bx.w * 0.88) / Math.max(1, [...d.n].length)); if (ff > fs * 0.38) h += `<text class="t" x="${it.x}" y="${it.y}" font-size="${ff}" font-weight="600" fill="#55555f" text-anchor="middle" dominant-baseline="central" pointer-events="none">${esc(d.n)}</text>`; }
   }
   // 部屋名（白い札）：家具やドアとかぶらない場所を探して置く
   const blocks = (o.furn !== false ? f.furn.map(fbox) : []).concat(f.open.map(swingBox).filter(Boolean));
@@ -428,7 +563,7 @@ function planSVG(p, fi, o = {}) {
       if (!best || score < best.score) best = { cx, cy, score };
     }
     const { cx, cy } = best;
-    h += `<rect x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx="${Math.min(bh / 2, fs * 0.55)}" fill="#ffffff" stroke="#d9d6e2" stroke-width="1" ${ns} pointer-events="none"/>`;
+    h += `<rect x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx="${Math.min(bh / 2, fs * 0.55)}" fill="#ffffff" fill-opacity=".92" pointer-events="none"/>`;
     if (two) {
       const top = cy - bh / 2 + fN * 0.38;
       h += `<text class="t" x="${cx}" y="${top + fN / 2}" font-size="${fN}" font-weight="800" fill="#16161a" text-anchor="middle" dominant-baseline="central">${esc(nm)}</text>`;
@@ -728,14 +863,14 @@ function renderSel() {
       <div class="row2"><div><label>左からの位置 (mm)</label><input type="number" inputmode="numeric" step="455" data-f="x" data-mm value="${mm(o.x)}"></div><div><label>上からの位置 (mm)</label><input type="number" inputmode="numeric" step="455" data-f="y" data-mm value="${mm(o.y)}"></div></div>
       <div class="info">${fmt(area, 2)}㎡ ・ ${fmt(area / JO)}帖 ・ ${fmt(area / TSUBO, 2)}坪${isFloor(o) ? "" : "（延床面積に入りません）"}</div>
       <div class="sub">敷地の端まで：左 ${fmt(o.x, 2)}m ／ 上 ${fmt(o.y, 2)}m ／ 右 ${fmt(st.w - o.x - o.w, 2)}m ／ 道路側 ${fmt(st.d - o.y - o.h, 2)}m</div>
-      <div class="btns"><button class="btn" data-a="dup">複製</button><button class="btn" data-a="copy">${cur ? "1F" : "2F"}にもコピー</button><button class="btn" data-a="move">${cur ? "1F" : "2F"}へ移す</button><button class="btn danger" data-a="del">削除</button></div>
+      <div class="btns"><button class="btn" data-a="dup">複製</button>${otherFloors().map((i) => `<button class="btn" data-a="copy" data-to="${i}">${i + 1}Fにもコピー</button>`).join("")}${otherFloors().map((i) => `<button class="btn" data-a="move" data-to="${i}">${i + 1}Fへ移す</button>`).join("")}<button class="btn danger" data-a="del">削除</button></div>
       ${isFloor(o) && !["廊下", "ホール", "階段", "吹抜"].includes(o.type) ? `<div class="btns"><button class="btn" id="aiFurnRoom">🤖 この部屋にAIで家具を置く</button><button class="btn" id="walkRoom">🚶 この部屋を3Dで歩く</button></div>` : ""}`;
   } else if (sel.t === "furn") {
     const d = fdim(o);
     box.innerHTML = `
       <div class="row2"><div><label>名前</label><input data-f="name" value="${esc(d.n)}"></div><div><label>種類</label><input value="${esc(fdef(o.kind)?.n || "")}" disabled></div></div>
       <div class="row3"><div><label>幅 (mm)</label><input type="number" inputmode="numeric" data-f="w" data-mm value="${mm(d.w)}"></div><div><label>奥行 (mm)</label><input type="number" inputmode="numeric" data-f="d" data-mm value="${mm(d.d)}"></div><div><label>高さ (mm)</label><input type="number" inputmode="numeric" data-f="h" data-mm value="${mm(d.h)}"></div></div>
-      <div class="btns"><button class="btn pri" data-a="rot">↻ 90°回転</button><button class="btn" data-a="dup">複製</button><button class="btn" data-a="move">${cur ? "1F" : "2F"}へ移す</button><button class="btn danger" data-a="del">削除</button></div>
+      <div class="btns"><button class="btn pri" data-a="rot">↻ 90°回転</button><button class="btn" data-a="dup">複製</button>${otherFloors().map((i) => `<button class="btn" data-a="move" data-to="${i}">${i + 1}Fへ移す</button>`).join("")}<button class="btn danger" data-a="del">削除</button></div>
       ${String(o.kind).startsWith("custom:") ? `<p class="hint">写真から作った家具です。</p><button class="btn danger" id="delCustom">この家具を「わが家の家具」から消す</button>` : ""}`;
   } else {
     const d = odim(o);
@@ -754,7 +889,7 @@ function renderSel() {
       o[f] = v; changed();
     };
   });
-  $$("[data-a]", box).forEach((b) => b.onclick = () => selAction(b.dataset.a));
+  $$("[data-a]", box).forEach((b) => b.onclick = () => selAction(b.dataset.a, b.dataset.to != null ? +b.dataset.to : undefined));
   const dc = $("#delCustom", box); if (dc) dc.onclick = () => delCustom(o.kind.slice(7));
   const af = $("#aiFurnRoom", box); if (af) af.onclick = () => doFurnish(`${cur + 1}F の「${o.name}」`);
   const wr = $("#walkRoom", box); if (wr) wr.onclick = () => { const fi = cur, id = o.id; setView("3d"); setTimeout(() => { if (V3) { $("#eyeSel").value = `${fi}:${id}`; startWalk(fi, id); } }, 120); };
@@ -769,14 +904,15 @@ function wallByNumber(w) {
   for (const r of grp.b) if ((hz ? r.h : r.w) + d < 0.1) return toast(`「${r.name}」が狭くなりすぎるので動かせません`, "ng");
   commit(); moveWall(f, w, grp, orig, r3(d)); sel = { t: "wall", w: { ...w, c: r3(w.c + d), s: grp.s, e: grp.e } }; changed();
 }
-function selAction(a) {
+const otherFloors = () => P.floors.map((_, i) => i).filter((i) => i !== cur);
+function selAction(a, to) {
   if (sel?.t === "wall") { if (a === "del") removeWall(sel.w); return; }
   const o = getSel(); if (!o) return; commit();
   const list = listOf(sel.t);
   if (a === "del") { list.splice(list.indexOf(o), 1); sel = null; }
   else if (a === "dup") { const c = { ...o, id: uid() }; if (sel.t === "room") c.x = r3(o.x + o.w); else { c.x = r3(o.x + 0.3); c.y = r3(o.y + 0.3); } list.push(c); sel = { t: sel.t, id: c.id }; }
-  else if (a === "copy") { P.floors[1 - cur].rooms.push({ ...o, id: uid() }); toast(`${cur ? "1F" : "2F"}にもコピーしました`); }
-  else if (a === "move") { list.splice(list.indexOf(o), 1); P.floors[1 - cur][{ room: "rooms", furn: "furn", open: "open" }[sel.t]].push(o); setFloor(1 - cur); sel = { t: sel.t, id: o.id }; }
+  else if (a === "copy") { const t = to ?? otherFloors()[0]; P.floors[t].rooms.push({ ...o, id: uid() }); toast(`${t + 1}Fにもコピーしました`); }
+  else if (a === "move") { const t = to ?? otherFloors()[0]; list.splice(list.indexOf(o), 1); P.floors[t][{ room: "rooms", furn: "furn", open: "open" }[sel.t]].push(o); setFloor(t); sel = { t: sel.t, id: o.id }; }
   else if (a === "rot") o.rot = ((o.rot || 0) + 90) % 360;
   else if (a === "flip") o.flip = !o.flip;
   changed();
@@ -855,7 +991,8 @@ let ckT = null;
 function changed(save = true) {
   if (save) touch();
   $("#planName").textContent = P.name;
-  renderPlan(); renderChips(); renderSel(); renderTray();
+  if (cur >= P.floors.length) cur = P.floors.length - 1;
+  renderFloorUI(); renderPlan(); renderChips(); renderSel(); renderTray();
   clearTimeout(ckT); ckT = setTimeout(renderCkDot, 250);
   if (view === "num") renderNums();
   if (view === "chk") renderChecks();
@@ -863,6 +1000,30 @@ function changed(save = true) {
   if (view === "set") renderSettings();
   if (view === "items") renderItems();
 }
+// 階のボタン（1F・2F・3F・＋）
+function renderFloorUI() {
+  const n = P.floors.length;
+  $("#floorSeg").innerHTML = P.floors.map((_, i) => `<button data-f="${i}" class="${i === cur ? "on" : ""}">${i + 1}F</button>`).join("") + (n < 3 ? `<button data-f="add" title="${n + 1}階を足す">＋</button>` : "");
+  if (o3.levels > n) o3.levels = n;
+  $("#lvSeg").innerHTML = P.floors.map((_, i) => `<button data-l="${i + 1}" class="${o3.levels === i + 1 ? "on" : ""}">${i === 0 ? "1F" : `${i + 1}Fまで`}</button>`).join("");
+  $("#wFloor").innerHTML = P.floors.map((_, i) => `<button data-wf="${i}">${i + 1}F</button>`).join("");
+  $("#mDelFloor").classList.toggle("hidden", n < 3);
+}
+$("#mLand").onclick = () => { closeMenu(); openLand(); };
+$("#floorSeg").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.f !== "add") return setFloor(+b.dataset.f);
+  if (P.floors.length >= 3) return;
+  commit(); P.floors.push({ rooms: [], furn: [], open: [] }); cur = P.floors.length - 1; changed();
+  toast(`${cur + 1}階を足しました。階段は下の階からコピーできます`);
+};
+$("#mDelFloor").onclick = () => {
+  closeMenu(); const top = P.floors[P.floors.length - 1]; const n = top.rooms.length + top.furn.length + top.open.length;
+  if (n && !confirm(`${P.floors.length}Fの部屋・家具・窓（${n}個）も消えます。よろしいですか？（↶で戻せます）`)) return;
+  commit(); P.floors.pop(); changed(); toast("3Fをなくしました");
+};
+$("#lvSeg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; o3.levels = +b.dataset.l; $$("#lvSeg button").forEach((x) => x.classList.toggle("on", x === b)); V3?.build(o3); };
+$("#wFloor").onclick = (e) => { const b = e.target.closest("button"); if (!b || !V3) return; V3.walkFloor(+b.dataset.wf); updWalkFloor(+b.dataset.wf); };
 function setFloor(f) {
   cur = f; sel = null; underMove = false;
   $$("#floorSeg button").forEach((b) => b.classList.toggle("on", +b.dataset.f === f));
@@ -872,7 +1033,7 @@ function toggleFurn() { showFurn = !showFurn; $("#furnBtn").classList.toggle("on
 
 // ───────── 3D ─────────
 let V3 = null;
-const o3 = { levels: 2, walls: "full", labels: true, roof: false };
+const o3 = { levels: 3, walls: "full", labels: true, roof: false };
 function show3d() {
   if (!V3) {
     V3 = create3D($("#three"), { getPlan: () => P });
@@ -899,7 +1060,6 @@ function updSun() {
   $("#sunInfo").textContent = `太陽 ${name}・高さ${Math.round(r.alt)}°`;
 }
 $("#season").onchange = updSun; $("#hour").oninput = updSun;
-$$("#lvSeg button").forEach((b) => b.onclick = () => { o3.levels = +b.dataset.l; $$("#lvSeg button").forEach((x) => x.classList.toggle("on", x === b)); V3?.build(o3); });
 $$("#wallSeg button").forEach((b) => b.onclick = () => { o3.walls = b.dataset.w; $$("#wallSeg button").forEach((x) => x.classList.toggle("on", x === b)); V3?.build(o3); });
 $("#lblBtn").onclick = (e) => { o3.labels = !o3.labels; e.currentTarget.classList.toggle("on", o3.labels); V3?.build(o3); };
 $("#roofBtn").onclick = (e) => { o3.roof = !o3.roof; e.currentTarget.classList.toggle("on", o3.roof); V3?.build(o3); };
@@ -911,9 +1071,9 @@ $("#eyeSel").onchange = (e) => {
 let walkSaved = null;
 function startWalk(fi, id) {
   walkSaved = { ...o3 };
-  o3.walls = "full"; o3.levels = 2;
+  o3.walls = "full"; o3.levels = P.floors.length;
   $$("#wallSeg button").forEach((x) => x.classList.toggle("on", x.dataset.w === "full"));
-  $$("#lvSeg button").forEach((x) => x.classList.toggle("on", x.dataset.l === "2"));
+  $$("#lvSeg button").forEach((x) => x.classList.toggle("on", +x.dataset.l === o3.levels));
   if (!V3.walk(fi, id)) return toast("この階に部屋がありません");
   V3.build(o3);
   $("#walkui").classList.remove("hidden");
@@ -939,7 +1099,6 @@ $$("#viewSeg button").forEach((b) => b.onclick = () => {
   $("#eyeSel").value = `${fi}:${r.id}`; startWalk(fi, r.id);
 });
 $("#ovBtn").onclick = () => V3 && (V3.mode === "walk" ? exitWalk() : (V3.overview(), V3.build(o3)));
-$$("#wFloor button").forEach((b) => b.onclick = () => { V3.walkFloor(+b.dataset.wf); updWalkFloor(+b.dataset.wf); });
 $$("#wEye button").forEach((b) => b.onclick = () => { V3.setEye(+b.dataset.eh); $$("#wEye button").forEach((x) => x.classList.toggle("on", x === b)); });
 // スティック
 (() => {
@@ -998,8 +1157,13 @@ function renderNums() {
     return `<tr><td>${esc(name)}</td><td>${fmt(pr, 0)}万</td><td>${fmt(body, 0)}万</td><td>${fmt(bodyC, 0)}万</td><td><b>${fmt(body * (1 + pct / 100), 0)}万</b></td></tr>`;
   };
   const rooms = (fi) => P.floors[fi].rooms.map((r) => `<tr><td>${esc(r.name)}${isFloor(r) ? "" : ' <span class="sub">(延床外)</span>'}</td><td>${fmm(r.w)}×${fmm(r.h)}</td><td>${fmt(r.w * r.h, 2)}</td><td>${fmt((r.w * r.h) / JO)}</td></tr>`).join("");
-  const perim1 = s.per[0].perim, perim2 = s.per[1].perim;
+  const lc = landCosts(st), bodyPr = +makers[0]?.price || +st.tsubo || 0, bodyAll = s.tsubo * bodyPr * (1 + pct / 100);
   $("#nums").innerHTML = `
+  <div class="card landcard"><div class="lh"><h3>🏞 土地${st.landName ? `「${esc(st.landName)}」` : ""}</h3><button class="btn pri" id="openLand">土地の情報を入れる</button></div>
+    <div class="sub">${esc(st.address || "住所未入力")}・${esc(st.zone || "")}・${st.roadDir}道路 ${st.road}m${st.fire && st.fire !== "なし" ? `・${esc(st.fire)}` : ""}${roadSetback(st) ? `・セットバック ${fmt(roadSetback(st), 2)}m` : ""}</div>
+    ${st.photos?.length ? `<div class="thumbs">${st.photos.map((x) => `<img src="${x}" alt="">`).join("")}</div>` : ""}
+    ${lc.sum ? `<table class="t" style="margin-top:8px"><tr><td>土地</td><td>${fmt(lc.price, 0)}万</td></tr>${lc.fee ? `<tr><td>仲介・登記など</td><td>${fmt(lc.fee, 0)}万</td></tr>` : ""}${lc.ground ? `<tr><td>地盤改良</td><td>${fmt(lc.ground, 0)}万</td></tr>` : ""}${lc.infra ? `<tr><td>引込み・解体など</td><td>${fmt(lc.infra, 0)}万</td></tr>` : ""}${lc.ext ? `<tr><td>外構</td><td>${fmt(lc.ext, 0)}万</td></tr>` : ""}<tr><td>建物（${esc(makers[0]?.name || "目安")}・付帯+${pct}%込み）</td><td>${fmt(bodyAll, 0)}万</td></tr><tr><th>総額の目安</th><th>${fmt(lc.sum + bodyAll, 0)}万円</th></tr></table>` : `<p class="hint">土地の価格を入れると、建物と合わせた総額がここに出ます。</p>`}
+    ${st.landAI ? landAIHtml(st.landAI) : ""}</div>
   <div class="grid2">
     <div class="card"><h3>建蔽率（建物を真上から見た広さ）</h3>
       <div class="big-n">${fmt(s.kr)}%<small>/ 上限 ${s.kl}%${st.corner ? "（角地緩和込み）" : ""}</small></div>${bar(s.kr, s.kl)}
@@ -1017,20 +1181,20 @@ function renderNums() {
   <div class="card"><h3>面積</h3>
     <div class="big-n">${fmt(s.total, 2)}㎡<small>${fmt(s.tsubo, 2)}坪 ・ ${fmt(s.total / JO, 1)}帖</small></div>
     <div class="kv"><span>敷地面積</span><span>${fmt(s.site, 2)}㎡（${fmt(s.site / TSUBO, 2)}坪）${+st.area > 0 ? "・登記の値" : `・${st.w}m×${st.d}m`}</span></div>
-    <div class="kv"><span>1F 床面積</span><span>${fmt(s.fa[0], 2)}㎡（${fmt(s.fa[0] / TSUBO, 2)}坪）</span></div>
-    <div class="kv"><span>2F 床面積</span><span>${fmt(s.fa[1], 2)}㎡（${fmt(s.fa[1] / TSUBO, 2)}坪）</span></div>
+    ${s.fa.map((a, i) => `<div class="kv"><span>${i + 1}F 床面積</span><span>${fmt(a, 2)}㎡（${fmt(a / TSUBO, 2)}坪）</span></div>`).join("")}
     <div class="kv"><span>吹抜・バルコニー・ポーチなど（延床外）</span><span>${fmt(extraArea, 2)}㎡</span></div>
     <div class="kv"><span>施工床面積の目安（延床＋延床外）</span><span>${fmt(construct, 2)}㎡（${fmt(construct / TSUBO, 2)}坪）</span></div>
-    <div class="kv"><span>外周の長さ 1F / 2F</span><span>${fmt(perim1, 2)}m / ${fmt(perim2, 2)}m</span></div>
-    <div class="kv"><span>外壁面積の目安</span><span>約 ${fmt((perim1 + perim2) * 2.9 * 0.85, 0)}㎡（窓を15%引いた値）</span></div></div>
+    <div class="kv"><span>外周の長さ ${s.per.map((_, i) => `${i + 1}F`).join(" / ")}</span><span>${s.per.map((x) => fmt(x.perim, 2) + "m").join(" / ")}</span></div>
+    <div class="kv"><span>外壁面積の目安</span><span>約 ${fmt(s.per.reduce((a, x) => a + x.perim, 0) * 2.9 * 0.85, 0)}㎡（窓を15%引いた値）</span></div>
+    <div class="kv"><span>高さの目安（屋根まで）</span><span>約 ${fmt(eaveH(Math.max(0, s.fa.map((a) => a > 0).lastIndexOf(true))) + 1.6, 1)}m</span></div></div>
   <div class="card"><h3>費用の目安</h3>
     <table class="t"><tr><th></th><th>坪単価</th><th>延床×単価</th><th>施工床×単価</th><th>総額目安(+${pct}%)</th></tr>
     ${makers.map((m) => priceRow(m.name, +m.price)).join("")}${priceRow("目安（設定の坪単価）", +st.tsubo || 0)}</table>
     <p class="hint">坪単価は会社によって「延床」で割るか「施工床（吹抜・バルコニー込み）」で割るかが違います。見積もりと比べるときは、どちらの面積で割っているかを担当者に確認してください。総額目安は本体価格に、付帯工事・諸費用として ${pct}% を足した値です（「敷地・案」で変更できます）。</p></div>
   <div class="card"><h3>部屋の一覧</h3>
-    <table class="t"><tr><th>1F</th><th>寸法(mm)</th><th>㎡</th><th>帖</th></tr>${rooms(0)}</table>
-    <table class="t" style="margin-top:10px"><tr><th>2F</th><th>寸法(mm)</th><th>㎡</th><th>帖</th></tr>${rooms(1)}</table>
+    ${P.floors.map((_, i) => `<table class="t" style="margin-top:${i ? 10 : 0}px"><tr><th>${i + 1}F</th><th>寸法(mm)</th><th>㎡</th><th>帖</th></tr>${rooms(i)}</table>`).join("")}
     <p class="hint">帖数は 1帖＝1.62㎡（不動産の表示ルール）で計算。面積は壁の中心線で測った値で、確認申請の面積は設計者が最終的に決めます。</p></div>`;
+  $("#openLand").onclick = openLand;
 }
 
 // ───────── チェック ─────────
@@ -1153,6 +1317,8 @@ function siteInfo(p = P) {
   const s = stats(p), st = p.site;
   return { lot_w_mm: Math.round(st.w * 1000), lot_d_mm: Math.round(st.d * 1000), road: `${st.roadDir}側・幅員${st.road}m`, kenpei_limit: s.kl, youseki_limit: Math.round(s.yl), max_build_area_m2: +s.maxB.toFixed(2), max_floor_area_m2: +s.maxF.toFixed(2), now_build_area_m2: +s.build.toFixed(2), now_floor_area_m2: +s.total.toFixed(2) };
 }
+const fvSeg = (np, fiv) => Array.from({ length: Math.max(P.floors.length, np.floors.length) }, (_, i) => `<button data-fv="${i}" class="${fiv === i ? "on" : ""}">${i + 1}F</button>`).join("");
+const flIdx = (v) => Math.max(0, Math.min(2, (Math.round(+v) || 1) - 1));
 function normType(t) { return RT[t] ? t : "洋室"; }
 function openFromAI(o, conv) {
   const k = OPEN[o.kind] ? o.kind : "window";
@@ -1163,7 +1329,8 @@ function openFromAI(o, conv) {
 // AIの結果 → アプリの案
 function planFromAI(ai, base, { snap, rel }) {
   const p = fixPlan(JSON.parse(JSON.stringify(base)));
-  p.floors = [{ rooms: [], furn: [], open: [], under: base.floors[0].under }, { rooms: [], furn: [], open: [], under: base.floors[1].under }];
+  const nF = Math.max(2, base.floors.length, ...[...(ai.rooms || []), ...(ai.openings || []), ...(ai.furniture || [])].map((x) => flIdx(x.floor) + 1));
+  p.floors = Array.from({ length: nF }, (_, i) => ({ rooms: [], furn: [], open: [], under: base.floors[i]?.under }));
   const rooms = (ai.rooms || []).filter((r) => +r.w > 100 && +r.h > 100);
   let ox = 0, oy = 0, mx = 0, my = 0;
   if (rel && rooms.length) {
@@ -1175,19 +1342,19 @@ function planFromAI(ai, base, { snap, rel }) {
   }
   const conv = { x: (v) => r3((+v - mx) / 1000 + ox), y: (v) => r3((+v - my) / 1000 + oy) };
   for (const r of rooms) {
-    const fi = +r.floor === 2 ? 1 : 0;
+    const fi = flIdx(r.floor);
     let x0 = conv.x(r.x), y0 = conv.y(r.y), x1 = conv.x(+r.x + +r.w), y1 = conv.y(+r.y + +r.h);
     if (snap) { x0 = snapTo(x0, MOD); y0 = snapTo(y0, MOD); x1 = Math.max(x0 + MOD, snapTo(x1, MOD)); y1 = Math.max(y0 + MOD, snapTo(y1, MOD)); }
     const type = normType(r.type);
     p.floors[fi].rooms.push({ id: uid(), type, name: String(r.name || type).slice(0, 30), x: r3(x0), y: r3(y0), w: r3(x1 - x0), h: r3(y1 - y0) });
   }
   for (const o of ai.openings || []) {
-    const fi = +o.floor === 2 ? 1 : 0; const it = openFromAI(o, conv);
+    const fi = flIdx(o.floor); const it = openFromAI(o, conv);
     const keep = cur; cur = fi; snapOpening(it, { x: it.x, y: it.y }); cur = keep;
     p.floors[fi].open.push(it);
   }
   for (const o of ai.furniture || []) {
-    if (!fdef(o.kind) || (String(o.kind).startsWith("custom:") && !CUSTOM[o.kind.slice(7)])) continue; const fi = +o.floor === 2 ? 1 : 0;
+    if (!fdef(o.kind) || (String(o.kind).startsWith("custom:") && !CUSTOM[o.kind.slice(7)])) continue; const fi = flIdx(o.floor);
     p.floors[fi].furn.push({ id: uid(), kind: o.kind, x: conv.x(o.x), y: conv.y(o.y), rot: [0, 90, 180, 270].includes(+o.rot) ? +o.rot : 0 });
   }
   return p;
@@ -1290,13 +1457,13 @@ function planFromAIWith(ai, snap) {
   const tmp = planFromAI({ ...ai, openings: [] }, P, { snap, rel: true });
   const rooms = (ai.rooms || []).filter((r) => +r.w > 100 && +r.h > 100);
   const mx = rooms.length ? Math.min(...rooms.map((r) => +r.x)) : 0, my = rooms.length ? Math.min(...rooms.map((r) => +r.y)) : 0;
-  const allR = [...tmp.floors[0].rooms, ...tmp.floors[1].rooms];
+  const allR = tmp.floors.flatMap((f) => f.rooms);
   const ox = allR.length ? Math.min(...allR.map((r) => r.x)) : 0, oy = allR.length ? Math.min(...allR.map((r) => r.y)) : 0;
   const conv = { x: (v) => r3((+v - mx) / 1000 + ox), y: (v) => r3((+v - my) / 1000 + oy) };
   withPlan(tmp, () => {
     for (const o of ai.openings || []) {
-      const fi = +o.floor === 2 ? 1 : 0; const it = openFromAI(o, conv);
-      const keep = cur; cur = fi; snapOpening(it, { x: it.x, y: it.y }); cur = keep; tmp.floors[fi].open.push(it);
+      const fi = flIdx(o.floor); const it = openFromAI(o, conv);
+      const keep = cur; cur = fi; snapOpening(it, { x: it.x, y: it.y }); cur = keep; tmp.floors[fi]?.open.push(it);
     }
   });
   return tmp;
@@ -1314,7 +1481,7 @@ function applyResult(ai, opt = {}) {
   const build = () => {
     const tmp = planFromAI({ ...ai, openings: [] }, P, { snap, rel: false });
     const conv = { x: (v) => r3(+v / 1000), y: (v) => r3(+v / 1000) };
-    withPlan(tmp, () => { for (const o of ai.openings || []) { const fi = +o.floor === 2 ? 1 : 0; const it = openFromAI(o, conv); const keep = cur; cur = fi; snapOpening(it, { x: it.x, y: it.y }); cur = keep; tmp.floors[fi].open.push(it); } });
+    withPlan(tmp, () => { for (const o of ai.openings || []) { const fi = flIdx(o.floor); const it = openFromAI(o, conv); const keep = cur; cur = fi; snapOpening(it, { x: it.x, y: it.y }); cur = keep; tmp.floors[fi]?.open.push(it); } });
     return tmp;
   };
   let fiv = cur;
@@ -1323,7 +1490,7 @@ function applyResult(ai, opt = {}) {
     const row = (n, x, y, u = "", d = 1) => `<tr><td>${n}</td><td>${fmt(x, d)}${u}</td><td><b>${fmt(y, d)}${u}</b></td><td>${y - x >= 0 ? "+" : ""}${fmt(y - x, d)}</td></tr>`;
     const pr = +P.site.tsubo || 0;
     const box = modal(opt.title || "今の間取りに反映した案", `
-      <div class="seg" style="margin-bottom:8px;display:inline-flex"><button data-fv="0" class="${fiv === 0 ? "on" : ""}">1F</button><button data-fv="1" class="${fiv === 1 ? "on" : ""}">2F</button></div>
+      <div class="seg" style="margin-bottom:8px;display:inline-flex">${fvSeg(np, fiv)}</div>
       <div class="minis"><figure>${miniSVG(P, fiv)}<figcaption>いまの案</figcaption></figure><figure>${miniSVG(np, fiv)}<figcaption>${opt.onlyNew ? "AIの案" : "反映後"}</figcaption></figure></div>
       ${La.ng ? `<div class="ck ng"><div class="ic">✕</div><div><b>反映後の案は${La.ngY ? "容積率" : "建蔽率"}がオーバーします</b><p>保存したあとで部屋を小さくしてください。</p></div></div>` : ""}
       <table class="t"><tr><th></th><th>いま</th><th>${opt.onlyNew ? "AIの案" : "反映後"}</th><th>差</th></tr>
@@ -1525,11 +1692,12 @@ function openPlanSheet() {
       <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="image/*" capture="environment" class="hidden" data-rd><span class="lic y">📷</span><span><b>間取り図を撮る</b><small>紙の図面を撮影。AIが部屋・窓・ドアを読み取ります</small></span><span class="chev">›</span></label>
       <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="image/*" multiple class="hidden" data-rd><span class="lic">🖼</span><span><b>写真から選ぶ</b><small>ハウスメーカーの図面やInstagramのスクリーンショットなど</small></span><span class="chev">›</span></label>
       <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="application/pdf,image/*" multiple class="hidden" data-rd><span class="lic">📄</span><span><b>ファイルから選ぶ</b><small>PDF や画像ファイル</small></span><span class="chev">›</span></label>
+      <button class="li" data-new="land"><span class="lic">🏞</span><span><b>土地の情報</b><small>住所・価格・法規・道路など。資料を撮るとAIが読み取ります</small></span><span class="chev">›</span></button>
       <button class="li" data-new="ai"><span class="lic">✨</span><span><b>要望からAIでつくる</b><small>家族構成や広さを書くと、敷地に合う案を作ります</small></span><span class="chev">›</span></button>
       <button class="li" data-new="empty"><span class="lic">＋</span><span><b>空の案</b><small>同じ敷地で、部屋を自分で置いていく</small></span><span class="chev">›</span></button>
       <button class="li" data-new="sample"><span class="lic">📐</span><span><b>サンプルから</b><small>4LDK 総二階のサンプルを元にする</small></span><span class="chev">›</span></button>
     </div>
-    <button class="btn big" data-new="set">敷地・案・費用の設定</button>
+    <button class="btn big" data-new="set">案・費用の設定</button>
   </div></div>`;
   document.body.appendChild(m);
   const close = () => m.remove();
@@ -1549,7 +1717,237 @@ function openPlanSheet() {
     if (k === "empty") { const p = emptyPlan(P.site); p.name = `新しい案 ${DB.plans.length + 1}`; DB.plans.push(p); setPlan(p.id); markDirty(p.id); setView("plan"); }
     if (k === "sample") { const p = samplePlan(); p.site = JSON.parse(JSON.stringify(P.site)); DB.plans.push(p); setPlan(p.id); markDirty(p.id); setView("plan"); }
     if (k === "set") setView("set");
+    if (k === "land") openLand();
   });
+}
+
+// ───────── 土地の情報 ─────────
+const LAND_OPT = {
+  chimoku: ["", "宅地", "田", "畑", "山林", "雑種地", "その他"],
+  shape: ["", "整形地（四角）", "旗竿地", "不整形地", "傾斜地・高低差あり"],
+  roadType: ["公道", "私道", "42条2項道路", "位置指定道路", "その他・不明"],
+  fire: ["なし", "法22条区域", "準防火地域", "防火地域"],
+  koudo: ["なし", "第1種高度地区", "第2種高度地区", "第3種高度地区", "その他"],
+  water: ["", "引込済", "前面道路まで（引込工事が必要）", "なし・不明"],
+  sewer: ["", "公共下水", "浄化槽", "不明"],
+  gas: ["", "都市ガス", "プロパン", "オール電化にする", "不明"],
+  ground: ["", "良い", "普通", "弱い（改良が必要そう）", "不明（調査前）"],
+};
+const LOW_ZONES = ["第一種低層住居専用地域", "第二種低層住居専用地域", "田園住居地域"];
+const MID_ZONES = ["第一種中高層住居専用地域", "第二種中高層住居専用地域"];
+// 2項道路のセットバック（道路の中心から2m）
+function roadSetback(st) { return st.roadType === "42条2項道路" && +st.road > 0 && +st.road < 4 ? (4 - +st.road) / 2 : 0; }
+// 土地まわりの費用
+function landCosts(st) {
+  const price = +st.price || 0;
+  const fee = price * ((+st.landFeePct || 0) / 100);
+  const ground = +st.groundCost || 0, infra = +st.infraCost || 0, ext = +st.extCost || 0;
+  return { price, fee, ground, infra, ext, sum: price + fee + ground + infra + ext };
+}
+// 建物の高さ（屋根を除いた軒の高さ・おおよそ）
+const eaveH = (fi) => BASE + fi * FH + SLAB + CEIL + 0.25;
+function heightChecks(p, s, add) {
+  const st = p.site;
+  const used = p.floors.map((f) => f.rooms.filter((r) => isBuild(r) && !isOut(r)));
+  let top = used.length - 1; while (top > 0 && !used[top].length) top--;
+  if (!used[top]?.length) return;
+  const nF = top + 1, H = eaveH(top), Hr = H + 1.6;
+  const zone = st.zone || "";
+  // 絶対高さ
+  const absH = +st.absH || (LOW_ZONES.includes(zone) ? 10 : 0);
+  if (absH) {
+    if (H > absH) add("ng", `建物の高さが制限を超えそう（軒 約${fmt(H, 1)}m / 上限 ${absH}m）`, `${zone || "この地域"}は高さ${absH}mまで。${nF}階建てなら階高を下げるか、階数を減らす必要があります。`);
+    else if (Hr > absH) add("warn", `屋根を含めると高さ制限を超えるかも（約${fmt(Hr, 1)}m / 上限 ${absH}m）`, "勾配の緩い屋根や片流れ屋根にすると収まることがあります。屋根の形を担当者と相談してください。");
+    else add("ok", `高さ 約${fmt(Hr, 1)}m（上限 ${absH}m）`, "屋根の頂上まで入れたおおよその高さです。");
+  }
+  // 北側斜線・高度地区（北の境界からの距離で高さが決まる）
+  const [sx, sy] = southVec(st.roadDir); const nx = -sx, ny = -sy;
+  const distN = (x, y) => {
+    if (ny < -0.5) return y; if (ny > 0.5) return st.d - y + (+st.road || 0);
+    if (nx > 0.5) return st.w - x; return x;
+  };
+  const rules = [];
+  if (LOW_ZONES.includes(zone)) rules.push({ n: "北側斜線", f: (d) => 5 + 1.25 * d });
+  if (MID_ZONES.includes(zone)) rules.push({ n: "北側斜線", f: (d) => 10 + 1.25 * d });
+  if (st.koudo === "第1種高度地区") rules.push({ n: "第1種高度地区", f: (d) => 5 + 0.6 * d });
+  if (st.koudo === "第2種高度地区") rules.push({ n: "第2種高度地区", f: (d) => (d <= 8 ? 5 + 1.25 * d : 15 + 0.6 * (d - 8)) });
+  if (st.koudo === "第3種高度地区") rules.push({ n: "第3種高度地区", f: (d) => (d <= 8 ? 10 + 1.25 * d : 20 + 0.6 * (d - 8)) });
+  for (const rule of rules) {
+    let worst = null;
+    used.forEach((rooms, fi) => {
+      if (!rooms.length) return;
+      const h = eaveH(fi);
+      for (const r of rooms) for (const [x, y] of [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]]) {
+        const d = Math.max(0, distN(x, y)), lim = rule.f(d), over = h - lim;
+        if (!worst || over > worst.over) worst = { over, fi, d, lim, h, r };
+      }
+    });
+    if (!worst) continue;
+    const w = worst, go = { fi: w.fi, t: "room", id: w.r.id };
+    if (w.over > 0) add("ng", `${rule.n}にかかりそう：${w.fi + 1}F「${w.r.name}」の北側`, `北の境界から${fmt(w.d, 2)}mの所は高さ${fmt(w.lim, 1)}mまで。外壁の高さは約${fmt(w.h, 1)}mで、${fmt(w.over, 2)}m超えています。北側を${fmt(w.over / (rule.n === "第1種高度地区" ? 0.6 : 1.25), 2)}mほど下げるか、北側の屋根を斜めに削る（片流れ・屋根勾配）などが必要です。`, go);
+    else if (w.over > -0.6) add("warn", `${rule.n}に近い：${w.fi + 1}F「${w.r.name}」の北側`, `外壁 約${fmt(w.h, 1)}m / 上限 ${fmt(w.lim, 1)}m。屋根の形によっては当たるので、担当者に斜線の図を出してもらいましょう。`, go);
+    else add("ok", `${rule.n}は大丈夫そう`, `いちばん厳しい所でも ${fmt(-w.over, 1)}m の余裕があります（屋根の形は含まないおおよその計算）。`);
+  }
+  // 道路斜線（住居系 1.25、後退すると緩和）
+  const rd = +st.road || 0;
+  if (rd > 0) {
+    const coef = +st.coef === 0.6 ? 1.5 : 1.25; let worst = null;
+    used.forEach((rooms, fi) => { const h = eaveH(fi); for (const r of rooms) { const back = Math.max(0, st.d - (r.y + r.h) - roadSetback(st)); const lim = coef * (Math.max(rd, roadSetback(st) ? 4 : rd) + back * 2); const over = h - lim; if (!worst || over > worst.over) worst = { over, fi, back, lim, h, r }; } });
+    if (worst && worst.over > 0) add("ng", `道路斜線にかかりそう：${worst.fi + 1}F「${worst.r.name}」`, `道路から${fmt(worst.back, 2)}m下がった所の上限は約${fmt(worst.lim, 1)}m、外壁は約${fmt(worst.h, 1)}m。上の階を道路から離すと緩和されます。`, { fi: worst.fi, t: "room", id: worst.r.id });
+  }
+  // 3階建て・防火
+  if (nF >= 3) {
+    add("info", "3階建ては構造計算が必要", "木造3階建ては「許容応力度計算」が必須で、設計費・構造材が増えます。階段・ホールで床面積も取られるので、同じ延床でも2階建てより割高になりがちです。");
+    if (st.fire === "防火地域") add("ng", "防火地域で3階建て", "防火地域で3階建て（または100㎡超）は耐火建築物が必要です。木造でも可能ですがコストが大きく上がります。");
+    else if (st.fire === "準防火地域") add("warn", "準防火地域で3階建て", "準耐火建築物などの基準を満たす必要があり、窓（防火サッシ）・外壁・軒裏の費用が上がります。");
+  }
+  if (st.fire === "防火地域" && nF < 3) add("warn", "防火地域", "延床100㎡を超えると耐火建築物が必要です。100㎡以下でも準耐火の基準がかかります。");
+  if (st.fire === "準防火地域" && nF < 3) add("info", "準防火地域", "道路や隣地に近い窓は防火サッシ（網入りガラスなど）が必要で、1か所あたり数万〜十数万円上がります。");
+}
+function landChecks(p, s, add) {
+  const st = p.site;
+  const sb = roadSetback(st);
+  if (sb) add("warn", `2項道路のセットバック ${fmt(sb, 2)}m`, `道路の中心から2mまで下がる必要があり、敷地のうち約${fmt(sb * st.w, 2)}㎡が使えません（建蔽率・容積率の計算からも引いています）。`);
+  if (st.frontage !== "" && st.frontage != null && +st.frontage < 2) add("ng", `接道が ${st.frontage}m（2m未満）`, "建築基準法では道路に2m以上接していないと家を建てられません（再建築不可）。必ず確認してください。");
+  if (st.roadType === "私道") add("info", "前面道路が私道", "水道・ガスの引込み工事に、私道の持ち主の承諾（掘削承諾）が必要なことがあります。持分があるかも確認しましょう。");
+  if (Math.abs(+st.diff || 0) >= 0.5) add("warn", `道路との高低差 ${fmt(+st.diff, 2)}m`, "階段・スロープ・擁壁・土留めの費用がかかります（数十万〜数百万円）。車庫の作り方にも影響します。");
+  if (/弱い/.test(st.ground || "")) add("warn", "地盤が弱そう", `地盤改良は 50〜200万円ほどかかることがあります。${+st.groundCost ? `いまは ${st.groundCost}万円 で見込んでいます。` : "「土地の情報」で見込み額を入れておくと総額に入ります。"}`);
+  if (/引込工事/.test(st.water || "")) add("info", "水道の引込みが必要", `前面道路から敷地への引込みは 50〜100万円ほどが目安です。${+st.infraCost ? "" : "見込み額を入れておきましょう。"}`);
+  if (st.sewer === "浄化槽") add("info", "下水が浄化槽", "浄化槽の設置（約80〜120万円）と、毎年の点検・清掃費がかかります。");
+  if (st.chimoku && !/宅地/.test(st.chimoku)) add("warn", `地目が「${st.chimoku}」`, "宅地以外は地目変更や、農地なら農地転用の手続きが必要なことがあります。");
+  if (/旗竿/.test(st.shape || "")) add("info", "旗竿地", "竿の部分（通路）は車の出し入れ・工事車両の大きさに注意。日当たりは周りの建物しだいなので、時間を変えて現地を見ておきましょう。");
+  if (st.hazard) add("info", "ハザード情報", st.hazard);
+}
+
+function openLand() {
+  const st = P.site;
+  st.photos ||= [];
+  const sel = (k) => `<select data-l="${k}">${LAND_OPT[k].map((v) => `<option ${v === (st[k] ?? "") ? "selected" : ""} value="${esc(v)}">${v || "—"}</option>`).join("")}</select>`;
+  const num = (k, lab, ph = "", step = "0.01") => `<div><label>${lab}</label><input type="number" inputmode="decimal" step="${step}" data-l="${k}" value="${st[k] ?? ""}" placeholder="${ph}"></div>`;
+  const txt = (k, lab, ph = "") => `<div><label>${lab}</label><input data-l="${k}" value="${esc(st[k] ?? "")}" placeholder="${ph}"></div>`;
+  const ai = st.landAI;
+  const m = modal("土地の情報", `
+    <div class="land">
+    <div class="ai-row">
+      <label class="btn pri"><input type="file" accept="image/*" capture="environment" class="hidden" data-lr>📷 資料を撮って読む</label>
+      <label class="btn"><input type="file" accept="image/*,application/pdf" multiple class="hidden" data-lr>📄 資料ファイル</label>
+      <button class="btn" id="lAsk">🤖 注意点を聞く</button>
+    </div>
+    <p class="hint">販売図面・重要事項説明書・測量図・公図などを撮ると、AIが数字を読み取って下に入れます。</p>
+    <div id="lCalc"></div>
+    <div id="lAI">${ai ? landAIHtml(ai) : ""}</div>
+    <div class="form">
+    <h4>基本</h4>
+    <div class="row2">${txt("landName", "名前（呼び方）", "例：○○町の土地")}${num("price", "土地の価格（万円）", "例：2480", "1")}</div>
+    <div class="row"><label>所在地・住所</label><div style="display:flex;gap:6px"><input data-l="address" value="${esc(st.address ?? "")}" placeholder="例：横浜市○○区○○町1-2" style="flex:1"><a class="btn" id="lMap" target="_blank" rel="noopener">地図</a></div></div>
+    <div class="row2"><div><label>地目</label>${sel("chimoku")}</div><div><label>土地の形</label>${sel("shape")}</div></div>
+    <h4>大きさ</h4>
+    <div class="row2">${num("w", "間口・横（m）")}${num("d", "奥行・縦（m）")}</div>
+    <div class="row2">${num("area", "敷地面積（登記・実測 ㎡）", "空欄なら 間口×奥行")}${num("diff", "道路との高低差（m）", "高い＋ / 低い−", "0.1")}</div>
+    <h4>道路</h4>
+    <div class="row3">${num("road", "幅員（m）", "", "0.1")}<div><label>方角</label><select data-l="roadDir">${["南", "北", "東", "西"].map((d) => `<option ${d === st.roadDir ? "selected" : ""}>${d}</option>`).join("")}</select></div>${num("frontage", "接道の長さ（m）", "2m以上必要", "0.1")}</div>
+    <div class="row2"><div><label>道路の種類</label>${sel("roadType")}</div><div><label>容積率の道路係数</label><select data-l="coef"><option value="0.4" ${+st.coef === 0.4 ? "selected" : ""}>4/10（住居系）</option><option value="0.6" ${+st.coef === 0.6 ? "selected" : ""}>6/10（その他）</option></select></div></div>
+    <label class="cbx"><input type="checkbox" data-l="corner" ${st.corner ? "checked" : ""}> 角地（建蔽率 +10% の緩和あり）</label>
+    <h4>法律の決まり</h4>
+    <div class="row"><label>用途地域（選ぶとよくある値が入ります）</label><select data-l="zone">${Object.keys(ZONES).map((z) => `<option ${z === st.zone ? "selected" : ""}>${z}</option>`).join("")}</select></div>
+    <div class="row3">${num("kenpei", "建蔽率（%）", "", "1")}${num("youseki", "容積率（%）", "", "1")}${num("setback", "外壁後退（m）", "", "0.1")}</div>
+    <div class="row3"><div><label>防火</label>${sel("fire")}</div><div><label>高度地区</label>${sel("koudo")}</div>${num("absH", "絶対高さ（m）", LOW_ZONES.includes(st.zone) ? "10" : "なし", "0.5")}</div>
+    <h4>水道・ガス・地盤</h4>
+    <div class="row3"><div><label>上水道</label>${sel("water")}</div><div><label>下水</label>${sel("sewer")}</div><div><label>ガス</label>${sel("gas")}</div></div>
+    <div class="row2"><div><label>地盤</label>${sel("ground")}</div>${num("groundCost", "地盤改良の見込み（万円）", "例：100", "1")}</div>
+    <h4>土地まわりの費用</h4>
+    <div class="row3">${num("landFeePct", "仲介・登記など（土地価格の%）", "例：6", "0.5")}${num("infraCost", "引込み・解体など（万円）", "", "1")}${num("extCost", "外構（万円）", "例：200", "1")}</div>
+    <h4>まわりの様子・メモ</h4>
+    <div class="row2">${txt("nbN", "北側のとなり", "例：2階建ての家")}${txt("nbE", "東側")}</div>
+    <div class="row2">${txt("nbW", "西側")}${txt("hazard", "ハザード（浸水・土砂）", "例：浸水0.5m未満")}</div>
+    <div class="row"><label>メモ（建築条件・地区計画・擁壁・電柱など）</label><textarea data-l="memo">${esc(st.memo ?? "")}</textarea></div>
+    <h4>現地の写真</h4>
+    <div class="thumbs" id="lPh">${st.photos.map((src, i) => `<span class="ph"><img src="${src}" alt=""><button data-lpd="${i}">×</button></span>`).join("")}</div>
+    <label class="drop"><input type="file" accept="image/*" multiple data-lp>📷 写真を足す（6枚まで）</label>
+    </div>
+    <p class="hint">北側斜線・高さ・道路斜線は、ここで入れた値と間取りから「確認」タブでおおよそチェックします。</p>
+    </div>`);
+  const calc = () => {
+    const s = stats(), c = landCosts(st), sb = roadSetback(st);
+    const bld = s.tsubo * (+(st.makers || []).find((x) => +x.price)?.price || +st.tsubo || 0) * (1 + (+st.extraPct || 0) / 100);
+    $("#lCalc", m).innerHTML = `<div class="lsum">
+      <div><b>${fmt(s.site, 2)}</b>㎡<small>${fmt(s.site / TSUBO, 2)}坪${sb ? `（セットバック −${fmt(sb * st.w, 2)}㎡）` : ""}</small></div>
+      <div><b>${fmt(s.maxB, 1)}</b>㎡<small>建てられる建築面積</small></div>
+      <div><b>${fmt(s.maxF, 1)}</b>㎡<small>延床の上限（${fmt(s.maxF / TSUBO, 1)}坪）</small></div>
+      ${c.price ? `<div><b>${fmt(c.price / (s.site / TSUBO), 1)}</b>万<small>坪単価（土地）</small></div>` : ""}
+      ${c.sum ? `<div><b>${fmt(c.sum + bld, 0)}</b>万<small>土地＋建物の総額目安</small></div>` : ""}
+    </div>`;
+    const a = $("#lMap", m); if (st.address) { a.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.address)}`; a.classList.remove("dis"); } else { a.removeAttribute("href"); a.classList.add("dis"); }
+  };
+  calc();
+  const NUMS = ["w", "d", "kenpei", "youseki", "road", "coef", "setback", "price", "diff", "frontage", "absH", "groundCost", "landFeePct", "infraCost", "extCost"];
+  $$("[data-l]", m).forEach((inp) => inp.onchange = () => {
+    const k = inp.dataset.l; let v = inp.type === "checkbox" ? inp.checked : inp.value;
+    commit();
+    if (NUMS.includes(k)) { if (v === "") v = k === "w" || k === "d" || k === "road" ? st[k] : ""; else { v = +v; if (!isFinite(v)) return; } }
+    if (k === "area") v = v === "" ? "" : +v;
+    st[k] = v;
+    if (k === "zone" && ZONES[v]) { const [a, b, c] = ZONES[v]; st.kenpei = a; st.youseki = b; st.coef = c; $("[data-l=kenpei]", m).value = a; $("[data-l=youseki]", m).value = b; $("[data-l=coef]", m).value = String(c); }
+    if (k === "w" || k === "d") V.fitted = false;
+    changed(); calc();
+  });
+  $$("[data-lp]", m).forEach((inp) => inp.onchange = async (e) => {
+    for (const f of [...e.target.files]) { if (st.photos.length >= 6) break; try { st.photos.push("data:image/jpeg;base64," + await imgToJpeg(f, 900, 0.75)); } catch (err) { toast(err.message, "ng"); } }
+    touch(); openLand();
+  });
+  $$("[data-lpd]", m).forEach((b) => b.onclick = () => { st.photos.splice(+b.dataset.lpd, 1); touch(); openLand(); });
+  $$("[data-lr]", m).forEach((inp) => inp.onchange = async (e) => {
+    const files = [...e.target.files]; if (!files.length) return;
+    if (!session) return toast("AIで読み取るにはログインが必要です", "ng");
+    busy("資料を準備中…");
+    try {
+      const imgs = await prepFiles(files, busyMsg);
+      busyMsg("AIが土地の資料を読み取っています…（30秒〜1分）");
+      const d = await callAI({ action: "land", images: imgs.map((x) => x.b64), land: landBrief(st) });
+      unbusy(); landResult(d.land);
+    } catch (err) { unbusy(); toast(err.message, "ng"); }
+  });
+  $("#lAsk", m).onclick = async () => {
+    if (!session) return toast("AIを使うにはログインが必要です", "ng");
+    busy("AIがこの土地の注意点を考えています…");
+    try { const d = await callAI({ action: "land", images: [], land: { ...landBrief(st), plan_floors: P.floors.filter((f) => f.rooms.length).length, plan_total_m2: +stats().total.toFixed(1) } }); unbusy(); st.landAI = { summary: d.land.summary, cautions: d.land.cautions, at: Date.now() }; touch(); openLand(); }
+    catch (err) { unbusy(); toast(err.message, "ng"); }
+  };
+}
+function landBrief(st) {
+  const o = {}; for (const k of ["landName", "address", "price", "area", "w", "d", "chimoku", "shape", "zone", "kenpei", "youseki", "fire", "koudo", "absH", "road", "roadDir", "frontage", "roadType", "setback", "corner", "diff", "water", "sewer", "gas", "ground", "hazard", "memo", "nbN", "nbE", "nbW"]) if (st[k] !== "" && st[k] != null) o[k] = st[k];
+  return o;
+}
+function landAIHtml(ai) {
+  const ic = { ng: "✕", warn: "△", info: "i" };
+  return `<div class="card lai"><h3>🤖 この土地で気をつけること</h3>${ai.summary ? `<p>${esc(ai.summary)}</p>` : ""}
+    ${(ai.cautions || []).map((c) => `<div class="ck ${c.level}"><span class="ic">${ic[c.level] || "i"}</span><div><b>${esc(c.title)}</b><p>${esc(c.detail)}</p></div></div>`).join("")}
+    <div class="sub">${new Date(ai.at || Date.now()).toLocaleDateString("ja-JP")} のAIの意見。最終的には不動産会社・ハウスメーカーに確認してください。</div></div>`;
+}
+function landResult(res) {
+  const st = P.site; const f = res.fields || {};
+  const LAB = { address: "所在地", price: "価格（万円）", area: "敷地面積（㎡）", w: "間口（m）", d: "奥行（m）", chimoku: "地目", zone: "用途地域", kenpei: "建蔽率（%）", youseki: "容積率（%）", fire: "防火", koudo: "高度地区", absH: "絶対高さ（m）", road: "道路幅員（m）", roadDir: "道路の方角", frontage: "接道（m）", roadType: "道路の種類", setback: "外壁後退（m）", corner: "角地", diff: "高低差（m）", water: "上水道", sewer: "下水", gas: "ガス", ground: "地盤", hazard: "ハザード", memo: "その他" };
+  const norm = (k, v) => {
+    if (LAND_OPT[k]) { const hit = LAND_OPT[k].find((o) => o && (o === v || o.startsWith(String(v)) || String(v).includes(o.replace(/（.*$/, "")))); return hit ?? null; }
+    if (k === "zone") return ZONES[v] !== undefined ? v : Object.keys(ZONES).find((z) => String(v).includes(z.replace("地域", ""))) ?? null;
+    if (k === "roadDir") return ["南", "北", "東", "西"].find((d) => String(v).includes(d)) ?? null;
+    return v;
+  };
+  const rows = Object.entries(f).filter(([k, v]) => LAB[k] && v !== null && v !== "" && v !== undefined).map(([k, v]) => [k, norm(k, v)]).filter(([, v]) => v !== null);
+  if (!rows.length && !res.cautions?.length) return toast("資料から値を読み取れませんでした", "ng");
+  modal("資料から読み取った値", `
+    ${res.summary ? `<p>${esc(res.summary)}</p>` : ""}
+    <table class="t"><tr><th></th><th>いま</th><th>資料</th></tr>${rows.map(([k, v]) => `<tr><td><label class="cbx"><input type="checkbox" data-take="${k}" checked> ${LAB[k]}</label></td><td>${esc(st[k] === true ? "あり" : st[k] === false ? "なし" : st[k] ?? "—")}</td><td><b>${esc(v === true ? "あり" : v === false ? "なし" : v)}</b></td></tr>`).join("")}</table>
+    <p class="hint">チェックした項目だけ入れます。読み間違いがないか、元の資料と見比べてください。</p>
+    <div class="btns"><button class="btn pri" id="takeBtn">チェックした値を入れる</button></div>`);
+  $("#takeBtn").onclick = () => {
+    const take = new Set($$("[data-take]").filter((x) => x.checked).map((x) => x.dataset.take));
+    closeModal(); commit();
+    for (const [k, v] of rows) if (take.has(k)) st[k] = v;
+    if (take.has("zone") && ZONES[st.zone] && !take.has("kenpei")) { const [a, b, c] = ZONES[st.zone]; st.kenpei = a; st.youseki = b; st.coef = c; }
+    if (res.cautions?.length) st.landAI = { summary: res.summary, cautions: res.cautions, at: Date.now() };
+    V.fitted = false; changed(); openLand(); toast("土地の情報を入れました");
+  };
 }
 
 // ───────── 写真から3D家具 ─────────
@@ -1654,12 +2052,12 @@ async function doFurnish(target) {
     np.floors.forEach((f) => f.furn = []);
     for (const o of res.furniture || []) {
       if (!fdef(o.kind) || (String(o.kind).startsWith("custom:") && !CUSTOM[o.kind.slice(7)])) continue;
-      const fi = +o.floor === 2 ? 1 : 0; np.floors[fi].furn.push({ id: uid(), kind: o.kind, x: r3(+o.x / 1000), y: r3(+o.y / 1000), rot: [0, 90, 180, 270].includes(+o.rot) ? +o.rot : 0 });
+      const fi = flIdx(o.floor); np.floors[fi]?.furn.push({ id: uid(), kind: o.kind, x: r3(+o.x / 1000), y: r3(+o.y / 1000), rot: [0, 90, 180, 270].includes(+o.rot) ? +o.rot : 0 });
     }
     let fiv = cur;
     const show = () => {
       const box = modal("AIの家具配置", `
-        <div class="seg" style="margin-bottom:8px;display:inline-flex"><button data-fv="0" class="${fiv === 0 ? "on" : ""}">1F</button><button data-fv="1" class="${fiv === 1 ? "on" : ""}">2F</button></div>
+        <div class="seg" style="margin-bottom:8px;display:inline-flex">${fvSeg(np, fiv)}</div>
         <div class="minis"><figure>${miniSVG(P, fiv, true)}<figcaption>いま</figcaption></figure><figure>${miniSVG(np, fiv, true)}<figcaption>AIの配置</figcaption></figure></div>
         ${res.notes?.length ? `<b>ポイント</b><ul class="tight">${res.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`,
         [["ok", "この配置にする", "pri"]], (act) => { if (act === "ok") { commit(); P.floors.forEach((f, i) => f.furn = np.floors[i].furn); changed(); toast("家具を置きました（↶で元に戻せます）"); setView("3d"); } });
@@ -1681,28 +2079,10 @@ function renderSettings() {
     <div class="btns"><button class="btn pri" id="newPlan">＋ 新しい案（同じ敷地・空）</button><button class="btn" id="newSample">＋ サンプルから</button></div>
     ${all.length > 1 ? `<h3 style="margin-top:14px">案の比べっこ</h3><div style="overflow-x:auto"><table class="t"><tr><th>案</th><th>延床㎡</th><th>坪</th><th>建蔽率</th><th>容積率</th><th>本体目安</th><th>要確認</th></tr>${cmpRows}</table></div>` : ""}</div>
 
-  <div class="card"><h3>敷地（「${esc(P.name)}」）</h3>
-    <div class="row2"><div><label>間口・横（m）</label><input type="number" inputmode="decimal" step="0.01" data-s="w" value="${st.w}"></div><div><label>奥行・縦（m）</label><input type="number" inputmode="decimal" step="0.01" data-s="d" value="${st.d}"></div></div>
-    <div class="row"><label>敷地面積（登記・測量の値。空欄なら 間口×奥行 = ${fmt(st.w * st.d, 2)}㎡）</label><input type="number" inputmode="decimal" step="0.01" data-s="area" value="${st.area ?? ""}" placeholder="例：158.42"></div>
-    <div class="row"><label>用途地域（選ぶとよくある値が入ります）</label><select data-s="zone">${Object.keys(ZONES).map((z) => `<option ${z === st.zone ? "selected" : ""}>${z}</option>`).join("")}</select></div>
-    <div class="row3"><div><label>建蔽率（%）</label><input type="number" inputmode="decimal" data-s="kenpei" value="${st.kenpei}"></div><div><label>容積率（%）</label><input type="number" inputmode="decimal" data-s="youseki" value="${st.youseki}"></div><div><label>外壁後退（m）</label><input type="number" inputmode="decimal" step="0.1" data-s="setback" value="${st.setback || 0}"></div></div>
-    <div class="row3"><div><label>前面道路の幅員（m）</label><input type="number" inputmode="decimal" step="0.1" data-s="road" value="${st.road}"></div><div><label>道路の係数</label><select data-s="coef"><option value="0.4" ${+st.coef === 0.4 ? "selected" : ""}>4/10（住居系）</option><option value="0.6" ${+st.coef === 0.6 ? "selected" : ""}>6/10（その他）</option></select></div><div><label>道路の方角</label><select data-s="roadDir">${["南", "北", "東", "西"].map((d) => `<option ${d === st.roadDir ? "selected" : ""}>${d}</option>`).join("")}</select></div></div>
-    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-s="corner" ${st.corner ? "checked" : ""}> 角地の緩和あり（建蔽率 +10%）</label>
-    <p class="hint">建蔽率・容積率・外壁後退は、市の都市計画情報（横浜市なら「iマッピー」）か、重要事項説明書で正確な値を確認してください。図の上側が奥、下側が道路です。方角は日当たりの3D表示と方位マークに使います。</p></div>
-
-  <div class="card"><h3>費用（坪単価）</h3>
-    ${(st.makers || []).map((m, i) => `<div class="row2"><div><label>会社名</label><input data-mk="${i}" data-k="name" value="${esc(m.name)}"></div><div><label>坪単価（万円）</label><input type="number" inputmode="decimal" data-mk="${i}" data-k="price" value="${m.price}" placeholder="見積もり ÷ 坪数"></div></div>`).join("")}
-    <div class="btns"><button class="btn" id="addMk">＋ 会社を追加</button></div>
-    <div class="row2" style="margin-top:10px"><div><label>目安の坪単価（万円）</label><input type="number" inputmode="decimal" data-s="tsubo" value="${st.tsubo}"></div><div><label>付帯工事・諸費用（本体の%）</label><input type="number" inputmode="decimal" data-s="extraPct" value="${st.extraPct}"></div></div>
-    <p class="hint">いまの延床 ${fmt(s.tsubo, 2)}坪 で、「数字」タブに会社ごとの目安が出ます。見積もりの本体価格 ÷ 見積もりの坪数 で坪単価を出すと比べやすいです。</p></div>
-
-  <div class="card"><h3>家族・暮らし方</h3>
-    <textarea data-s2="family" placeholder="例：夫婦＋子ども2人。共働き。在宅勤務あり。車1台＋自転車2台。">${esc(P.family || "")}</textarea>
-    <p class="hint">AIのチェックで使います。</p></div>
-
-  <div class="card"><h3>書き出し・読み込み</h3>
-    <div class="btns"><button class="btn pri" id="pngBtn">間取り図を画像で保存</button><button class="btn" id="jsonOut">データを保存（JSON）</button><button class="btn" id="jsonInBtn">データを読み込む</button></div>
-    <p class="hint">画像は1F・2Fを並べた図に、面積と建蔽率・容積率を書き込みます。打ち合わせでハウスメーカーに見せるのにどうぞ。</p></div>
+  <div class="card"><h3>土地・敷地（「${esc(P.name)}」）</h3>
+    <div class="sub">${st.w}m × ${st.d}m・${esc(st.zone)}・建蔽率 ${st.kenpei}%・容積率 ${st.youseki}%・${st.roadDir}道路 ${st.road}m</div>
+    <div class="btns"><button class="btn pri" id="setLand">🏞 土地の情報を開く</button></div>
+    <p class="hint">画像は各階を並べた図に、面積と建蔽率・容積率を書き込みます。打ち合わせでハウスメーカーに見せるのにどうぞ。</p></div>
 
   <div class="card"><h3>アカウント・同期</h3><div id="acct"></div></div>
   <p class="hint">House builder は自分の家づくりの検討用です。面積・法規の数字は目安で、最終的な判断は設計者・ハウスメーカーに確認してください。</p>`;
@@ -1723,6 +2103,7 @@ function renderSettings() {
   $$("[data-pl]").forEach((b) => b.onclick = () => planAction(b.dataset.pl, b.dataset.id));
   $("#newPlan").onclick = () => { const p = emptyPlan(P.site); p.name = `新しい案 ${DB.plans.length + 1}`; DB.plans.push(p); setPlan(p.id); markDirty(p.id); setView("plan"); };
   $("#newSample").onclick = () => { const p = samplePlan(); p.site = JSON.parse(JSON.stringify(P.site)); DB.plans.push(p); setPlan(p.id); markDirty(p.id); setView("plan"); };
+  $("#setLand").onclick = openLand;
   $("#pngBtn").onclick = exportPNG;
   $("#jsonOut").onclick = () => { const blob = new Blob([JSON.stringify(P, null, 1)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${P.name}.json`; a.click(); };
   $("#jsonInBtn").onclick = () => $("#jsonIn").click();
@@ -1752,12 +2133,12 @@ async function exportPNG() {
   const head = 2.2;
   const one = (fi, ox) => `<g transform="translate(${ox + 1.6},${head + 1.6})"><text x="${st.w / 2}" y="${-1.45}" font-size="0.5" font-weight="700" text-anchor="middle" fill="#26292e">${fi + 1}F　${fmt(s.fa[fi], 2)}㎡（${fmt(s.fa[fi] / TSUBO, 2)}坪）</text>${planSVG(P, fi, { k, fs: 12, ghost: false, under: false, furn: showFurn })}</g>`;
   const L = limitState(s);
-  const totalW = W * 2, totalH = Hh + head;
+  const nF = P.floors.length, totalW = W * nF, totalH = Hh + head;
   const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="${Math.round(totalW * k)}" height="${Math.round(totalH * k)}" font-family="-apple-system,'Hiragino Sans',sans-serif">
     <rect width="100%" height="100%" fill="#ffffff"/>
     <text x="0.6" y="0.85" font-size="0.62" font-weight="800" fill="#26292e">${esc(P.name)}</text>
     <text x="0.6" y="1.6" font-size="0.36" fill="#55585e">延床 ${fmt(s.total, 2)}㎡（${fmt(s.tsubo, 2)}坪）・建築面積 ${fmt(s.build, 2)}㎡・建蔽率 ${fmt(s.kr)}%/${s.kl}%${L.ngB ? "（超過）" : ""}・容積率 ${fmt(s.yr)}%/${fmt(s.yl, 0)}%${L.ngY ? "（超過）" : ""}・敷地 ${fmt(s.site, 2)}㎡</text>
-    ${one(0, 0)}${one(1, W)}</svg>`.replace(/class="t"/g, "");
+    ${P.floors.map((_, i) => one(i, W * i)).join("")}</svg>`.replace(/class="t"/g, "");
   const img = new Image(); const url = URL.createObjectURL(new Blob([svgStr], { type: "image/svg+xml" }));
   await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
   const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; c.getContext("2d").drawImage(img, 0, 0); URL.revokeObjectURL(url);
@@ -1940,7 +2321,6 @@ document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu,#
 $("#mUnder").onclick = () => { setView("plan"); showSheet("under"); };
 $("#mPng").onclick = () => { closeMenu(); exportPNG(); };
 $("#mSet").onclick = () => setView("set");
-$$("#floorSeg button").forEach((b) => b.onclick = () => setFloor(+b.dataset.f));
 $$(".stabs button[data-s]").forEach((b) => b.onclick = () => showSheet(b.dataset.s));
 $("#grip").onclick = () => { const s = $("#sheet"); s.classList.toggle("min"); $("#grip").textContent = s.classList.contains("min") ? "▴" : "▾"; };
 $("#undoBtn").onclick = undo; $("#redoBtn").onclick = redo;
@@ -1960,7 +2340,7 @@ setInterval(() => { if (session && member && document.visibilityState === "visib
 renderPickers(); updUndo();
 $("#planName").textContent = P.name;
 ["ghostBtn", "snapBtn", "furnBtn"].forEach((id) => $("#" + id).classList.add("on"));
-renderChips(); renderSel(); renderTray(); renderCkDot();
+renderFloorUI(); renderChips(); renderSel(); renderTray(); renderCkDot();
 requestAnimationFrame(fit);
 initAuth();
 if ("serviceWorker" in navigator && location.protocol === "https:" && !location.hostname.endsWith("claude.ai")) navigator.serviceWorker.register("sw.js").catch(() => {});
