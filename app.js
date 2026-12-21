@@ -1009,7 +1009,6 @@ function renderFloorUI() {
   $("#wFloor").innerHTML = P.floors.map((_, i) => `<button data-wf="${i}">${i + 1}F</button>`).join("");
   $("#mDelFloor").classList.toggle("hidden", n < 3);
 }
-$("#mLand").onclick = () => { closeMenu(); openLand(); };
 $("#floorSeg").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.f !== "add") return setFloor(+b.dataset.f);
@@ -1159,7 +1158,7 @@ function renderNums() {
   const rooms = (fi) => P.floors[fi].rooms.map((r) => `<tr><td>${esc(r.name)}${isFloor(r) ? "" : ' <span class="sub">(延床外)</span>'}</td><td>${fmm(r.w)}×${fmm(r.h)}</td><td>${fmt(r.w * r.h, 2)}</td><td>${fmt((r.w * r.h) / JO)}</td></tr>`).join("");
   const lc = landCosts(st), bodyPr = +makers[0]?.price || +st.tsubo || 0, bodyAll = s.tsubo * bodyPr * (1 + pct / 100);
   $("#nums").innerHTML = `
-  <div class="card landcard"><div class="lh"><h3>🏞 土地${st.landName ? `「${esc(st.landName)}」` : ""}</h3><button class="btn pri" id="openLand">土地の情報を入れる</button></div>
+  <div class="card landcard"><div class="lh"><h3>🏞 土地${st.landName ? `「${esc(st.landName)}」` : ""}</h3><button class="btn" id="openLand">土地タブで編集 ›</button></div>
     <div class="sub">${esc(st.address || "住所未入力")}・${esc(st.zone || "")}・${st.roadDir}道路 ${st.road}m${st.fire && st.fire !== "なし" ? `・${esc(st.fire)}` : ""}${roadSetback(st) ? `・セットバック ${fmt(roadSetback(st), 2)}m` : ""}</div>
     ${st.photos?.length ? `<div class="thumbs">${st.photos.map((x) => `<img src="${x}" alt="">`).join("")}</div>` : ""}
     ${lc.sum ? `<table class="t" style="margin-top:8px"><tr><td>土地</td><td>${fmt(lc.price, 0)}万</td></tr>${lc.fee ? `<tr><td>仲介・登記など</td><td>${fmt(lc.fee, 0)}万</td></tr>` : ""}${lc.ground ? `<tr><td>地盤改良</td><td>${fmt(lc.ground, 0)}万</td></tr>` : ""}${lc.infra ? `<tr><td>引込み・解体など</td><td>${fmt(lc.infra, 0)}万</td></tr>` : ""}${lc.ext ? `<tr><td>外構</td><td>${fmt(lc.ext, 0)}万</td></tr>` : ""}<tr><td>建物（${esc(makers[0]?.name || "目安")}・付帯+${pct}%込み）</td><td>${fmt(bodyAll, 0)}万</td></tr><tr><th>総額の目安</th><th>${fmt(lc.sum + bodyAll, 0)}万円</th></tr></table>` : `<p class="hint">土地の価格を入れると、建物と合わせた総額がここに出ます。</p>`}
@@ -1686,18 +1685,17 @@ function openPlanSheet() {
   const all = DB.plans.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
   const m = document.createElement("div"); m.className = "modal";
   m.innerHTML = `<div class="box"><div class="mh"><span>案を選ぶ</span><button class="x" data-x>閉じる</button></div><div class="mb">
-    <div class="list">${all.map((p) => `<button class="li ${p.id === P.id ? "cur" : ""}" data-pid="${p.id}"><span class="lic">🏠</span><span><b>${esc(p.name)}</b><small>延床 ${fmt(stats(p).total, 1)}㎡・${fmt(stats(p).tsubo, 1)}坪</small></span><span class="chev">›</span></button>`).join("")}</div>
-    <h5 style="margin:16px 4px 8px;font-size:13px">物件を追加</h5>
+    <div class="list">${all.map((p) => `<div class="li prow ${p.id === P.id ? "cur" : ""}"><button class="pmain" data-pid="${p.id}"><span class="lic">${p.id === P.id ? "●" : "🏠"}</span><span><b>${esc(p.name)}</b><small>延床 ${fmt(stats(p).total, 1)}㎡・${fmt(stats(p).tsubo, 1)}坪・${p.floors.length}階</small></span></button><span class="pact"><button data-pa="dup" data-id="${p.id}">複製</button><button data-pa="ren" data-id="${p.id}">名前</button><button data-pa="del" data-id="${p.id}" class="ng">削除</button></span></div>`).join("")}</div>
+    ${all.length > 1 ? `<button class="btn" id="cmpBtn" style="margin-top:8px">📊 案を比べる</button>` : ""}
+    <h5 style="margin:18px 4px 8px;font-size:13px">新しい案を追加</h5>
     <div class="list">
       <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="image/*" capture="environment" class="hidden" data-rd><span class="lic y">📷</span><span><b>間取り図を撮る</b><small>紙の図面を撮影。AIが部屋・窓・ドアを読み取ります</small></span><span class="chev">›</span></label>
       <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="image/*" multiple class="hidden" data-rd><span class="lic">🖼</span><span><b>写真から選ぶ</b><small>ハウスメーカーの図面やInstagramのスクリーンショットなど</small></span><span class="chev">›</span></label>
       <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="application/pdf,image/*" multiple class="hidden" data-rd><span class="lic">📄</span><span><b>ファイルから選ぶ</b><small>PDF や画像ファイル</small></span><span class="chev">›</span></label>
-      <button class="li" data-new="land"><span class="lic">🏞</span><span><b>土地の情報</b><small>住所・価格・法規・道路など。資料を撮るとAIが読み取ります</small></span><span class="chev">›</span></button>
       <button class="li" data-new="ai"><span class="lic">✨</span><span><b>要望からAIでつくる</b><small>家族構成や広さを書くと、敷地に合う案を作ります</small></span><span class="chev">›</span></button>
-      <button class="li" data-new="empty"><span class="lic">＋</span><span><b>空の案</b><small>同じ敷地で、部屋を自分で置いていく</small></span><span class="chev">›</span></button>
+      <button class="li" data-new="empty"><span class="lic">＋</span><span><b>空の案</b><small>同じ土地で、部屋を自分で置いていく</small></span><span class="chev">›</span></button>
       <button class="li" data-new="sample"><span class="lic">📐</span><span><b>サンプルから</b><small>4LDK 総二階のサンプルを元にする</small></span><span class="chev">›</span></button>
     </div>
-    <button class="btn big" data-new="set">案・費用の設定</button>
   </div></div>`;
   document.body.appendChild(m);
   const close = () => m.remove();
@@ -1716,9 +1714,14 @@ function openPlanSheet() {
     if (k === "ai") { setView("ai"); setTimeout(() => $("#genNote")?.scrollIntoView({ behavior: "smooth", block: "center" }), 80); }
     if (k === "empty") { const p = emptyPlan(P.site); p.name = `新しい案 ${DB.plans.length + 1}`; DB.plans.push(p); setPlan(p.id); markDirty(p.id); setView("plan"); }
     if (k === "sample") { const p = samplePlan(); p.site = JSON.parse(JSON.stringify(P.site)); DB.plans.push(p); setPlan(p.id); markDirty(p.id); setView("plan"); }
-    if (k === "set") setView("set");
-    if (k === "land") openLand();
   });
+  $$("[data-pa]", m).forEach((b) => b.onclick = () => { close(); planAction(b.dataset.pa, b.dataset.id, true); });
+  if ($("#cmpBtn", m)) $("#cmpBtn", m).onclick = () => { close(); comparePlans(); };
+}
+function comparePlans() {
+  const all = DB.plans.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const rows = all.map((p) => { const x = stats(p), L = limitState(x); const pr = +(p.site.makers || []).find((m2) => +m2.price)?.price || +p.site.tsubo || 0; const lc = landCosts(p.site); const body = x.tsubo * pr * (1 + (+p.site.extraPct || 0) / 100); return `<tr><td>${p.id === P.id ? "● " : ""}${esc(p.name)}</td><td>${p.floors.length}</td><td>${fmt(x.total, 1)}</td><td>${fmt(x.tsubo, 1)}</td><td style="color:${L.ngB ? "var(--ng)" : ""}">${fmt(x.kr)}%</td><td style="color:${L.ngY ? "var(--ng)" : ""}">${fmt(x.yr)}%</td><td>${pr ? fmt(body, 0) + "万" : "—"}</td><td>${lc.sum ? fmt(lc.sum + body, 0) + "万" : "—"}</td><td>${runChecks(p).filter((c) => c.lv === "ng" || c.lv === "warn").length}</td></tr>`; }).join("");
+  modal("案を比べる", `<div style="overflow-x:auto"><table class="t"><tr><th>案</th><th>階</th><th>延床㎡</th><th>坪</th><th>建蔽率</th><th>容積率</th><th>建物</th><th>土地込み</th><th>要確認</th></tr>${rows}</table></div><p class="hint">建物は坪単価×延床に付帯工事・諸費用を足した目安です。</p>`);
 }
 
 // ───────── 土地の情報 ─────────
@@ -1819,15 +1822,18 @@ function landChecks(p, s, add) {
   if (st.hazard) add("info", "ハザード情報", st.hazard);
 }
 
-function openLand() {
+function openLand() { setView("land"); }
+function renderLand() {
   const st = P.site;
   st.photos ||= [];
   const sel = (k) => `<select data-l="${k}">${LAND_OPT[k].map((v) => `<option ${v === (st[k] ?? "") ? "selected" : ""} value="${esc(v)}">${v || "—"}</option>`).join("")}</select>`;
   const num = (k, lab, ph = "", step = "0.01") => `<div><label>${lab}</label><input type="number" inputmode="decimal" step="${step}" data-l="${k}" value="${st[k] ?? ""}" placeholder="${ph}"></div>`;
   const txt = (k, lab, ph = "") => `<div><label>${lab}</label><input data-l="${k}" value="${esc(st[k] ?? "")}" placeholder="${ph}"></div>`;
   const ai = st.landAI;
-  const m = modal("土地の情報", `
+  const m = $("#land");
+  m.innerHTML = `
     <div class="land">
+    <div class="pagehd"><h2>土地${st.landName ? `「${esc(st.landName)}」` : ""}</h2><span class="sub">「${esc(P.name)}」の土地</span></div>
     <div class="ai-row">
       <label class="btn pri"><input type="file" accept="image/*" capture="environment" class="hidden" data-lr>📷 資料を撮って読む</label>
       <label class="btn"><input type="file" accept="image/*,application/pdf" multiple class="hidden" data-lr>📄 資料ファイル</label>
@@ -1865,8 +1871,8 @@ function openLand() {
     <div class="thumbs" id="lPh">${st.photos.map((src, i) => `<span class="ph"><img src="${src}" alt=""><button data-lpd="${i}">×</button></span>`).join("")}</div>
     <label class="drop"><input type="file" accept="image/*" multiple data-lp>📷 写真を足す（6枚まで）</label>
     </div>
-    <p class="hint">北側斜線・高さ・道路斜線は、ここで入れた値と間取りから「確認」タブでおおよそチェックします。</p>
-    </div>`);
+    <p class="hint">北側斜線・高さ・道路斜線は、ここで入れた値と間取りから「確認」タブでおおよそチェックします。建蔽率・容積率などは、市の都市計画情報（横浜市なら「iマッピー」）か重要事項説明書で確かめてください。</p>
+    </div>`;
   const calc = () => {
     const s = stats(), c = landCosts(st), sb = roadSetback(st);
     const bld = s.tsubo * (+(st.makers || []).find((x) => +x.price)?.price || +st.tsubo || 0) * (1 + (+st.extraPct || 0) / 100);
@@ -1890,12 +1896,13 @@ function openLand() {
     if (k === "zone" && ZONES[v]) { const [a, b, c] = ZONES[v]; st.kenpei = a; st.youseki = b; st.coef = c; $("[data-l=kenpei]", m).value = a; $("[data-l=youseki]", m).value = b; $("[data-l=coef]", m).value = String(c); }
     if (k === "w" || k === "d") V.fitted = false;
     changed(); calc();
+    if (k === "landName") renderLand();
   });
   $$("[data-lp]", m).forEach((inp) => inp.onchange = async (e) => {
     for (const f of [...e.target.files]) { if (st.photos.length >= 6) break; try { st.photos.push("data:image/jpeg;base64," + await imgToJpeg(f, 900, 0.75)); } catch (err) { toast(err.message, "ng"); } }
-    touch(); openLand();
+    touch(); renderLand();
   });
-  $$("[data-lpd]", m).forEach((b) => b.onclick = () => { st.photos.splice(+b.dataset.lpd, 1); touch(); openLand(); });
+  $$("[data-lpd]", m).forEach((b) => b.onclick = () => { st.photos.splice(+b.dataset.lpd, 1); touch(); renderLand(); });
   $$("[data-lr]", m).forEach((inp) => inp.onchange = async (e) => {
     const files = [...e.target.files]; if (!files.length) return;
     if (!session) return toast("AIで読み取るにはログインが必要です", "ng");
@@ -1910,7 +1917,7 @@ function openLand() {
   $("#lAsk", m).onclick = async () => {
     if (!session) return toast("AIを使うにはログインが必要です", "ng");
     busy("AIがこの土地の注意点を考えています…");
-    try { const d = await callAI({ action: "land", images: [], land: { ...landBrief(st), plan_floors: P.floors.filter((f) => f.rooms.length).length, plan_total_m2: +stats().total.toFixed(1) } }); unbusy(); st.landAI = { summary: d.land.summary, cautions: d.land.cautions, at: Date.now() }; touch(); openLand(); }
+    try { const d = await callAI({ action: "land", images: [], land: { ...landBrief(st), plan_floors: P.floors.filter((f) => f.rooms.length).length, plan_total_m2: +stats().total.toFixed(1) } }); unbusy(); st.landAI = { summary: d.land.summary, cautions: d.land.cautions, at: Date.now() }; touch(); renderLand(); }
     catch (err) { unbusy(); toast(err.message, "ng"); }
   };
 }
@@ -1946,7 +1953,7 @@ function landResult(res) {
     for (const [k, v] of rows) if (take.has(k)) st[k] = v;
     if (take.has("zone") && ZONES[st.zone] && !take.has("kenpei")) { const [a, b, c] = ZONES[st.zone]; st.kenpei = a; st.youseki = b; st.coef = c; }
     if (res.cautions?.length) st.landAI = { summary: res.summary, cautions: res.cautions, at: Date.now() };
-    V.fitted = false; changed(); openLand(); toast("土地の情報を入れました");
+    V.fitted = false; changed(); renderLand(); toast("土地の情報を入れました");
   };
 }
 
@@ -2070,20 +2077,9 @@ async function doFurnish(target) {
 // ───────── 設定（敷地・案） ─────────
 function renderSettings() {
   const st = P.site; const s = stats();
-  const all = DB.plans.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
-  const cmpRows = all.map((p) => { const x = stats(p), L = limitState(x); const pr = +p.site.tsubo || 0; return `<tr><td>${p.id === P.id ? "● " : ""}${esc(p.name)}</td><td>${fmt(x.total, 1)}</td><td>${fmt(x.tsubo, 1)}</td><td style="color:${L.ngB ? "var(--ng)" : ""}">${fmt(x.kr)}%</td><td style="color:${L.ngY ? "var(--ng)" : ""}">${fmt(x.yr)}%</td><td>${pr ? fmt(x.tsubo * pr, 0) + "万" : "—"}</td><td>${runChecks(p).filter((c) => c.lv === "ng" || c.lv === "warn").length}</td></tr>`; }).join("");
   $("#settings").innerHTML = `
-  <div class="card"><h3>案（プラン）</h3>
-    ${all.map((p) => `<div class="pl ${p.id === P.id ? "cur" : ""}"><div><div class="nm">${esc(p.name)}</div><div class="sub">${fmt(stats(p).total, 1)}㎡・${new Date(p.updated || Date.now()).toLocaleDateString("ja-JP")}</div></div>
-      <div class="act">${p.id === P.id ? "" : `<button class="btn" data-pl="open" data-id="${p.id}">開く</button>`}<button class="btn" data-pl="dup" data-id="${p.id}">複製</button><button class="btn" data-pl="ren" data-id="${p.id}">名前</button><button class="btn danger" data-pl="del" data-id="${p.id}">削除</button></div></div>`).join("")}
-    <div class="btns"><button class="btn pri" id="newPlan">＋ 新しい案（同じ敷地・空）</button><button class="btn" id="newSample">＋ サンプルから</button></div>
-    ${all.length > 1 ? `<h3 style="margin-top:14px">案の比べっこ</h3><div style="overflow-x:auto"><table class="t"><tr><th>案</th><th>延床㎡</th><th>坪</th><th>建蔽率</th><th>容積率</th><th>本体目安</th><th>要確認</th></tr>${cmpRows}</table></div>` : ""}</div>
-
-  <div class="card"><h3>土地・敷地（「${esc(P.name)}」）</h3>
-    <div class="sub">${st.w}m × ${st.d}m・${esc(st.zone)}・建蔽率 ${st.kenpei}%・容積率 ${st.youseki}%・${st.roadDir}道路 ${st.road}m</div>
-    <div class="btns"><button class="btn pri" id="setLand">🏞 土地の情報を開く</button></div></div>
-
-  <div class="card"><h3>費用（坪単価）</h3>
+  <div class="pagehd"><h2>設定</h2><span class="sub">「${esc(P.name)}」</span></div>
+  <div class="card"><h3>建物の費用（坪単価）</h3>
     ${(st.makers || []).map((m, i) => `<div class="row2"><div><label>会社名</label><input data-mk="${i}" data-k="name" value="${esc(m.name)}"></div><div><label>坪単価（万円）</label><input type="number" inputmode="decimal" data-mk="${i}" data-k="price" value="${m.price}" placeholder="見積もり ÷ 坪数"></div></div>`).join("")}
     <div class="btns"><button class="btn" id="addMk">＋ 会社を追加</button></div>
     <div class="row2" style="margin-top:10px"><div><label>目安の坪単価（万円）</label><input type="number" inputmode="decimal" data-s="tsubo" value="${st.tsubo}"></div><div><label>付帯工事・諸費用（本体の%）</label><input type="number" inputmode="decimal" data-s="extraPct" value="${st.extraPct}"></div></div>
@@ -2114,10 +2110,6 @@ function renderSettings() {
   $$("[data-mk]").forEach((inp) => inp.onchange = () => { commit(); st.makers[+inp.dataset.mk][inp.dataset.k] = inp.dataset.k === "price" ? inp.value : inp.value.trim(); changed(); });
   $("#addMk").onclick = () => { commit(); st.makers.push({ name: "", price: "" }); changed(); };
   $("[data-s2=family]").onchange = (e) => { P.family = e.target.value; touch(); };
-  $$("[data-pl]").forEach((b) => b.onclick = () => planAction(b.dataset.pl, b.dataset.id));
-  $("#newPlan").onclick = () => { const p = emptyPlan(P.site); p.name = `新しい案 ${DB.plans.length + 1}`; DB.plans.push(p); setPlan(p.id); markDirty(p.id); setView("plan"); };
-  $("#newSample").onclick = () => { const p = samplePlan(); p.site = JSON.parse(JSON.stringify(P.site)); DB.plans.push(p); setPlan(p.id); markDirty(p.id); setView("plan"); };
-  $("#setLand").onclick = openLand;
   $("#pngBtn").onclick = exportPNG;
   $("#jsonOut").onclick = () => { const blob = new Blob([JSON.stringify(P, null, 1)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${P.name}.json`; a.click(); };
   $("#jsonInBtn").onclick = () => $("#jsonIn").click();
@@ -2126,13 +2118,13 @@ function renderSettings() {
 function planAction(a, id) {
   const p = DB.plans.find((x) => x.id === id); if (!p) return;
   if (a === "open") { setPlan(id); setView("plan"); }
-  if (a === "dup") { const c = JSON.parse(JSON.stringify(p)); c.id = uid(); c.name = p.name + " のコピー"; c.updated = Date.now(); DB.plans.push(c); saveDB(); markDirty(c.id); renderSettings(); toast("複製しました"); }
-  if (a === "ren") { const n = prompt("案の名前", p.name); if (n && n.trim()) { p.name = n.trim().slice(0, 40); p.updated = Date.now(); saveDB(); markDirty(p.id); changed(false); renderSettings(); } }
+  if (a === "dup") { const c = JSON.parse(JSON.stringify(p)); c.id = uid(); c.name = p.name + " のコピー"; c.updated = Date.now(); DB.plans.push(c); saveDB(); markDirty(c.id); toast("複製しました"); openPlanSheet(); }
+  if (a === "ren") { const n = prompt("案の名前", p.name); if (n && n.trim()) { p.name = n.trim().slice(0, 40); p.updated = Date.now(); saveDB(); markDirty(p.id); changed(false); } openPlanSheet(); }
   if (a === "del") {
     if (DB.plans.length === 1) return toast("最後の案は消せません");
-    if (!confirm(`「${p.name}」を削除しますか？（元に戻せません）`)) return;
+    if (!confirm(`「${p.name}」を削除しますか？（元に戻せません）`)) return openPlanSheet();
     DB.plans = DB.plans.filter((x) => x.id !== id); deleted.add(id); markDirty(id);
-    if (P.id === id) setPlan(DB.plans[0].id); saveDB(); renderSettings();
+    if (P.id === id) setPlan(DB.plans[0].id); saveDB(); openPlanSheet();
   }
 }
 $("#jsonIn").onchange = async (e) => {
@@ -2309,13 +2301,17 @@ function modal(title, body, actions = [], onAct) {
 function closeModal() { document.querySelector(".modal")?.remove(); }
 
 // ───────── 画面切り替え ─────────
-let lastMode = "plan";
+let lastMode = "plan", lastCheck = "num";
 function setView(v) {
   if (v === "plan" || v === "3d") lastMode = v;
   if (v === "3d" && view !== "3d") { o3.levels = cur + 1; $$("#lvSeg button").forEach((x) => x.classList.toggle("on", +x.dataset.l === o3.levels)); }
   view = v; closeMenu();
   $$(".view").forEach((x) => x.classList.toggle("on", x.id === "v-" + v));
-  const tab = v === "3d" ? "plan" : v;
+  if (v === "num" || v === "chk") lastCheck = v;
+  const tab = v === "3d" ? "plan" : v === "num" || v === "chk" ? "check" : v;
+  $$(".subseg [data-sub]").forEach((b) => b.classList.toggle("on", b.dataset.sub === v));
+  document.body.dataset.view = v;
+  $("#setBtn").classList.toggle("on", v === "set");
   $$("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.v === tab));
   $$("#modeCtl [data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === v));
   if (v !== "3d") { V3?.stop(); if (V3?.mode === "walk") exitWalk(); }
@@ -2326,15 +2322,17 @@ function setView(v) {
   if (v === "ai") renderAI();
   if (v === "set") renderSettings();
   if (v === "items") renderItems();
+  if (v === "land") renderLand();
 }
-$$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v));
+$$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v === "check" ? lastCheck : b.dataset.v));
+$$(".subseg [data-sub]").forEach((b) => b.onclick = () => setView(b.dataset.sub));
+$("#setBtn").onclick = () => setView(view === "set" ? lastMode : "set");
 $$("#modeCtl [data-mode]").forEach((b) => b.onclick = () => setView(b.dataset.mode));
 function closeMenu() { $("#menu").classList.add("hidden"); }
 $("#moreBtn").onclick = (e) => { e.stopPropagation(); $("#menu").classList.toggle("hidden"); };
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu,#moreBtn")) closeMenu(); });
 $("#mUnder").onclick = () => { setView("plan"); showSheet("under"); };
 $("#mPng").onclick = () => { closeMenu(); exportPNG(); };
-$("#mSet").onclick = () => setView("set");
 $$(".stabs button[data-s]").forEach((b) => b.onclick = () => showSheet(b.dataset.s));
 $("#grip").onclick = () => { const s = $("#sheet"); s.classList.toggle("min"); $("#grip").textContent = s.classList.contains("min") ? "▴" : "▾"; };
 $("#undoBtn").onclick = undo; $("#redoBtn").onclick = redo;
@@ -2354,7 +2352,7 @@ setInterval(() => { if (session && member && document.visibilityState === "visib
 renderPickers(); updUndo();
 $("#planName").textContent = P.name;
 ["ghostBtn", "snapBtn", "furnBtn"].forEach((id) => $("#" + id).classList.add("on"));
-renderFloorUI(); renderChips(); renderSel(); renderTray(); renderCkDot();
+document.body.dataset.view = view; renderFloorUI(); renderChips(); renderSel(); renderTray(); renderCkDot();
 requestAnimationFrame(fit);
 initAuth();
 if ("serviceWorker" in navigator && location.protocol === "https:" && !location.hostname.endsWith("claude.ai")) navigator.serviceWorker.register("sw.js").catch(() => {});

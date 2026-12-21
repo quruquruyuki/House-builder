@@ -2647,10 +2647,6 @@
     $("#wFloor").innerHTML = P.floors.map((_, i) => `<button data-wf="${i}">${i + 1}F</button>`).join("");
     $("#mDelFloor").classList.toggle("hidden", n < 3);
   }
-  $("#mLand").onclick = () => {
-    closeMenu();
-    openLand();
-  };
   $("#floorSeg").onclick = (e) => {
     const b = e.target.closest("button");
     if (!b) return;
@@ -2943,7 +2939,7 @@
     const rooms = (fi) => P.floors[fi].rooms.map((r) => `<tr><td>${esc(r.name)}${isFloor(r) ? "" : ' <span class="sub">(\u5EF6\u5E8A\u5916)</span>'}</td><td>${fmm(r.w)}\xD7${fmm(r.h)}</td><td>${fmt(r.w * r.h, 2)}</td><td>${fmt(r.w * r.h / JO)}</td></tr>`).join("");
     const lc = landCosts(st), bodyPr = +((_a = makers[0]) == null ? void 0 : _a.price) || +st.tsubo || 0, bodyAll = s.tsubo * bodyPr * (1 + pct / 100);
     $("#nums").innerHTML = `
-  <div class="card landcard"><div class="lh"><h3>\u{1F3DE} \u571F\u5730${st.landName ? `\u300C${esc(st.landName)}\u300D` : ""}</h3><button class="btn pri" id="openLand">\u571F\u5730\u306E\u60C5\u5831\u3092\u5165\u308C\u308B</button></div>
+  <div class="card landcard"><div class="lh"><h3>\u{1F3DE} \u571F\u5730${st.landName ? `\u300C${esc(st.landName)}\u300D` : ""}</h3><button class="btn" id="openLand">\u571F\u5730\u30BF\u30D6\u3067\u7DE8\u96C6 \u203A</button></div>
     <div class="sub">${esc(st.address || "\u4F4F\u6240\u672A\u5165\u529B")}\u30FB${esc(st.zone || "")}\u30FB${st.roadDir}\u9053\u8DEF ${st.road}m${st.fire && st.fire !== "\u306A\u3057" ? `\u30FB${esc(st.fire)}` : ""}${roadSetback(st) ? `\u30FB\u30BB\u30C3\u30C8\u30D0\u30C3\u30AF ${fmt(roadSetback(st), 2)}m` : ""}</div>
     ${((_b = st.photos) == null ? void 0 : _b.length) ? `<div class="thumbs">${st.photos.map((x) => `<img src="${x}" alt="">`).join("")}</div>` : ""}
     ${lc.sum ? `<table class="t" style="margin-top:8px"><tr><td>\u571F\u5730</td><td>${fmt(lc.price, 0)}\u4E07</td></tr>${lc.fee ? `<tr><td>\u4EF2\u4ECB\u30FB\u767B\u8A18\u306A\u3069</td><td>${fmt(lc.fee, 0)}\u4E07</td></tr>` : ""}${lc.ground ? `<tr><td>\u5730\u76E4\u6539\u826F</td><td>${fmt(lc.ground, 0)}\u4E07</td></tr>` : ""}${lc.infra ? `<tr><td>\u5F15\u8FBC\u307F\u30FB\u89E3\u4F53\u306A\u3069</td><td>${fmt(lc.infra, 0)}\u4E07</td></tr>` : ""}${lc.ext ? `<tr><td>\u5916\u69CB</td><td>${fmt(lc.ext, 0)}\u4E07</td></tr>` : ""}<tr><td>\u5EFA\u7269\uFF08${esc(((_c = makers[0]) == null ? void 0 : _c.name) || "\u76EE\u5B89")}\u30FB\u4ED8\u5E2F+${pct}%\u8FBC\u307F\uFF09</td><td>${fmt(bodyAll, 0)}\u4E07</td></tr><tr><th>\u7DCF\u984D\u306E\u76EE\u5B89</th><th>${fmt(lc.sum + bodyAll, 0)}\u4E07\u5186</th></tr></table>` : `<p class="hint">\u571F\u5730\u306E\u4FA1\u683C\u3092\u5165\u308C\u308B\u3068\u3001\u5EFA\u7269\u3068\u5408\u308F\u305B\u305F\u7DCF\u984D\u304C\u3053\u3053\u306B\u51FA\u307E\u3059\u3002</p>`}
@@ -3792,18 +3788,17 @@
     const m = document.createElement("div");
     m.className = "modal";
     m.innerHTML = `<div class="box"><div class="mh"><span>\u6848\u3092\u9078\u3076</span><button class="x" data-x>\u9589\u3058\u308B</button></div><div class="mb">
-    <div class="list">${all.map((p) => `<button class="li ${p.id === P.id ? "cur" : ""}" data-pid="${p.id}"><span class="lic">\u{1F3E0}</span><span><b>${esc(p.name)}</b><small>\u5EF6\u5E8A ${fmt(stats(p).total, 1)}\u33A1\u30FB${fmt(stats(p).tsubo, 1)}\u576A</small></span><span class="chev">\u203A</span></button>`).join("")}</div>
-    <h5 style="margin:16px 4px 8px;font-size:13px">\u7269\u4EF6\u3092\u8FFD\u52A0</h5>
+    <div class="list">${all.map((p) => `<div class="li prow ${p.id === P.id ? "cur" : ""}"><button class="pmain" data-pid="${p.id}"><span class="lic">${p.id === P.id ? "\u25CF" : "\u{1F3E0}"}</span><span><b>${esc(p.name)}</b><small>\u5EF6\u5E8A ${fmt(stats(p).total, 1)}\u33A1\u30FB${fmt(stats(p).tsubo, 1)}\u576A\u30FB${p.floors.length}\u968E</small></span></button><span class="pact"><button data-pa="dup" data-id="${p.id}">\u8907\u88FD</button><button data-pa="ren" data-id="${p.id}">\u540D\u524D</button><button data-pa="del" data-id="${p.id}" class="ng">\u524A\u9664</button></span></div>`).join("")}</div>
+    ${all.length > 1 ? `<button class="btn" id="cmpBtn" style="margin-top:8px">\u{1F4CA} \u6848\u3092\u6BD4\u3079\u308B</button>` : ""}
+    <h5 style="margin:18px 4px 8px;font-size:13px">\u65B0\u3057\u3044\u6848\u3092\u8FFD\u52A0</h5>
     <div class="list">
       <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="image/*" capture="environment" class="hidden" data-rd><span class="lic y">\u{1F4F7}</span><span><b>\u9593\u53D6\u308A\u56F3\u3092\u64AE\u308B</b><small>\u7D19\u306E\u56F3\u9762\u3092\u64AE\u5F71\u3002AI\u304C\u90E8\u5C4B\u30FB\u7A93\u30FB\u30C9\u30A2\u3092\u8AAD\u307F\u53D6\u308A\u307E\u3059</small></span><span class="chev">\u203A</span></label>
       <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="image/*" multiple class="hidden" data-rd><span class="lic">\u{1F5BC}</span><span><b>\u5199\u771F\u304B\u3089\u9078\u3076</b><small>\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306E\u56F3\u9762\u3084Instagram\u306E\u30B9\u30AF\u30EA\u30FC\u30F3\u30B7\u30E7\u30C3\u30C8\u306A\u3069</small></span><span class="chev">\u203A</span></label>
       <label class="li" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;border-bottom:1px solid #f0eff5"><input type="file" accept="application/pdf,image/*" multiple class="hidden" data-rd><span class="lic">\u{1F4C4}</span><span><b>\u30D5\u30A1\u30A4\u30EB\u304B\u3089\u9078\u3076</b><small>PDF \u3084\u753B\u50CF\u30D5\u30A1\u30A4\u30EB</small></span><span class="chev">\u203A</span></label>
-      <button class="li" data-new="land"><span class="lic">\u{1F3DE}</span><span><b>\u571F\u5730\u306E\u60C5\u5831</b><small>\u4F4F\u6240\u30FB\u4FA1\u683C\u30FB\u6CD5\u898F\u30FB\u9053\u8DEF\u306A\u3069\u3002\u8CC7\u6599\u3092\u64AE\u308B\u3068AI\u304C\u8AAD\u307F\u53D6\u308A\u307E\u3059</small></span><span class="chev">\u203A</span></button>
       <button class="li" data-new="ai"><span class="lic">\u2728</span><span><b>\u8981\u671B\u304B\u3089AI\u3067\u3064\u304F\u308B</b><small>\u5BB6\u65CF\u69CB\u6210\u3084\u5E83\u3055\u3092\u66F8\u304F\u3068\u3001\u6577\u5730\u306B\u5408\u3046\u6848\u3092\u4F5C\u308A\u307E\u3059</small></span><span class="chev">\u203A</span></button>
-      <button class="li" data-new="empty"><span class="lic">\uFF0B</span><span><b>\u7A7A\u306E\u6848</b><small>\u540C\u3058\u6577\u5730\u3067\u3001\u90E8\u5C4B\u3092\u81EA\u5206\u3067\u7F6E\u3044\u3066\u3044\u304F</small></span><span class="chev">\u203A</span></button>
+      <button class="li" data-new="empty"><span class="lic">\uFF0B</span><span><b>\u7A7A\u306E\u6848</b><small>\u540C\u3058\u571F\u5730\u3067\u3001\u90E8\u5C4B\u3092\u81EA\u5206\u3067\u7F6E\u3044\u3066\u3044\u304F</small></span><span class="chev">\u203A</span></button>
       <button class="li" data-new="sample"><span class="lic">\u{1F4D0}</span><span><b>\u30B5\u30F3\u30D7\u30EB\u304B\u3089</b><small>4LDK \u7DCF\u4E8C\u968E\u306E\u30B5\u30F3\u30D7\u30EB\u3092\u5143\u306B\u3059\u308B</small></span><span class="chev">\u203A</span></button>
     </div>
-    <button class="btn big" data-new="set">\u6848\u30FB\u8CBB\u7528\u306E\u8A2D\u5B9A</button>
   </div></div>`;
     document.body.appendChild(m);
     const close = () => m.remove();
@@ -3862,9 +3857,27 @@
         markDirty(p.id);
         setView("plan");
       }
-      if (k === "set") setView("set");
-      if (k === "land") openLand();
     });
+    $$("[data-pa]", m).forEach((b) => b.onclick = () => {
+      close();
+      planAction(b.dataset.pa, b.dataset.id, true);
+    });
+    if ($("#cmpBtn", m)) $("#cmpBtn", m).onclick = () => {
+      close();
+      comparePlans();
+    };
+  }
+  function comparePlans() {
+    const all = DB.plans.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    const rows = all.map((p) => {
+      var _a;
+      const x = stats(p), L = limitState(x);
+      const pr = +((_a = (p.site.makers || []).find((m2) => +m2.price)) == null ? void 0 : _a.price) || +p.site.tsubo || 0;
+      const lc = landCosts(p.site);
+      const body = x.tsubo * pr * (1 + (+p.site.extraPct || 0) / 100);
+      return `<tr><td>${p.id === P.id ? "\u25CF " : ""}${esc(p.name)}</td><td>${p.floors.length}</td><td>${fmt(x.total, 1)}</td><td>${fmt(x.tsubo, 1)}</td><td style="color:${L.ngB ? "var(--ng)" : ""}">${fmt(x.kr)}%</td><td style="color:${L.ngY ? "var(--ng)" : ""}">${fmt(x.yr)}%</td><td>${pr ? fmt(body, 0) + "\u4E07" : "\u2014"}</td><td>${lc.sum ? fmt(lc.sum + body, 0) + "\u4E07" : "\u2014"}</td><td>${runChecks(p).filter((c) => c.lv === "ng" || c.lv === "warn").length}</td></tr>`;
+    }).join("");
+    modal("\u6848\u3092\u6BD4\u3079\u308B", `<div style="overflow-x:auto"><table class="t"><tr><th>\u6848</th><th>\u968E</th><th>\u5EF6\u5E8A\u33A1</th><th>\u576A</th><th>\u5EFA\u853D\u7387</th><th>\u5BB9\u7A4D\u7387</th><th>\u5EFA\u7269</th><th>\u571F\u5730\u8FBC\u307F</th><th>\u8981\u78BA\u8A8D</th></tr>${rows}</table></div><p class="hint">\u5EFA\u7269\u306F\u576A\u5358\u4FA1\xD7\u5EF6\u5E8A\u306B\u4ED8\u5E2F\u5DE5\u4E8B\u30FB\u8AF8\u8CBB\u7528\u3092\u8DB3\u3057\u305F\u76EE\u5B89\u3067\u3059\u3002</p>`);
   }
   var LAND_OPT = {
     chimoku: ["", "\u5B85\u5730", "\u7530", "\u7551", "\u5C71\u6797", "\u96D1\u7A2E\u5730", "\u305D\u306E\u4ED6"],
@@ -3972,6 +3985,9 @@
     if (st.hazard) add("info", "\u30CF\u30B6\u30FC\u30C9\u60C5\u5831", st.hazard);
   }
   function openLand() {
+    setView("land");
+  }
+  function renderLand() {
     var _a, _b;
     const st = P.site;
     st.photos || (st.photos = []);
@@ -3988,8 +4004,10 @@
       return `<div><label>${lab}</label><input data-l="${k}" value="${esc((_a2 = st[k]) != null ? _a2 : "")}" placeholder="${ph}"></div>`;
     };
     const ai = st.landAI;
-    const m = modal("\u571F\u5730\u306E\u60C5\u5831", `
+    const m = $("#land");
+    m.innerHTML = `
     <div class="land">
+    <div class="pagehd"><h2>\u571F\u5730${st.landName ? `\u300C${esc(st.landName)}\u300D` : ""}</h2><span class="sub">\u300C${esc(P.name)}\u300D\u306E\u571F\u5730</span></div>
     <div class="ai-row">
       <label class="btn pri"><input type="file" accept="image/*" capture="environment" class="hidden" data-lr>\u{1F4F7} \u8CC7\u6599\u3092\u64AE\u3063\u3066\u8AAD\u3080</label>
       <label class="btn"><input type="file" accept="image/*,application/pdf" multiple class="hidden" data-lr>\u{1F4C4} \u8CC7\u6599\u30D5\u30A1\u30A4\u30EB</label>
@@ -4027,8 +4045,8 @@
     <div class="thumbs" id="lPh">${st.photos.map((src, i) => `<span class="ph"><img src="${src}" alt=""><button data-lpd="${i}">\xD7</button></span>`).join("")}</div>
     <label class="drop"><input type="file" accept="image/*" multiple data-lp>\u{1F4F7} \u5199\u771F\u3092\u8DB3\u3059\uFF086\u679A\u307E\u3067\uFF09</label>
     </div>
-    <p class="hint">\u5317\u5074\u659C\u7DDA\u30FB\u9AD8\u3055\u30FB\u9053\u8DEF\u659C\u7DDA\u306F\u3001\u3053\u3053\u3067\u5165\u308C\u305F\u5024\u3068\u9593\u53D6\u308A\u304B\u3089\u300C\u78BA\u8A8D\u300D\u30BF\u30D6\u3067\u304A\u304A\u3088\u305D\u30C1\u30A7\u30C3\u30AF\u3057\u307E\u3059\u3002</p>
-    </div>`);
+    <p class="hint">\u5317\u5074\u659C\u7DDA\u30FB\u9AD8\u3055\u30FB\u9053\u8DEF\u659C\u7DDA\u306F\u3001\u3053\u3053\u3067\u5165\u308C\u305F\u5024\u3068\u9593\u53D6\u308A\u304B\u3089\u300C\u78BA\u8A8D\u300D\u30BF\u30D6\u3067\u304A\u304A\u3088\u305D\u30C1\u30A7\u30C3\u30AF\u3057\u307E\u3059\u3002\u5EFA\u853D\u7387\u30FB\u5BB9\u7A4D\u7387\u306A\u3069\u306F\u3001\u5E02\u306E\u90FD\u5E02\u8A08\u753B\u60C5\u5831\uFF08\u6A2A\u6D5C\u5E02\u306A\u3089\u300Ci\u30DE\u30C3\u30D4\u30FC\u300D\uFF09\u304B\u91CD\u8981\u4E8B\u9805\u8AAC\u660E\u66F8\u3067\u78BA\u304B\u3081\u3066\u304F\u3060\u3055\u3044\u3002</p>
+    </div>`;
     const calc = () => {
       var _a2;
       const s = stats(), c = landCosts(st), sb2 = roadSetback(st);
@@ -4076,6 +4094,7 @@
       if (k === "w" || k === "d") V.fitted = false;
       changed();
       calc();
+      if (k === "landName") renderLand();
     });
     $$("[data-lp]", m).forEach((inp) => inp.onchange = async (e) => {
       for (const f of [...e.target.files]) {
@@ -4087,12 +4106,12 @@
         }
       }
       touch();
-      openLand();
+      renderLand();
     });
     $$("[data-lpd]", m).forEach((b) => b.onclick = () => {
       st.photos.splice(+b.dataset.lpd, 1);
       touch();
-      openLand();
+      renderLand();
     });
     $$("[data-lr]", m).forEach((inp) => inp.onchange = async (e) => {
       const files = [...e.target.files];
@@ -4118,7 +4137,7 @@
         unbusy();
         st.landAI = { summary: d.land.summary, cautions: d.land.cautions, at: Date.now() };
         touch();
-        openLand();
+        renderLand();
       } catch (err) {
         unbusy();
         toast(err.message, "ng");
@@ -4176,7 +4195,7 @@
       if ((_a2 = res.cautions) == null ? void 0 : _a2.length) st.landAI = { summary: res.summary, cautions: res.cautions, at: Date.now() };
       V.fitted = false;
       changed();
-      openLand();
+      renderLand();
       toast("\u571F\u5730\u306E\u60C5\u5831\u3092\u5165\u308C\u307E\u3057\u305F");
     };
   }
@@ -4400,24 +4419,9 @@
   function renderSettings() {
     const st = P.site;
     const s = stats();
-    const all = DB.plans.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
-    const cmpRows = all.map((p) => {
-      const x = stats(p), L = limitState(x);
-      const pr = +p.site.tsubo || 0;
-      return `<tr><td>${p.id === P.id ? "\u25CF " : ""}${esc(p.name)}</td><td>${fmt(x.total, 1)}</td><td>${fmt(x.tsubo, 1)}</td><td style="color:${L.ngB ? "var(--ng)" : ""}">${fmt(x.kr)}%</td><td style="color:${L.ngY ? "var(--ng)" : ""}">${fmt(x.yr)}%</td><td>${pr ? fmt(x.tsubo * pr, 0) + "\u4E07" : "\u2014"}</td><td>${runChecks(p).filter((c) => c.lv === "ng" || c.lv === "warn").length}</td></tr>`;
-    }).join("");
     $("#settings").innerHTML = `
-  <div class="card"><h3>\u6848\uFF08\u30D7\u30E9\u30F3\uFF09</h3>
-    ${all.map((p) => `<div class="pl ${p.id === P.id ? "cur" : ""}"><div><div class="nm">${esc(p.name)}</div><div class="sub">${fmt(stats(p).total, 1)}\u33A1\u30FB${new Date(p.updated || Date.now()).toLocaleDateString("ja-JP")}</div></div>
-      <div class="act">${p.id === P.id ? "" : `<button class="btn" data-pl="open" data-id="${p.id}">\u958B\u304F</button>`}<button class="btn" data-pl="dup" data-id="${p.id}">\u8907\u88FD</button><button class="btn" data-pl="ren" data-id="${p.id}">\u540D\u524D</button><button class="btn danger" data-pl="del" data-id="${p.id}">\u524A\u9664</button></div></div>`).join("")}
-    <div class="btns"><button class="btn pri" id="newPlan">\uFF0B \u65B0\u3057\u3044\u6848\uFF08\u540C\u3058\u6577\u5730\u30FB\u7A7A\uFF09</button><button class="btn" id="newSample">\uFF0B \u30B5\u30F3\u30D7\u30EB\u304B\u3089</button></div>
-    ${all.length > 1 ? `<h3 style="margin-top:14px">\u6848\u306E\u6BD4\u3079\u3063\u3053</h3><div style="overflow-x:auto"><table class="t"><tr><th>\u6848</th><th>\u5EF6\u5E8A\u33A1</th><th>\u576A</th><th>\u5EFA\u853D\u7387</th><th>\u5BB9\u7A4D\u7387</th><th>\u672C\u4F53\u76EE\u5B89</th><th>\u8981\u78BA\u8A8D</th></tr>${cmpRows}</table></div>` : ""}</div>
-
-  <div class="card"><h3>\u571F\u5730\u30FB\u6577\u5730\uFF08\u300C${esc(P.name)}\u300D\uFF09</h3>
-    <div class="sub">${st.w}m \xD7 ${st.d}m\u30FB${esc(st.zone)}\u30FB\u5EFA\u853D\u7387 ${st.kenpei}%\u30FB\u5BB9\u7A4D\u7387 ${st.youseki}%\u30FB${st.roadDir}\u9053\u8DEF ${st.road}m</div>
-    <div class="btns"><button class="btn pri" id="setLand">\u{1F3DE} \u571F\u5730\u306E\u60C5\u5831\u3092\u958B\u304F</button></div></div>
-
-  <div class="card"><h3>\u8CBB\u7528\uFF08\u576A\u5358\u4FA1\uFF09</h3>
+  <div class="pagehd"><h2>\u8A2D\u5B9A</h2><span class="sub">\u300C${esc(P.name)}\u300D</span></div>
+  <div class="card"><h3>\u5EFA\u7269\u306E\u8CBB\u7528\uFF08\u576A\u5358\u4FA1\uFF09</h3>
     ${(st.makers || []).map((m, i) => `<div class="row2"><div><label>\u4F1A\u793E\u540D</label><input data-mk="${i}" data-k="name" value="${esc(m.name)}"></div><div><label>\u576A\u5358\u4FA1\uFF08\u4E07\u5186\uFF09</label><input type="number" inputmode="decimal" data-mk="${i}" data-k="price" value="${m.price}" placeholder="\u898B\u7A4D\u3082\u308A \xF7 \u576A\u6570"></div></div>`).join("")}
     <div class="btns"><button class="btn" id="addMk">\uFF0B \u4F1A\u793E\u3092\u8FFD\u52A0</button></div>
     <div class="row2" style="margin-top:10px"><div><label>\u76EE\u5B89\u306E\u576A\u5358\u4FA1\uFF08\u4E07\u5186\uFF09</label><input type="number" inputmode="decimal" data-s="tsubo" value="${st.tsubo}"></div><div><label>\u4ED8\u5E2F\u5DE5\u4E8B\u30FB\u8AF8\u8CBB\u7528\uFF08\u672C\u4F53\u306E%\uFF09</label><input type="number" inputmode="decimal" data-s="extraPct" value="${st.extraPct}"></div></div>
@@ -4471,24 +4475,6 @@
       P.family = e.target.value;
       touch();
     };
-    $$("[data-pl]").forEach((b) => b.onclick = () => planAction(b.dataset.pl, b.dataset.id));
-    $("#newPlan").onclick = () => {
-      const p = emptyPlan(P.site);
-      p.name = `\u65B0\u3057\u3044\u6848 ${DB.plans.length + 1}`;
-      DB.plans.push(p);
-      setPlan(p.id);
-      markDirty(p.id);
-      setView("plan");
-    };
-    $("#newSample").onclick = () => {
-      const p = samplePlan();
-      p.site = JSON.parse(JSON.stringify(P.site));
-      DB.plans.push(p);
-      setPlan(p.id);
-      markDirty(p.id);
-      setView("plan");
-    };
-    $("#setLand").onclick = openLand;
     $("#pngBtn").onclick = exportPNG;
     $("#jsonOut").onclick = () => {
       const blob = new Blob([JSON.stringify(P, null, 1)], { type: "application/json" });
@@ -4515,8 +4501,8 @@
       DB.plans.push(c);
       saveDB();
       markDirty(c.id);
-      renderSettings();
       toast("\u8907\u88FD\u3057\u307E\u3057\u305F");
+      openPlanSheet();
     }
     if (a === "ren") {
       const n = prompt("\u6848\u306E\u540D\u524D", p.name);
@@ -4526,18 +4512,18 @@
         saveDB();
         markDirty(p.id);
         changed(false);
-        renderSettings();
       }
+      openPlanSheet();
     }
     if (a === "del") {
       if (DB.plans.length === 1) return toast("\u6700\u5F8C\u306E\u6848\u306F\u6D88\u305B\u307E\u305B\u3093");
-      if (!confirm(`\u300C${p.name}\u300D\u3092\u524A\u9664\u3057\u307E\u3059\u304B\uFF1F\uFF08\u5143\u306B\u623B\u305B\u307E\u305B\u3093\uFF09`)) return;
+      if (!confirm(`\u300C${p.name}\u300D\u3092\u524A\u9664\u3057\u307E\u3059\u304B\uFF1F\uFF08\u5143\u306B\u623B\u305B\u307E\u305B\u3093\uFF09`)) return openPlanSheet();
       DB.plans = DB.plans.filter((x) => x.id !== id);
       deleted.add(id);
       markDirty(id);
       if (P.id === id) setPlan(DB.plans[0].id);
       saveDB();
-      renderSettings();
+      openPlanSheet();
     }
   }
   $("#jsonIn").onchange = async (e) => {
@@ -4874,6 +4860,7 @@
     (_a = document.querySelector(".modal")) == null ? void 0 : _a.remove();
   }
   var lastMode = "plan";
+  var lastCheck = "num";
   function setView(v) {
     if (v === "plan" || v === "3d") lastMode = v;
     if (v === "3d" && view !== "3d") {
@@ -4883,7 +4870,11 @@
     view = v;
     closeMenu();
     $$(".view").forEach((x) => x.classList.toggle("on", x.id === "v-" + v));
-    const tab = v === "3d" ? "plan" : v;
+    if (v === "num" || v === "chk") lastCheck = v;
+    const tab = v === "3d" ? "plan" : v === "num" || v === "chk" ? "check" : v;
+    $$(".subseg [data-sub]").forEach((b) => b.classList.toggle("on", b.dataset.sub === v));
+    document.body.dataset.view = v;
+    $("#setBtn").classList.toggle("on", v === "set");
     $$("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.v === tab));
     $$("#modeCtl [data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === v));
     if (v !== "3d") {
@@ -4904,8 +4895,11 @@
     if (v === "ai") renderAI();
     if (v === "set") renderSettings();
     if (v === "items") renderItems();
+    if (v === "land") renderLand();
   }
-  $$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v));
+  $$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v === "check" ? lastCheck : b.dataset.v));
+  $$(".subseg [data-sub]").forEach((b) => b.onclick = () => setView(b.dataset.sub));
+  $("#setBtn").onclick = () => setView(view === "set" ? lastMode : "set");
   $$("#modeCtl [data-mode]").forEach((b) => b.onclick = () => setView(b.dataset.mode));
   function closeMenu() {
     $("#menu").classList.add("hidden");
@@ -4925,7 +4919,6 @@
     closeMenu();
     exportPNG();
   };
-  $("#mSet").onclick = () => setView("set");
   $$(".stabs button[data-s]").forEach((b) => b.onclick = () => showSheet(b.dataset.s));
   $("#grip").onclick = () => {
     const s = $("#sheet");
@@ -4977,6 +4970,7 @@
   updUndo();
   $("#planName").textContent = P.name;
   ["ghostBtn", "snapBtn", "furnBtn"].forEach((id) => $("#" + id).classList.add("on"));
+  document.body.dataset.view = view;
   renderFloorUI();
   renderChips();
   renderSel();
