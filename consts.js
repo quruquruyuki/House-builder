@@ -27,6 +27,10 @@ export const RT = {
   "納戸":        { c: "#ebe4d4", f: "wood",  w: 1.82, h: 1.82, cat: "store" },
   "SIC":         { c: "#d9d9dc", f: "stone", w: 0.91, h: 1.82, cat: "store" },
   "パントリー":  { c: "#ebe4d4", f: "wood",  w: 0.91, h: 1.82, cat: "store" },
+  "備蓄倉庫":    { c: "#ebe4d4", f: "wood",  w: 0.91, h: 1.82, cat: "store" },
+  "蓄電池置場":  { c: "#e2e2e5", f: "stone", w: 0.91, h: 0.91, cat: "store" },
+  "宅配ボックス":{ c: "#e2e2e5", f: "stone", w: 0.91, h: 0.455, cat: "store" },
+  "小屋裏収納":  { c: "#ebe4d4", f: "wood",  w: 2.73, h: 1.82, cat: "store", floor: false },
   "ガレージ":    { c: "#e2e2e5", f: "stone", w: 2.73, h: 5.46, cat: "garage" },
   "吹抜":        { c: "#ffffff", f: null,    w: 1.82, h: 1.82, cat: "void", floor: false },
   "バルコニー":  { c: "#ffffff", f: "deck",  w: 3.64, h: 0.91, cat: "out", floor: false, build: false, out: true },
@@ -38,7 +42,8 @@ export const RT_GROUPS = [
   ["個室", ["主寝室", "子ども部屋", "洋室", "和室", "書斎"]],
   ["水まわり", ["浴室", "洗面所", "トイレ", "ランドリー"]],
   ["通路・階段", ["玄関", "ホール", "廊下", "階段"]],
-  ["収納", ["WIC", "収納", "納戸", "SIC", "パントリー"]],
+  ["収納", ["WIC", "収納", "納戸", "SIC", "パントリー", "小屋裏収納"]],
+  ["容積率の緩和", ["備蓄倉庫", "蓄電池置場", "宅配ボックス"]],
   ["その他", ["ガレージ", "吹抜", "バルコニー", "ポーチ", "ウッドデッキ"]],
 ];
 export const FLOORCOL = { wood: "#efe6d2", tatami: "#d9dfae", wet: "#dbe7f0", stone: "#cfcfd3", stair: "#d8c6a6", deck: "#e4e4e8", wdeck: "#b48e64" };

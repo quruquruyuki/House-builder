@@ -60,6 +60,10 @@
     "\u7D0D\u6238": { c: "#ebe4d4", f: "wood", w: 1.82, h: 1.82, cat: "store" },
     "SIC": { c: "#d9d9dc", f: "stone", w: 0.91, h: 1.82, cat: "store" },
     "\u30D1\u30F3\u30C8\u30EA\u30FC": { c: "#ebe4d4", f: "wood", w: 0.91, h: 1.82, cat: "store" },
+    "\u5099\u84C4\u5009\u5EAB": { c: "#ebe4d4", f: "wood", w: 0.91, h: 1.82, cat: "store" },
+    "\u84C4\u96FB\u6C60\u7F6E\u5834": { c: "#e2e2e5", f: "stone", w: 0.91, h: 0.91, cat: "store" },
+    "\u5B85\u914D\u30DC\u30C3\u30AF\u30B9": { c: "#e2e2e5", f: "stone", w: 0.91, h: 0.455, cat: "store" },
+    "\u5C0F\u5C4B\u88CF\u53CE\u7D0D": { c: "#ebe4d4", f: "wood", w: 2.73, h: 1.82, cat: "store", floor: false },
     "\u30AC\u30EC\u30FC\u30B8": { c: "#e2e2e5", f: "stone", w: 2.73, h: 5.46, cat: "garage" },
     "\u5439\u629C": { c: "#ffffff", f: null, w: 1.82, h: 1.82, cat: "void", floor: false },
     "\u30D0\u30EB\u30B3\u30CB\u30FC": { c: "#ffffff", f: "deck", w: 3.64, h: 0.91, cat: "out", floor: false, build: false, out: true },
@@ -71,7 +75,8 @@
     ["\u500B\u5BA4", ["\u4E3B\u5BDD\u5BA4", "\u5B50\u3069\u3082\u90E8\u5C4B", "\u6D0B\u5BA4", "\u548C\u5BA4", "\u66F8\u658E"]],
     ["\u6C34\u307E\u308F\u308A", ["\u6D74\u5BA4", "\u6D17\u9762\u6240", "\u30C8\u30A4\u30EC", "\u30E9\u30F3\u30C9\u30EA\u30FC"]],
     ["\u901A\u8DEF\u30FB\u968E\u6BB5", ["\u7384\u95A2", "\u30DB\u30FC\u30EB", "\u5ECA\u4E0B", "\u968E\u6BB5"]],
-    ["\u53CE\u7D0D", ["WIC", "\u53CE\u7D0D", "\u7D0D\u6238", "SIC", "\u30D1\u30F3\u30C8\u30EA\u30FC"]],
+    ["\u53CE\u7D0D", ["WIC", "\u53CE\u7D0D", "\u7D0D\u6238", "SIC", "\u30D1\u30F3\u30C8\u30EA\u30FC", "\u5C0F\u5C4B\u88CF\u53CE\u7D0D"]],
+    ["\u5BB9\u7A4D\u7387\u306E\u7DE9\u548C", ["\u5099\u84C4\u5009\u5EAB", "\u84C4\u96FB\u6C60\u7F6E\u5834", "\u5B85\u914D\u30DC\u30C3\u30AF\u30B9"]],
     ["\u305D\u306E\u4ED6", ["\u30AC\u30EC\u30FC\u30B8", "\u5439\u629C", "\u30D0\u30EB\u30B3\u30CB\u30FC", "\u30DD\u30FC\u30C1", "\u30A6\u30C3\u30C9\u30C7\u30C3\u30AD"]]
   ];
   var FLOORCOL = { wood: "#efe6d2", tatami: "#d9dfae", wet: "#dbe7f0", stone: "#cfcfd3", stair: "#d8c6a6", deck: "#e4e4e8", wdeck: "#b48e64" };
@@ -1404,26 +1409,32 @@
     changed();
     toast("\u58C1\u3092\u8DB3\u3057\u307E\u3057\u305F\u3002\u9EC4\u8272\u306E\u58C1\u3092\u30C9\u30E9\u30C3\u30B0\u3057\u3066\u4F4D\u7F6E\u3092\u6C7A\u3081\u3066\u304F\u3060\u3055\u3044");
   }
+  var RELIEF = { "\u5099\u84C4\u5009\u5EAB": 1 / 50, "\u84C4\u96FB\u6C60\u7F6E\u5834": 1 / 50, "\u5B85\u914D\u30DC\u30C3\u30AF\u30B9": 1 / 100 };
   function stats(p = P) {
     const st = p.site;
     const sbk = roadSetback(st);
-    const site = Math.max(1, (+st.area > 0 ? +st.area : st.w * st.d) - sbk * st.w);
+    const cut = st.cornerCutMode === "in" ? 0 : +st.cornerCut || 0;
+    const site = Math.max(1, (+st.area > 0 ? +st.area : st.w * st.d) - sbk * st.w - cut);
     const allB = [];
     const fa = [];
     let extra = 0, garage = 0;
+    const relA = {};
     p.floors.forEach((f) => {
       for (const r of f.rooms) {
         if (isBuild(r)) allB.push(r);
         if (!isFloor(r)) extra += r.w * r.h;
         if (r.type === "\u30AC\u30EC\u30FC\u30B8") garage += r.w * r.h;
+        if (RELIEF[r.type]) relA[r.type] = (relA[r.type] || 0) + r.w * r.h;
       }
       fa.push(unionArea(f.rooms.filter(isFloor)));
     });
     const build = unionArea(allB);
     const total = fa.reduce((a, b) => a + b, 0);
     const relief = Math.min(garage, total / 5);
-    const yArea = total - relief;
-    const kl = +st.kenpei + (st.corner ? 10 : 0);
+    const reliefs = Object.entries(relA).map(([t, a]) => ({ t, a, lim: total * RELIEF[t], cut: Math.min(a, total * RELIEF[t]) }));
+    const yArea = total - relief - reliefs.reduce((a, x) => a + x.cut, 0);
+    const fireBonus = (st.fire === "\u6E96\u9632\u706B\u5730\u57DF" || st.fire === "\u9632\u706B\u5730\u57DF") && st.fireproof ? 10 : 0;
+    const kl = +st.kenpei + (st.corner ? 10 : 0) + fireBonus;
     const roadW = sbk ? 4 : +st.road;
     const roadLim = roadW < 12 ? roadW * +st.coef * 100 : Infinity;
     const yl = Math.min(+st.youseki, roadLim);
@@ -1435,6 +1446,8 @@
       total,
       yArea,
       relief,
+      reliefs,
+      fireBonus,
       extra,
       kl,
       yl,
@@ -2946,7 +2959,7 @@
     ${st.landAI ? landAIHtml(st.landAI) : ""}</div>
   <div class="grid2">
     <div class="card"><h3>\u5EFA\u853D\u7387\uFF08\u5EFA\u7269\u3092\u771F\u4E0A\u304B\u3089\u898B\u305F\u5E83\u3055\uFF09</h3>
-      <div class="big-n">${fmt(s.kr)}%<small>/ \u4E0A\u9650 ${s.kl}%${st.corner ? "\uFF08\u89D2\u5730\u7DE9\u548C\u8FBC\u307F\uFF09" : ""}</small></div>${bar(s.kr, s.kl)}
+      <div class="big-n">${fmt(s.kr)}%<small>/ \u4E0A\u9650 ${s.kl}%${[st.corner ? "\u89D2\u5730" : "", s.fireBonus ? "\u6E96\u8010\u706B" : ""].filter(Boolean).length ? `\uFF08${[st.corner ? "\u89D2\u5730" : "", s.fireBonus ? st.fire === "\u9632\u706B\u5730\u57DF" ? "\u8010\u706B" : "\u6E96\u8010\u706B" : ""].filter(Boolean).join("\u30FB")}\u306E\u7DE9\u548C\u8FBC\u307F\uFF09` : ""}</small></div>${bar(s.kr, s.kl)}
       ${stt(L.ngB, L.warnB, `\u3042\u3068 ${fmt(s.maxB - s.build, 2)}\u33A1 \u5E83\u3052\u3089\u308C\u307E\u3059`, `${fmt(s.build - s.maxB, 2)}\u33A1 \u30AA\u30FC\u30D0\u30FC`)}
       <div class="kv"><span>\u5EFA\u7BC9\u9762\u7A4D</span><span>${fmt(s.build, 2)}\u33A1\uFF08${fmt(s.build / TSUBO, 2)}\u576A\uFF09</span></div>
       <div class="kv"><span>\u5EFA\u3066\u3089\u308C\u308B\u4E0A\u9650</span><span>${fmt(s.maxB, 2)}\u33A1</span></div></div>
@@ -2955,7 +2968,9 @@
       ${stt(L.ngY, L.warnY, `\u3042\u3068 ${fmt(s.maxF - s.yArea, 2)}\u33A1\uFF08${fmt((s.maxF - s.yArea) / JO)}\u5E16\uFF09`, `${fmt(s.yArea - s.maxF, 2)}\u33A1 \u30AA\u30FC\u30D0\u30FC`)}
       <div class="kv"><span>\u6307\u5B9A\u5BB9\u7A4D\u7387</span><span>${st.youseki}%</span></div>
       <div class="kv"><span>\u9053\u8DEF\u5E45\u306B\u3088\u308B\u4E0A\u9650</span><span>${isFinite(s.roadLim) ? `${st.road}m \xD7 ${st.coef * 10}/10 = ${fmt(s.roadLim, 0)}%` : "\u306A\u3057\uFF0812m\u4EE5\u4E0A\uFF09"}</span></div>
-      ${s.relief > 0 ? `<div class="kv"><span>\u8ECA\u5EAB\u306E\u7DE9\u548C</span><span>\u2212${fmt(s.relief, 2)}\u33A1</span></div>` : ""}
+      ${s.relief > 0 ? `<div class="kv"><span>\u8ECA\u5EAB\u306E\u7DE9\u548C\uFF08\u5EF6\u5E8A\u306E1/5\u307E\u3067\uFF09</span><span>\u2212${fmt(s.relief, 2)}\u33A1</span></div>` : ""}
+      ${s.reliefs.map((x) => `<div class="kv"><span>${x.t}\u306E\u7DE9\u548C\uFF08${x.t === "\u5B85\u914D\u30DC\u30C3\u30AF\u30B9" ? "1/100" : "1/50"}\u307E\u3067\uFF09</span><span>\u2212${fmt(x.cut, 2)}\u33A1${x.a > x.lim + 1e-6 ? `<small style="color:var(--warn)">\uFF08${fmt(x.a - x.lim, 2)}\u33A1\u306F\u7B97\u5165\uFF09</small>` : ""}</span></div>`).join("")}
+      <div class="kv"><span>\u5BB9\u7A4D\u7387\u306B\u6570\u3048\u308B\u9762\u7A4D</span><span>${fmt(s.yArea, 2)}\u33A1</span></div>
       <div class="kv"><span>\u5EF6\u5E8A\u306E\u4E0A\u9650</span><span>${fmt(s.maxF, 2)}\u33A1\uFF08${fmt(s.maxF / TSUBO, 1)}\u576A\uFF09</span></div></div>
   </div>
   <div class="card"><h3>\u9762\u7A4D</h3>
@@ -3972,6 +3987,18 @@
   }
   function landChecks(p, s, add) {
     const st = p.site;
+    for (const x of s.reliefs) {
+      if (x.a > x.lim + 1e-6) add("info", `${x.t}\u304C\u7DE9\u548C\u306E\u4E0A\u9650\u3092\u8D85\u3048\u3066\u3044\u307E\u3059`, `${x.t}\u306F\u5EF6\u5E8A\u306E${x.t === "\u5B85\u914D\u30DC\u30C3\u30AF\u30B9" ? "1/100" : "1/50"}\uFF08${fmt(x.lim, 2)}\u33A1\uFF09\u307E\u3067\u5BB9\u7A4D\u7387\u306B\u6570\u3048\u307E\u305B\u3093\u3002\u8D85\u3048\u305F${fmt(x.a - x.lim, 2)}\u33A1\u306F\u6570\u3048\u307E\u3059\u3002`);
+      else add("ok", `${x.t} ${fmt(x.a, 2)}\u33A1\u3092\u5BB9\u7A4D\u7387\u304B\u3089\u9664\u5916`, x.t === "\u5099\u84C4\u5009\u5EAB" ? "\u300C\u5C02\u3089\u9632\u707D\u306E\u305F\u3081\u306E\u5099\u84C4\u5009\u5EAB\u300D\u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\u3002\u666E\u6BB5\u4F7F\u3044\u306E\u53CE\u7D0D\u3068\u517C\u306D\u308B\u3068\u8A8D\u3081\u3089\u308C\u306A\u3044\u3053\u3068\u304C\u3042\u308B\u306E\u3067\u3001\u78BA\u8A8D\u7533\u8ACB\u306E\u524D\u306B\u62C5\u5F53\u8005\u306B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002" : "\u8A2D\u5099\u3092\u7F6E\u304F\u305F\u3081\u306E\u90E8\u5206\u3060\u3051\u304C\u5BFE\u8C61\u3067\u3059\u3002");
+    }
+    p.floors.forEach((f, fi) => {
+      const lofts = f.rooms.filter((r) => r.type === "\u5C0F\u5C4B\u88CF\u53CE\u7D0D");
+      if (!lofts.length) return;
+      const la = lofts.reduce((a, r) => a + r.w * r.h, 0), base = s.fa[fi] || 0;
+      if (base && la >= base / 2) add("warn", `${fi + 1}F \u5C0F\u5C4B\u88CF\u53CE\u7D0D\u304C ${fmt(la, 2)}\u33A1\uFF08\u76F4\u4E0B\u306E\u968E\u306E1/2\u4EE5\u4E0A\uFF09`, `\u5E8A\u9762\u7A4D\u306B\u6570\u3048\u306A\u3044\u305F\u3081\u306B\u306F\u3001\u76F4\u4E0B\u306E\u968E\u306E\u5E8A\u9762\u7A4D\u306E1/2\u672A\u6E80\uFF08${fmt(base / 2, 2)}\u33A1\u672A\u6E80\uFF09\u3001\u5929\u4E95\u9AD8\u30551.4m\u4EE5\u4E0B\u306A\u3069\u306E\u6761\u4EF6\u304C\u3042\u308A\u307E\u3059\u3002\u81EA\u6CBB\u4F53\u306B\u3088\u3063\u3066\u57FA\u6E96\u304C\u9055\u3046\u306E\u3067\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002`);
+      else add("ok", `${fi + 1}F \u5C0F\u5C4B\u88CF\u53CE\u7D0D ${fmt(la, 2)}\u33A1\u306F\u5EF6\u5E8A\u306B\u6570\u3048\u3066\u3044\u307E\u305B\u3093`, "\u5929\u4E95\u9AD8\u30551.4m\u4EE5\u4E0B\u30FB\u76F4\u4E0B\u306E\u968E\u306E1/2\u672A\u6E80\u304C\u76EE\u5B89\u3067\u3059\u3002\u56FA\u5B9A\u968E\u6BB5\u306B\u3067\u304D\u308B\u304B\u306F\u81EA\u6CBB\u4F53\u306B\u3088\u3063\u3066\u9055\u3044\u307E\u3059\u3002");
+    });
+    if (st.corner && !(+st.cornerCut > 0)) add("info", "\u89D2\u5730\u306E\u9685\u5207\u308A", "\u89D2\u5730\u3067\u306F\u3001\u9053\u8DEF\u306E\u89D2\u3092\u4E09\u89D2\u5F62\u306B\u7A7A\u3051\u308B\u300C\u9685\u5207\u308A\u300D\u304C\u6761\u4F8B\u3067\u6C42\u3081\u3089\u308C\u308B\u3053\u3068\u304C\u3042\u308A\u307E\u3059\u3002\u9685\u5207\u308A\u306E\u90E8\u5206\u3092\u6577\u5730\u9762\u7A4D\u306B\u542B\u3081\u308B\u304B\u3069\u3046\u304B\u3082\u81EA\u6CBB\u4F53\u306B\u3088\u3063\u3066\u9055\u3044\u307E\u3059\u3002\u308F\u304B\u3063\u305F\u3089\u300C\u571F\u5730\u300D\u30BF\u30D6\u306B\u5165\u308C\u3066\u304F\u3060\u3055\u3044\u3002");
     const sb2 = roadSetback(st);
     if (sb2) add("warn", `2\u9805\u9053\u8DEF\u306E\u30BB\u30C3\u30C8\u30D0\u30C3\u30AF ${fmt(sb2, 2)}m`, `\u9053\u8DEF\u306E\u4E2D\u5FC3\u304B\u30892m\u307E\u3067\u4E0B\u304C\u308B\u5FC5\u8981\u304C\u3042\u308A\u3001\u6577\u5730\u306E\u3046\u3061\u7D04${fmt(sb2 * st.w, 2)}\u33A1\u304C\u4F7F\u3048\u307E\u305B\u3093\uFF08\u5EFA\u853D\u7387\u30FB\u5BB9\u7A4D\u7387\u306E\u8A08\u7B97\u304B\u3089\u3082\u5F15\u3044\u3066\u3044\u307E\u3059\uFF09\u3002`);
     if (st.frontage !== "" && st.frontage != null && +st.frontage < 2) add("ng", `\u63A5\u9053\u304C ${st.frontage}m\uFF082m\u672A\u6E80\uFF09`, "\u5EFA\u7BC9\u57FA\u6E96\u6CD5\u3067\u306F\u9053\u8DEF\u306B2m\u4EE5\u4E0A\u63A5\u3057\u3066\u3044\u306A\u3044\u3068\u5BB6\u3092\u5EFA\u3066\u3089\u308C\u307E\u305B\u3093\uFF08\u518D\u5EFA\u7BC9\u4E0D\u53EF\uFF09\u3002\u5FC5\u305A\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002");
@@ -4028,9 +4055,11 @@
     <div class="row3">${num("road", "\u5E45\u54E1\uFF08m\uFF09", "", "0.1")}<div><label>\u65B9\u89D2</label><select data-l="roadDir">${["\u5357", "\u5317", "\u6771", "\u897F"].map((d) => `<option ${d === st.roadDir ? "selected" : ""}>${d}</option>`).join("")}</select></div>${num("frontage", "\u63A5\u9053\u306E\u9577\u3055\uFF08m\uFF09", "2m\u4EE5\u4E0A\u5FC5\u8981", "0.1")}</div>
     <div class="row2"><div><label>\u9053\u8DEF\u306E\u7A2E\u985E</label>${sel2("roadType")}</div><div><label>\u5BB9\u7A4D\u7387\u306E\u9053\u8DEF\u4FC2\u6570</label><select data-l="coef"><option value="0.4" ${+st.coef === 0.4 ? "selected" : ""}>4/10\uFF08\u4F4F\u5C45\u7CFB\uFF09</option><option value="0.6" ${+st.coef === 0.6 ? "selected" : ""}>6/10\uFF08\u305D\u306E\u4ED6\uFF09</option></select></div></div>
     <label class="cbx"><input type="checkbox" data-l="corner" ${st.corner ? "checked" : ""}> \u89D2\u5730\uFF08\u5EFA\u853D\u7387 +10% \u306E\u7DE9\u548C\u3042\u308A\uFF09</label>
+    <div class="row2">${num("cornerCut", "\u9685\u5207\u308A\u306E\u9762\u7A4D\uFF08\u33A1\uFF09", "\u89D2\u5730\u3067\u6577\u5730\u304B\u3089\u9664\u304F\u5206", "0.01")}<div><label>\u9685\u5207\u308A\u306E\u6271\u3044</label><select data-l="cornerCutMode"><option value="out" ${st.cornerCutMode !== "in" ? "selected" : ""}>\u6577\u5730\u9762\u7A4D\u304B\u3089\u9664\u304F</option><option value="in" ${st.cornerCutMode === "in" ? "selected" : ""}>\u6577\u5730\u9762\u7A4D\u306B\u542B\u3081\u308B</option></select></div></div>
     <h4>\u6CD5\u5F8B\u306E\u6C7A\u307E\u308A</h4>
     <div class="row"><label>\u7528\u9014\u5730\u57DF\uFF08\u9078\u3076\u3068\u3088\u304F\u3042\u308B\u5024\u304C\u5165\u308A\u307E\u3059\uFF09</label><select data-l="zone">${Object.keys(ZONES).map((z) => `<option ${z === st.zone ? "selected" : ""}>${z}</option>`).join("")}</select></div>
     <div class="row3">${num("kenpei", "\u5EFA\u853D\u7387\uFF08%\uFF09", "", "1")}${num("youseki", "\u5BB9\u7A4D\u7387\uFF08%\uFF09", "", "1")}${num("setback", "\u5916\u58C1\u5F8C\u9000\uFF08m\uFF09", "", "0.1")}</div>
+    <label class="cbx"><input type="checkbox" data-l="fireproof" ${st.fireproof ? "checked" : ""}> \u6E96\u8010\u706B\u5EFA\u7BC9\u7269\uFF08\u9632\u706B\u5730\u57DF\u306A\u3089\u8010\u706B\u5EFA\u7BC9\u7269\uFF09\u306B\u3059\u308B \u2192 \u6E96\u9632\u706B\u30FB\u9632\u706B\u5730\u57DF\u306A\u3089\u5EFA\u853D\u7387 +10%</label>
     <div class="row3"><div><label>\u9632\u706B</label>${sel2("fire")}</div><div><label>\u9AD8\u5EA6\u5730\u533A</label>${sel2("koudo")}</div>${num("absH", "\u7D76\u5BFE\u9AD8\u3055\uFF08m\uFF09", LOW_ZONES.includes(st.zone) ? "10" : "\u306A\u3057", "0.5")}</div>
     <h4>\u6C34\u9053\u30FB\u30AC\u30B9\u30FB\u5730\u76E4</h4>
     <div class="row3"><div><label>\u4E0A\u6C34\u9053</label>${sel2("water")}</div><div><label>\u4E0B\u6C34</label>${sel2("sewer")}</div><div><label>\u30AC\u30B9</label>${sel2("gas")}</div></div>
@@ -4068,7 +4097,7 @@
       }
     };
     calc();
-    const NUMS = ["w", "d", "kenpei", "youseki", "road", "coef", "setback", "price", "diff", "frontage", "absH", "groundCost", "landFeePct", "infraCost", "extCost"];
+    const NUMS = ["w", "d", "kenpei", "youseki", "road", "coef", "setback", "cornerCut", "price", "diff", "frontage", "absH", "groundCost", "landFeePct", "infraCost", "extCost"];
     $$("[data-l]", m).forEach((inp) => inp.onchange = () => {
       const k = inp.dataset.l;
       let v = inp.type === "checkbox" ? inp.checked : inp.value;
@@ -4146,7 +4175,7 @@
   }
   function landBrief(st) {
     const o = {};
-    for (const k of ["landName", "address", "price", "area", "w", "d", "chimoku", "shape", "zone", "kenpei", "youseki", "fire", "koudo", "absH", "road", "roadDir", "frontage", "roadType", "setback", "corner", "diff", "water", "sewer", "gas", "ground", "hazard", "memo", "nbN", "nbE", "nbW"]) if (st[k] !== "" && st[k] != null) o[k] = st[k];
+    for (const k of ["landName", "address", "price", "area", "w", "d", "chimoku", "shape", "zone", "kenpei", "youseki", "fire", "koudo", "absH", "road", "roadDir", "frontage", "roadType", "setback", "corner", "cornerCut", "cornerCutMode", "fireproof", "diff", "water", "sewer", "gas", "ground", "hazard", "memo", "nbN", "nbE", "nbW"]) if (st[k] !== "" && st[k] != null) o[k] = st[k];
     return o;
   }
   function landAIHtml(ai) {

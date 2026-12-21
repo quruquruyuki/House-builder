@@ -126,26 +126,31 @@ function splitRoom(r) {
 }
 
 // ───────── 計算 ─────────
+const RELIEF = { "備蓄倉庫": 1 / 50, "蓄電池置場": 1 / 50, "宅配ボックス": 1 / 100 };
 function stats(p = P) {
   const st = p.site;
   const sbk = roadSetback(st);
-  const site = Math.max(1, (+st.area > 0 ? +st.area : st.w * st.d) - sbk * st.w);
-  const allB = []; const fa = []; let extra = 0, garage = 0;
+  const cut = st.cornerCutMode === "in" ? 0 : +st.cornerCut || 0; // 隅切り（自治体によって敷地面積に含めるかが違う）
+  const site = Math.max(1, (+st.area > 0 ? +st.area : st.w * st.d) - sbk * st.w - cut);
+  const allB = []; const fa = []; let extra = 0, garage = 0; const relA = {};
   p.floors.forEach((f) => {
-    for (const r of f.rooms) { if (isBuild(r)) allB.push(r); if (!isFloor(r)) extra += r.w * r.h; if (r.type === "ガレージ") garage += r.w * r.h; }
+    for (const r of f.rooms) { if (isBuild(r)) allB.push(r); if (!isFloor(r)) extra += r.w * r.h; if (r.type === "ガレージ") garage += r.w * r.h; if (RELIEF[r.type]) relA[r.type] = (relA[r.type] || 0) + r.w * r.h; }
     fa.push(unionArea(f.rooms.filter(isFloor)));
   });
   const build = unionArea(allB);
   const total = fa.reduce((a, b) => a + b, 0);
   const relief = Math.min(garage, total / 5); // 車庫の緩和（延床の1/5まで）
-  const yArea = total - relief;
-  const kl = +st.kenpei + (st.corner ? 10 : 0);
+  // 防災・設備の緩和（建築基準法施行令2条3項）：備蓄倉庫・蓄電池 1/50、宅配ボックス 1/100
+  const reliefs = Object.entries(relA).map(([t, a]) => ({ t, a, lim: total * RELIEF[t], cut: Math.min(a, total * RELIEF[t]) }));
+  const yArea = total - relief - reliefs.reduce((a, x) => a + x.cut, 0);
+  const fireBonus = (st.fire === "準防火地域" || st.fire === "防火地域") && st.fireproof ? 10 : 0; // 準耐火（防火地域は耐火）建築物等 +10%
+  const kl = +st.kenpei + (st.corner ? 10 : 0) + fireBonus;
   const roadW = sbk ? 4 : +st.road;
   const roadLim = roadW < 12 ? roadW * +st.coef * 100 : Infinity;
   const yl = Math.min(+st.youseki, roadLim);
   const per = p.floors.map((f) => unionInfo(f.rooms.filter((r) => !isOut(r) && isBuild(r))));
   return {
-    site, build, fa, total, yArea, relief, extra, kl, yl, roadLim,
+    site, build, fa, total, yArea, relief, reliefs, fireBonus, extra, kl, yl, roadLim,
     kr: (build / site) * 100, yr: (yArea / site) * 100, maxB: (site * kl) / 100, maxF: (site * yl) / 100,
     tsubo: total / TSUBO, per,
   };
@@ -1165,7 +1170,7 @@ function renderNums() {
     ${st.landAI ? landAIHtml(st.landAI) : ""}</div>
   <div class="grid2">
     <div class="card"><h3>建蔽率（建物を真上から見た広さ）</h3>
-      <div class="big-n">${fmt(s.kr)}%<small>/ 上限 ${s.kl}%${st.corner ? "（角地緩和込み）" : ""}</small></div>${bar(s.kr, s.kl)}
+      <div class="big-n">${fmt(s.kr)}%<small>/ 上限 ${s.kl}%${[st.corner ? "角地" : "", s.fireBonus ? "準耐火" : ""].filter(Boolean).length ? `（${[st.corner ? "角地" : "", s.fireBonus ? (st.fire === "防火地域" ? "耐火" : "準耐火") : ""].filter(Boolean).join("・")}の緩和込み）` : ""}</small></div>${bar(s.kr, s.kl)}
       ${stt(L.ngB, L.warnB, `あと ${fmt(s.maxB - s.build, 2)}㎡ 広げられます`, `${fmt(s.build - s.maxB, 2)}㎡ オーバー`)}
       <div class="kv"><span>建築面積</span><span>${fmt(s.build, 2)}㎡（${fmt(s.build / TSUBO, 2)}坪）</span></div>
       <div class="kv"><span>建てられる上限</span><span>${fmt(s.maxB, 2)}㎡</span></div></div>
@@ -1174,7 +1179,9 @@ function renderNums() {
       ${stt(L.ngY, L.warnY, `あと ${fmt(s.maxF - s.yArea, 2)}㎡（${fmt((s.maxF - s.yArea) / JO)}帖）`, `${fmt(s.yArea - s.maxF, 2)}㎡ オーバー`)}
       <div class="kv"><span>指定容積率</span><span>${st.youseki}%</span></div>
       <div class="kv"><span>道路幅による上限</span><span>${isFinite(s.roadLim) ? `${st.road}m × ${st.coef * 10}/10 = ${fmt(s.roadLim, 0)}%` : "なし（12m以上）"}</span></div>
-      ${s.relief > 0 ? `<div class="kv"><span>車庫の緩和</span><span>−${fmt(s.relief, 2)}㎡</span></div>` : ""}
+      ${s.relief > 0 ? `<div class="kv"><span>車庫の緩和（延床の1/5まで）</span><span>−${fmt(s.relief, 2)}㎡</span></div>` : ""}
+      ${s.reliefs.map((x) => `<div class="kv"><span>${x.t}の緩和（${x.t === "宅配ボックス" ? "1/100" : "1/50"}まで）</span><span>−${fmt(x.cut, 2)}㎡${x.a > x.lim + 1e-6 ? `<small style="color:var(--warn)">（${fmt(x.a - x.lim, 2)}㎡は算入）</small>` : ""}</span></div>`).join("")}
+      <div class="kv"><span>容積率に数える面積</span><span>${fmt(s.yArea, 2)}㎡</span></div>
       <div class="kv"><span>延床の上限</span><span>${fmt(s.maxF, 2)}㎡（${fmt(s.maxF / TSUBO, 1)}坪）</span></div></div>
   </div>
   <div class="card"><h3>面積</h3>
@@ -1809,6 +1816,17 @@ function heightChecks(p, s, add) {
 }
 function landChecks(p, s, add) {
   const st = p.site;
+  for (const x of s.reliefs) {
+    if (x.a > x.lim + 1e-6) add("info", `${x.t}が緩和の上限を超えています`, `${x.t}は延床の${x.t === "宅配ボックス" ? "1/100" : "1/50"}（${fmt(x.lim, 2)}㎡）まで容積率に数えません。超えた${fmt(x.a - x.lim, 2)}㎡は数えます。`);
+    else add("ok", `${x.t} ${fmt(x.a, 2)}㎡を容積率から除外`, x.t === "備蓄倉庫" ? "「専ら防災のための備蓄倉庫」である必要があります。普段使いの収納と兼ねると認められないことがあるので、確認申請の前に担当者に確認してください。" : "設備を置くための部分だけが対象です。");
+  }
+  p.floors.forEach((f, fi) => {
+    const lofts = f.rooms.filter((r) => r.type === "小屋裏収納"); if (!lofts.length) return;
+    const la = lofts.reduce((a, r) => a + r.w * r.h, 0), base = s.fa[fi] || 0;
+    if (base && la >= base / 2) add("warn", `${fi + 1}F 小屋裏収納が ${fmt(la, 2)}㎡（直下の階の1/2以上）`, `床面積に数えないためには、直下の階の床面積の1/2未満（${fmt(base / 2, 2)}㎡未満）、天井高さ1.4m以下などの条件があります。自治体によって基準が違うので確認してください。`);
+    else add("ok", `${fi + 1}F 小屋裏収納 ${fmt(la, 2)}㎡は延床に数えていません`, "天井高さ1.4m以下・直下の階の1/2未満が目安です。固定階段にできるかは自治体によって違います。");
+  });
+  if (st.corner && !(+st.cornerCut > 0)) add("info", "角地の隅切り", "角地では、道路の角を三角形に空ける「隅切り」が条例で求められることがあります。隅切りの部分を敷地面積に含めるかどうかも自治体によって違います。わかったら「土地」タブに入れてください。");
   const sb = roadSetback(st);
   if (sb) add("warn", `2項道路のセットバック ${fmt(sb, 2)}m`, `道路の中心から2mまで下がる必要があり、敷地のうち約${fmt(sb * st.w, 2)}㎡が使えません（建蔽率・容積率の計算からも引いています）。`);
   if (st.frontage !== "" && st.frontage != null && +st.frontage < 2) add("ng", `接道が ${st.frontage}m（2m未満）`, "建築基準法では道路に2m以上接していないと家を建てられません（再建築不可）。必ず確認してください。");
@@ -1854,9 +1872,11 @@ function renderLand() {
     <div class="row3">${num("road", "幅員（m）", "", "0.1")}<div><label>方角</label><select data-l="roadDir">${["南", "北", "東", "西"].map((d) => `<option ${d === st.roadDir ? "selected" : ""}>${d}</option>`).join("")}</select></div>${num("frontage", "接道の長さ（m）", "2m以上必要", "0.1")}</div>
     <div class="row2"><div><label>道路の種類</label>${sel("roadType")}</div><div><label>容積率の道路係数</label><select data-l="coef"><option value="0.4" ${+st.coef === 0.4 ? "selected" : ""}>4/10（住居系）</option><option value="0.6" ${+st.coef === 0.6 ? "selected" : ""}>6/10（その他）</option></select></div></div>
     <label class="cbx"><input type="checkbox" data-l="corner" ${st.corner ? "checked" : ""}> 角地（建蔽率 +10% の緩和あり）</label>
+    <div class="row2">${num("cornerCut", "隅切りの面積（㎡）", "角地で敷地から除く分", "0.01")}<div><label>隅切りの扱い</label><select data-l="cornerCutMode"><option value="out" ${st.cornerCutMode !== "in" ? "selected" : ""}>敷地面積から除く</option><option value="in" ${st.cornerCutMode === "in" ? "selected" : ""}>敷地面積に含める</option></select></div></div>
     <h4>法律の決まり</h4>
     <div class="row"><label>用途地域（選ぶとよくある値が入ります）</label><select data-l="zone">${Object.keys(ZONES).map((z) => `<option ${z === st.zone ? "selected" : ""}>${z}</option>`).join("")}</select></div>
     <div class="row3">${num("kenpei", "建蔽率（%）", "", "1")}${num("youseki", "容積率（%）", "", "1")}${num("setback", "外壁後退（m）", "", "0.1")}</div>
+    <label class="cbx"><input type="checkbox" data-l="fireproof" ${st.fireproof ? "checked" : ""}> 準耐火建築物（防火地域なら耐火建築物）にする → 準防火・防火地域なら建蔽率 +10%</label>
     <div class="row3"><div><label>防火</label>${sel("fire")}</div><div><label>高度地区</label>${sel("koudo")}</div>${num("absH", "絶対高さ（m）", LOW_ZONES.includes(st.zone) ? "10" : "なし", "0.5")}</div>
     <h4>水道・ガス・地盤</h4>
     <div class="row3"><div><label>上水道</label>${sel("water")}</div><div><label>下水</label>${sel("sewer")}</div><div><label>ガス</label>${sel("gas")}</div></div>
@@ -1886,7 +1906,7 @@ function renderLand() {
     const a = $("#lMap", m); if (st.address) { a.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.address)}`; a.classList.remove("dis"); } else { a.removeAttribute("href"); a.classList.add("dis"); }
   };
   calc();
-  const NUMS = ["w", "d", "kenpei", "youseki", "road", "coef", "setback", "price", "diff", "frontage", "absH", "groundCost", "landFeePct", "infraCost", "extCost"];
+  const NUMS = ["w", "d", "kenpei", "youseki", "road", "coef", "setback", "cornerCut", "price", "diff", "frontage", "absH", "groundCost", "landFeePct", "infraCost", "extCost"];
   $$("[data-l]", m).forEach((inp) => inp.onchange = () => {
     const k = inp.dataset.l; let v = inp.type === "checkbox" ? inp.checked : inp.value;
     commit();
@@ -1922,7 +1942,7 @@ function renderLand() {
   };
 }
 function landBrief(st) {
-  const o = {}; for (const k of ["landName", "address", "price", "area", "w", "d", "chimoku", "shape", "zone", "kenpei", "youseki", "fire", "koudo", "absH", "road", "roadDir", "frontage", "roadType", "setback", "corner", "diff", "water", "sewer", "gas", "ground", "hazard", "memo", "nbN", "nbE", "nbW"]) if (st[k] !== "" && st[k] != null) o[k] = st[k];
+  const o = {}; for (const k of ["landName", "address", "price", "area", "w", "d", "chimoku", "shape", "zone", "kenpei", "youseki", "fire", "koudo", "absH", "road", "roadDir", "frontage", "roadType", "setback", "corner", "cornerCut", "cornerCutMode", "fireproof", "diff", "water", "sewer", "gas", "ground", "hazard", "memo", "nbN", "nbE", "nbW"]) if (st[k] !== "" && st[k] != null) o[k] = st[k];
   return o;
 }
 function landAIHtml(ai) {
