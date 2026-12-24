@@ -7,6 +7,7 @@ import { create3D, southVec, furnPreview } from "./view3d.js";
 import { initEquip } from "./equip.js";
 import { initLandCheck } from "./landcheck.js";
 import { initBoard } from "./board.js";
+import { initLayout, layoutOverlay } from "./layout.js";
 
 const CFG = window.MD_CONFIG || {};
 const $ = (s, el = document) => el.querySelector(s);
@@ -614,7 +615,8 @@ const V = { k: 30, tx: 20, ty: 20, fitted: false };
 function renderPlan() {
   world.setAttribute("transform", `translate(${V.tx},${V.ty}) scale(${V.k})`);
   world.innerHTML = planSVG(P, cur, { k: V.k, sel, ghost, interactive: true, furn: showFurn });
-  renderWarn(); renderAct();
+  if (showFurn) world.insertAdjacentHTML("beforeend", layoutOverlay(P, cur, V.k, !!drag?.moved)); // 家具配置チェック（通路ボタン）
+  renderWarn(); renderAct(); window.__LY?.updBtn(P, cur);
 }
 // 上の赤い札：選んだ家具の問題、なければこの階の最初の問題
 function renderWarn() {
@@ -1004,6 +1006,7 @@ function changed(save = true) {
   clearTimeout(ckT); ckT = setTimeout(renderCkDot, 250);
   if (view === "num") renderNums();
   if (view === "chk") renderChecks();
+  if (view === "lay") LY.render();
   if (view === "3d") show3d();
   if (view === "set") renderSettings();
   if (view === "items") renderItems();
@@ -2682,8 +2685,8 @@ function setView(v) {
   if (v === "3d" && view !== "3d") { o3.levels = cur + 1; $$("#lvSeg button").forEach((x) => x.classList.toggle("on", +x.dataset.l === o3.levels)); }
   view = v; closeMenu();
   $$(".view").forEach((x) => x.classList.toggle("on", x.id === "v-" + v));
-  if (v === "num" || v === "chk") lastCheck = v;
-  const tab = v === "3d" ? "plan" : v === "num" || v === "chk" ? "check" : v;
+  if (v === "num" || v === "chk" || v === "lay") lastCheck = v;
+  const tab = v === "3d" ? "plan" : v === "num" || v === "chk" || v === "lay" ? "check" : v;
   $$(".subseg [data-sub]").forEach((b) => b.classList.toggle("on", b.dataset.sub === v));
   document.body.dataset.view = v;
   $("#setBtn").classList.toggle("on", v === "set");
@@ -2701,6 +2704,7 @@ function setView(v) {
   if (v === "meet") renderMeets();
   if (v === "equip") EQ.render();
   if (v === "board") BD.render();
+  if (v === "lay") LY.render();
 }
 $$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v === "check" ? lastCheck : b.dataset.v));
 $$(".subseg [data-sub]").forEach((b) => b.onclick = () => setView(b.dataset.sub));
@@ -2735,6 +2739,10 @@ const LC = initLandCheck({ $, $$, esc, toast, busy, unbusy, modal, touch, change
 // 好きな部屋ボード（board.js）。設備・打合せとは別のファイル
 const BD = initBoard({ $, $$, esc, toast, busy, busyMsg, unbusy, modal, ensureMember, uid, saveDB, setSync, DB,
   view: () => view, sb: () => sb, session: () => session, member: () => member });
+// 家具配置チェック（layout.js）。確認タブの「家具配置」と、間取りの「通路」ボタン
+const LY = initLayout({ $, $$, esc, toast, busy, unbusy, touch, P: () => P, cur: () => cur, sb: () => sb, renderPlan,
+  goto: (fi, go) => { setFloor(fi); if (go) sel = { t: go.t, id: go.id }; setView("plan"); renderPlan(); if (go) { renderSel(); showSheet("sel"); } } });
+window.__LY = LY;
 renderPickers(); updUndo();
 $("#planName").textContent = P.name;
 ["ghostBtn", "snapBtn", "furnBtn"].forEach((id) => $("#" + id).classList.add("on"));

@@ -290,7 +290,7 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
 .pagehd{display:flex;align-items:baseline;gap:10px;margin:4px 2px 12px}
 .pagehd h2{margin:0;font-size:22px;font-weight:800}
 .subseg{display:flex;justify-content:center;margin:2px 0 12px}
-.subseg .seg button{min-width:110px}
+.subseg .seg button{min-width:96px}
 .prow{display:flex;align-items:center;gap:6px;padding:0 10px 0 0}
 .prow .pmain{flex:1;display:flex;align-items:center;gap:12px;padding:12px 14px;border:0;background:none;text-align:left;font:inherit;color:inherit;min-width:0}
 .prow .pmain small{display:block;color:#7a7e86;font-size:12px}
@@ -384,6 +384,7 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
         <div class="seg" id="floorSeg"></div>
         <button class="tb undo" id="undoBtn">↶ 戻る</button>
         <button class="tb undo" id="redoBtn">進む ↷</button>
+        <button class="tb" id="layBtn" title="通路の幅・ドア・家具の前のスペースを図に出す">通路</button>
       </div>
       <div class="chips" id="chips"></div>
       <div class="plancard">
@@ -436,8 +437,9 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
     </div>
   </section>
   <section class="view" id="v-land"><div class="scroll"><div class="wrap form" id="land"></div></div></section>
-  <section class="view" id="v-num"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="num">数字</button><button data-sub="chk">チェック</button></div></div><div id="nums"></div></div></div></section>
-  <section class="view" id="v-chk"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="num">数字</button><button data-sub="chk">チェック</button></div></div><div id="checks"></div></div></div></section>
+  <section class="view" id="v-num"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="num">数字</button><button data-sub="chk">チェック</button><button data-sub="lay">家具配置</button></div></div><div id="nums"></div></div></div></section>
+  <section class="view" id="v-chk"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="num">数字</button><button data-sub="chk">チェック</button><button data-sub="lay">家具配置</button></div></div><div id="checks"></div></div></div></section>
+  <section class="view" id="v-lay"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="num">数字</button><button data-sub="chk">チェック</button><button data-sub="lay">家具配置</button></div></div><div id="lays"></div></div></div></section>
   <section class="view" id="v-meet"><div class="scroll"><div class="wrap" id="meets"></div></div></section>
   <section class="view" id="v-equip"><div class="scroll"><div class="wrap" id="equips"></div></div></section>
   <section class="view" id="v-board"><div class="scroll"><div class="wrap" id="boards"></div></div></section>
@@ -459,6 +461,6 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous"></script>
 <script src="config.js"></script>
-<script src="app.bundle.js?v=14" defer></script>
+<script src="app.bundle.js?v=15" defer></script>
 </body>
 </html>
