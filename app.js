@@ -2325,7 +2325,7 @@ function closeModal() { document.querySelector(".modal")?.remove(); }
 // 1件 = { id, date, maker, title, counterpart, duration, summary, decisions[], todos[{task,done}], money[], pros[], cons[], qa[{q,a}], proposal[{heading,points}], extra[], memo, transcript, audio[{i,name,path,size}], notion_id, notion_url, updated }
 // クラウドでは hb_meetings（家族で共有）、録音は Storage「house-builder」の meetings/<id>/ に置く
 const MAKER_LIST = ["ウッドランド", "ケーナイン", "フォーライフ", "ヤザワランバー"];
-let meetOpen = null, meetMaker = "", meetQ = "", meetEdit = false;
+let meetOpen = null, meetMaker = "", meetQ = "", meetEdit = false, meetMode = "rec", meetBackTo = "";
 const MT = () => (DB.meets ||= {});
 function meetTouch(m) { m.updated = Date.now(); MT()[m.id] = m; saveDB(); pushMeet(m.id); }
 async function pushMeet(id) {
@@ -2357,15 +2357,18 @@ function snip(text, q, n = 46) {
 }
 function renderMeets() {
   const box = $("#meets"); if (!box) return;
+  if (meetMode === "chk" && !meetOpen) return renderRegret(box);
+  if (meetMode === "chk" && meetOpen && MT()[meetOpen]) return renderMeet(MT()[meetOpen]);
   if (meetOpen && MT()[meetOpen]) return renderMeet(MT()[meetOpen]);
   meetOpen = null;
-  const all = Object.values(MT()).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.updated || 0) - (a.updated || 0));
+  const all = Object.values(MT()).filter(isMeetRec).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.updated || 0) - (a.updated || 0));
   const q = meetQ.trim();
   const list = all.filter((m) => (!meetMaker || (meetMaker === "その他" ? !MAKER_LIST.includes(m.maker) : m.maker === meetMaker)) && (!q || (meetText(m) + "\n" + (m.transcript || "")).toLowerCase().includes(q.toLowerCase())));
   const cnt = (k) => all.filter((m) => k === "その他" ? !MAKER_LIST.includes(m.maker) : m.maker === k).length;
   const makers = ["", ...MAKER_LIST, ...(cnt("その他") ? ["その他"] : [])];
   box.innerHTML = `
     <h1 class="pg">打ち合わせ<small>${all.length}</small></h1>
+    <div class="subseg"><div class="seg"><button data-mm="rec" class="on">記録</button><button data-mm="chk">後悔チェック</button></div></div>
     <div class="btns" style="margin:0 0 12px"><button class="btn pri" id="mtAdd">＋ 記録を追加</button><button class="btn" id="mtNotion">Notionから取り込む</button></div>
     <div class="row" style="margin-bottom:10px"><input type="search" id="mtQ" placeholder="ことばで探す（例：窓、引渡し、断熱）" value="${esc(meetQ)}" style="width:100%;border:0;border-radius:14px;padding:10px 12px;background:#fff"></div>
     <div class="filt">${makers.map((k) => `<button class="tb ${meetMaker === k ? "on" : ""}" data-mk="${esc(k)}">${k ? `${esc(k)} ${cnt(k)}` : "すべて"}</button>`).join("")}</div>
@@ -2381,6 +2384,7 @@ function renderMeets() {
   const qi = $("#mtQ"); let qt = null;
   qi.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { meetQ = qi.value; renderMeets(); const n = $("#mtQ"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
   $$("[data-mk]").forEach((b) => b.onclick = () => { meetMaker = b.dataset.mk; renderMeets(); });
+  $$("[data-mm]", box).forEach((b) => b.onclick = () => { meetMode = b.dataset.mm; renderMeets(); });
   $$("[data-mt]").forEach((b) => b.onclick = () => { meetOpen = b.dataset.mt; meetEdit = false; renderMeets(); $("#v-meet .scroll").scrollTop = 0; });
 }
 const lines = (s) => String(s || "").split("\n").map((x) => x.replace(/^[・\-•\s]+/, "").trim()).filter(Boolean);
@@ -2440,7 +2444,7 @@ function renderMeet(m) {
     ${(m.extra || []).filter((g) => g.points.length).map((g) => sec(esc(g.heading), ulh(g.points), false)).join("")}
     ${m.transcript ? sec("文字起こし全文", `<p style="white-space:pre-wrap;font-size:13px;line-height:1.8">${hl(m.transcript)}</p>`, false) : ""}
     <div class="btns">${m.notion_url ? `<a class="btn" href="${esc(m.notion_url)}" target="_blank" rel="noopener">Notionで開く</a>` : ""}<button class="btn danger" id="mtDel">この記録を消す</button></div>`;
-  $("#mtBack").onclick = () => { meetOpen = null; renderMeets(); };
+  $("#mtBack").onclick = () => { meetOpen = null; if (meetBackTo) { meetMode = meetBackTo; meetBackTo = ""; } renderMeets(); };
   $("#mtEdit").onclick = () => { meetEdit = true; renderMeets(); };
   $$("[data-td]").forEach((c) => c.onchange = () => { m.todos[+c.dataset.td].done = c.checked; meetTouch(m); renderMeet(m); });
   $("#mtDel").onclick = () => modal("この記録を消しますか？", `<p>「${esc(m.title || "この打ち合わせ")}」の記録${au.some((a) => a.path) ? "と録音" : ""}を消します。${m.notion_id ? "Notionのページは消えません。" : ""}家族の端末からも消えます。</p>`, [["no", "やめる", ""], ["del", "消す", "danger"]], async (a) => {
@@ -2479,6 +2483,131 @@ function renderMeet(m) {
       }
       unbusy(); toast("録音を足しました"); renderMeet(m);
     } catch (err) { unbusy(); toast("録音を保存できませんでした：" + (err.message || err), "ng"); renderMeet(m); }
+  };
+}
+
+// ───────── 後悔ポイントのチェック（打合せタブの中）─────────
+// 家を建てた人がよく「ここ失敗した」と言う所を、決めたかどうかで追う。
+// 打ち合わせの記録（決まったこと・宿題・まとめ・文字起こし）と今の間取りから、話に出たか・間取りにあるかを自動で示す
+// 印（決めた／関係なし）とメモは hb_meetings の id「meta_check」に置き、家族で共有する
+const REGRET_SRC = { name: "アットホーム「注文住宅で後悔したこと」アンケート（2024年4月・インターネット調査）", url: "https://www.athome.co.jp/contents/custom/build-experience/regret/", top: "上位は 間取り・設備・収納が少ない・コンセントの位置や数・窓の位置や数や大きさ" };
+const RG = [
+  ["電気・コンセント", [
+    ["c1", "コンセントの位置と数", "家具を置いたあとに隠れない所か。ベッドの横・ダイニング・キッチンの作業台・洗面台まわり", "コンセント"],
+    ["c2", "掃除機・充電用のコンセント", "廊下・階段・玄関にも。ロボット掃除機の基地の場所", "コンセント|充電|ロボット掃除機|ルンバ"],
+    ["c3", "照明とスイッチの場所", "帰ってきて最初に押す所、階段の上と下（3路）、寝る前に消す所", "照明|スイッチ|ダウンライト|ライト"],
+    ["c4", "テレビ・ネットの配線", "テレビの位置、LANの差し込み口、Wi‑Fiルーターを置く所", "LAN|Wi-?Fi|ワイファイ|ルーター|テレビ|配線|光回線|ネット"],
+    ["c5", "外のコンセント", "駐車場（電気自動車の充電）・庭・ベランダ", "外部コンセント|屋外コンセント|防水コンセント|EV|電気自動車"],
+  ]],
+  ["収納", [
+    ["s1", "収納の量と場所", "使う場所の近くにあるか。延床の10〜15%が目安", "収納|クローゼット|物入", (p) => { const s = stats(p); const st = p.floors.flatMap((f) => f.rooms).filter((r) => rt(r.type).cat === "store").reduce((a, r) => a + r.w * r.h, 0); return s.total > 0 ? `今の間取りの収納率 ${fmt(st / s.total * 100)}%` : ""; }],
+    ["s2", "収納の奥行き", "深すぎると奥が使えず、浅すぎると入らない。入れる物を決めてから", "奥行"],
+    ["s3", "玄関の収納", "靴だけでなくベビーカー・外遊び道具・コートの置き場", "シューズ|玄関収納|SIC|土間収納|下足", (p) => roomHas(p, ["SIC"]) ? "今の間取りにSIC（シューズクローク）あり" : "今の間取りにSICはありません"],
+    ["s4", "パントリー（食品の買い置き）", "キッチンから近いか。冷蔵庫・ゴミ箱の置き場と一緒に", "パントリー|食品庫|食器棚", (p) => roomHas(p, ["パントリー"]) ? "今の間取りにパントリーあり" : "今の間取りにパントリーはありません"],
+    ["s5", "掃除用具・日用品の置き場", "掃除機・ストック・リネン類をしまう所", "掃除用具|日用品|リネン|ストック"],
+  ]],
+  ["窓・日当たり", [
+    ["w1", "窓の位置と大きさ", "隣の家の窓と向かい合わないか。目隠しや曇りガラスにする窓", "窓|曇り|型ガラス|すりガラス|目隠し"],
+    ["w2", "西日と夏の暑さ", "西や南の大きな窓に、ひさし・遮熱ガラス・外のシェード", "西日|遮熱|ひさし|庇|シェード|日射"],
+    ["w3", "カーテン・ブラインド", "付け方（カーテンレールか、天井付けか）と費用が見積もりに入っているか", "カーテン|ブラインド|ロールスクリーン"],
+    ["w4", "暗くなる部屋がないか", "北側・1階・隣が近い部屋の明るさ", "採光|暗い|日当たり|明るさ"],
+  ]],
+  ["動線・家事", [
+    ["d1", "洗濯の動線（洗う・干す・しまう）", "洗濯機から干す所、しまう所までの距離。雨の日の干し場", "洗濯|物干|ランドリー|乾燥機|ガス乾燥", (p) => roomHas(p, ["ランドリー"]) ? "今の間取りにランドリーあり" : ""],
+    ["d2", "キッチンの通路と作業スペース", "2人で立てる幅か、食洗機・カップボード・ゴミ箱の位置", "キッチン|カップボード|食洗|通路"],
+    ["d3", "ゴミの置き場", "家の中で分別して置く所、出す日まで外に置く所", "ゴミ"],
+    ["d4", "階段と上り下り", "3階建てで毎日何回上り下りするか。洗濯・寝る・トイレの階", "階段|上り下り|昇り降り|エレベーター|ホームエレベーター"],
+  ]],
+  ["水まわり", [
+    ["m1", "トイレの数と場所", "来客時の気まずさ、寝室の近くの音、朝の混雑", "トイレ", (p) => { const n = p.floors.flatMap((f) => f.rooms).filter((r) => r.type === "トイレ").length; return `今の間取りのトイレ ${n}か所`; }],
+    ["m2", "洗面所と脱衣所を分けるか", "家族がお風呂の間も洗面台を使えるか", "洗面|脱衣"],
+    ["m3", "お風呂の広さ・換気・乾燥", "浴槽の大きさ、浴室乾燥、窓のあるなし", "浴室|お風呂|風呂|浴槽|ユニットバス"],
+  ]],
+  ["音・視線", [
+    ["p1", "寝室・子ども部屋の音", "上の階の足音、トイレや洗濯機の音が寝室に響かないか", "防音|遮音|足音|音が"],
+    ["p2", "来客の視線", "玄関やリビングから見える範囲。洗面所・キッチンが丸見えにならないか", "視線|来客|丸見え"],
+    ["p3", "賃貸部分との音と出入り", "賃貸と住まいの間の壁・床、玄関や郵便受けの分け方", "賃貸|入居者|界壁|遮音"],
+  ]],
+  ["外まわり", [
+    ["o1", "駐車場の広さと出しやすさ", "台数、ドアを開ける余裕、前の道路の幅", "駐車|カーポート|車庫|車"],
+    ["o2", "外構の費用", "フェンス・土間コンクリート・植栽が見積もりに入っているか", "外構|フェンス|植栽|植木|土間"],
+    ["o3", "室外機・給湯器の位置", "隣の家の窓の前にならないか、音と熱", "室外機|給湯器"],
+    ["o4", "宅配ボックス・ポスト", "置き場所と、賃貸の入居者用の分", "宅配|ポスト|郵便"],
+    ["o5", "ベランダの広さ・向き・防水", "本当に干すか、防水のメンテナンス費用", "ベランダ|バルコニー|防水", (p) => roomHas(p, ["バルコニー"]) ? "今の間取りにバルコニーあり" : ""],
+  ]],
+  ["設備・性能", [
+    ["e1", "冷暖房の効き", "エアコンの台数と位置、吹抜や階段まわりの寒さ・暑さ", "エアコン|冷暖房|空調|吹抜|全館"],
+    ["e2", "断熱・気密の数値", "UA値・C値、気密測定をするか、断熱材の種類と厚さ", "断熱|UA|C値|気密"],
+    ["e3", "換気の方式", "第1種か第3種か、フィルター掃除のしやすさ", "換気"],
+    ["e4", "床暖房・給湯", "床暖房の要否、給湯器の種類（エコキュートなど）と置き場", "床暖|給湯|エコキュート|エコジョーズ"],
+    ["e5", "太陽光・蓄電池", "載せるか、載せるなら容量と費用、屋根の形", "太陽光|蓄電池|ソーラー|パネル"],
+  ]],
+  ["お金・契約", [
+    ["f1", "見積もりの「別途」「暫定」", "地盤改良・水道の引き込み・近隣対策など、あとで増える所の金額", "別途|暫定|地盤改良|水道加入"],
+    ["f2", "オプションで予算を超えないか", "標準とオプションの線引き、追加の合計", "オプション|追加|予算|標準仕様"],
+    ["f3", "引渡しの時期と引っ越し", "今の家の家賃・更新、子どもの学校の区切り", "引渡|引き渡|着工|竣工|工期"],
+    ["f4", "保証とメンテナンス費用", "何年保証か、外壁・防水の塗り直しの時期と費用", "保証|メンテナンス|点検|塗り直"],
+    ["f5", "間取りを確定する時期", "構造計算のあとの変更はやり直し費用がかかる", "構造計算|プラン確定|変更契約|確定"],
+  ]],
+];
+let chkOnlyOpen = false;
+const roomHas = (p, types) => p.floors.some((f) => f.rooms.some((r) => types.includes(r.type)));
+const chkData = () => (MT().meta_check ||= { id: "meta_check", meta: true, items: {}, updated: 0 });
+const isMeetRec = (m) => m && !m.meta && !String(m.id).startsWith("meta_");
+// 打ち合わせの記録の中でその項目が出てきた所を探す（強い順：決まったこと → 宿題 → まとめなど → 文字起こし）
+function regretHits(kw) {
+  const re = new RegExp(kw, "i"); const out = [];
+  for (const m of Object.values(MT()).filter(isMeetRec)) {
+    const look = [["決まったこと", m.decisions || [], 3], ["宿題", (m.todos || []).map((t) => (t.done ? "（済）" : "") + t.task), 2], ["まとめ", [m.summary, m.memo, ...(m.money || []), ...(m.pros || []), ...(m.cons || []), ...(m.qa || []).flatMap((x) => [x.q, x.a]), ...(m.proposal || []).flatMap((g) => g.points)].filter(Boolean), 1]];
+    let best = null;
+    for (const [where, arr, w] of look) { const t = arr.find((x) => re.test(x)); if (t && (!best || w > best.w)) best = { where, text: t, w }; }
+    if (!best && m.transcript && re.test(m.transcript)) { const i = m.transcript.search(re); best = { where: "文字起こし", text: m.transcript.slice(Math.max(0, i - 40), i + 60), w: 0 }; }
+    if (best) out.push({ m, ...best });
+  }
+  return out.sort((a, b) => b.w - a.w || String(b.m.date).localeCompare(String(a.m.date)));
+}
+function renderRegret(box) {
+  const C = chkData(); const items = RG.flatMap(([cat, xs]) => xs.map((x) => ({ cat, id: x[0], title: x[1], hint: x[2], kw: x[3], plan: x[4] })));
+  const st = (it) => C.items[it.id]?.s || "";
+  const n = { done: items.filter((it) => st(it) === "done").length, na: items.filter((it) => st(it) === "na").length };
+  const open = items.length - n.done - n.na;
+  const nRec = Object.values(MT()).filter(isMeetRec).length;
+  box.innerHTML = `
+    <h1 class="pg">打ち合わせ</h1>
+    <div class="subseg"><div class="seg"><button data-mm="rec">記録</button><button data-mm="chk" class="on">後悔チェック</button></div></div>
+    <div class="card"><p style="margin:0">家を建てた人がよく「ここで失敗した」と言う所です。<b>まだ決めていない ${open}件</b>・決めた ${n.done}件・関係なし ${n.na}件</p>
+      <p class="hint">${nRec ? `打ち合わせの記録${nRec}件と今の間取り「${esc(P.name)}」から、話に出た所に印を出しています。話に出ただけでは「決めた」にならないので、決めたら自分で印をつけてください。` : "打ち合わせの記録を入れると、話に出た所に印が出ます。"}</p>
+      <div class="btns"><button class="btn pri" id="rgCopy">次の打ち合わせで聞くことをコピー</button><button class="tb ${chkOnlyOpen ? "on" : ""}" id="rgOpen">まだ決めていない所だけ</button></div>
+      <p class="hint" style="margin-top:8px">項目は一般的な家づくりの注意点をまとめたものです。参考：<a href="${REGRET_SRC.url}" target="_blank" rel="noopener">${esc(REGRET_SRC.name)}</a>（${esc(REGRET_SRC.top)}）</p></div>
+    ${RG.map(([cat]) => {
+      const xs = items.filter((it) => it.cat === cat && (!chkOnlyOpen || !st(it)));
+      if (!xs.length) return "";
+      return `<div class="card"><h3>${esc(cat)}</h3>${xs.map((it) => {
+        const s = st(it), hits = regretHits(it.kw), pl = it.plan ? it.plan(P) : "", note = C.items[it.id]?.note || "";
+        const h = hits[0];
+        return `<div class="rg ${s}"><div class="rgh"><b>${esc(it.title)}</b><span class="rgs">${s === "done" ? "決めた" : s === "na" ? "関係なし" : "まだ"}</span></div>
+          <small class="hint">${esc(it.hint)}</small>
+          ${pl ? `<div class="rgi">📐 ${esc(pl)}</div>` : ""}
+          ${h ? `<button class="rgi rgm" data-rgm="${esc(h.m.id)}">🗒 ${fdate(h.m.date)}${h.m.maker ? `・${esc(h.m.maker)}` : ""}の${h.where}：${esc(h.text.slice(0, 70))}${h.text.length > 70 ? "…" : ""}${hits.length > 1 ? `（ほか${hits.length - 1}件）` : ""}</button>` : ""}
+          ${note ? `<div class="rgi">✎ ${esc(note)}</div>` : ""}
+          <div class="mtparts"><button class="tb ${s === "done" ? "on" : ""}" data-rs="${it.id}" data-v="done">決めた</button><button class="tb ${s === "na" ? "on" : ""}" data-rs="${it.id}" data-v="na">関係なし</button><button class="tb" data-rn="${it.id}">メモ</button></div></div>`;
+      }).join("")}</div>`;
+    }).join("") || `<div class="card"><p class="hint">まだ決めていない所はありません。</p></div>`}`;
+  $$("[data-mm]", box).forEach((b) => b.onclick = () => { meetMode = b.dataset.mm; renderMeets(); });
+  $("#rgOpen").onclick = () => { chkOnlyOpen = !chkOnlyOpen; renderMeets(); };
+  const save = () => { C.updated = Date.now(); MT().meta_check = C; saveDB(); pushMeet("meta_check"); };
+  $$("[data-rs]", box).forEach((b) => b.onclick = () => { const it = (C.items[b.dataset.rs] ||= {}); it.s = it.s === b.dataset.v ? "" : b.dataset.v; it.at = Date.now(); save(); renderMeets(); });
+  $$("[data-rn]", box).forEach((b) => b.onclick = () => {
+    const it = (C.items[b.dataset.rn] ||= {}); const t = items.find((x) => x.id === b.dataset.rn);
+    const md = modal(esc(t.title), `<div class="form"><label>メモ（決めた内容・理由・聞くこと）</label><textarea id="rgNote" rows="4">${esc(it.note || "")}</textarea></div>`, [["no", "やめる", ""], ["ok", "保存", "pri"]], (a) => { const v = it._tmp; delete it._tmp; if (a === "ok" && v !== undefined) { it.note = v.trim(); save(); renderMeets(); } });
+    const ta = $("#rgNote", md); ta.oninput = () => { it._tmp = ta.value; };
+  });
+  $$("[data-rgm]", box).forEach((b) => b.onclick = () => { meetBackTo = "chk"; meetOpen = b.dataset.rgm; meetEdit = false; renderMeets(); $("#v-meet .scroll").scrollTop = 0; });
+  $("#rgCopy").onclick = async () => {
+    const lines2 = RG.flatMap(([cat, xs]) => { const o = xs.filter((x) => !C.items[x[0]]?.s); return o.length ? [`【${cat}】`, ...o.map((x) => `・${x[1]}：${x[2]}`)] : []; });
+    const text = `次の打ち合わせで確認したいこと（${new Date().toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" })}）\n` + lines2.join("\n");
+    try { await navigator.clipboard.writeText(text); toast(`まだ決めていない${open}件をコピーしました`); }
+    catch { modal("コピーできませんでした", `<p class="hint">下の文を長押しでコピーしてください。</p><textarea style="width:100%;min-height:200px">${esc(text)}</textarea>`); }
   };
 }
 

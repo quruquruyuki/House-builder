@@ -4895,6 +4895,8 @@
   var meetMaker = "";
   var meetQ = "";
   var meetEdit = false;
+  var meetMode = "rec";
+  var meetBackTo = "";
   var MT = () => DB.meets || (DB.meets = {});
   function meetTouch(m) {
     m.updated = Date.now();
@@ -4946,15 +4948,18 @@
   function renderMeets() {
     const box = $("#meets");
     if (!box) return;
+    if (meetMode === "chk" && !meetOpen) return renderRegret(box);
+    if (meetMode === "chk" && meetOpen && MT()[meetOpen]) return renderMeet(MT()[meetOpen]);
     if (meetOpen && MT()[meetOpen]) return renderMeet(MT()[meetOpen]);
     meetOpen = null;
-    const all = Object.values(MT()).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.updated || 0) - (a.updated || 0));
+    const all = Object.values(MT()).filter(isMeetRec).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.updated || 0) - (a.updated || 0));
     const q = meetQ.trim();
     const list = all.filter((m) => (!meetMaker || (meetMaker === "\u305D\u306E\u4ED6" ? !MAKER_LIST.includes(m.maker) : m.maker === meetMaker)) && (!q || (meetText(m) + "\n" + (m.transcript || "")).toLowerCase().includes(q.toLowerCase())));
     const cnt = (k) => all.filter((m) => k === "\u305D\u306E\u4ED6" ? !MAKER_LIST.includes(m.maker) : m.maker === k).length;
     const makers = ["", ...MAKER_LIST, ...cnt("\u305D\u306E\u4ED6") ? ["\u305D\u306E\u4ED6"] : []];
     box.innerHTML = `
     <h1 class="pg">\u6253\u3061\u5408\u308F\u305B<small>${all.length}</small></h1>
+    <div class="subseg"><div class="seg"><button data-mm="rec" class="on">\u8A18\u9332</button><button data-mm="chk">\u5F8C\u6094\u30C1\u30A7\u30C3\u30AF</button></div></div>
     <div class="btns" style="margin:0 0 12px"><button class="btn pri" id="mtAdd">\uFF0B \u8A18\u9332\u3092\u8FFD\u52A0</button><button class="btn" id="mtNotion">Notion\u304B\u3089\u53D6\u308A\u8FBC\u3080</button></div>
     <div class="row" style="margin-bottom:10px"><input type="search" id="mtQ" placeholder="\u3053\u3068\u3070\u3067\u63A2\u3059\uFF08\u4F8B\uFF1A\u7A93\u3001\u5F15\u6E21\u3057\u3001\u65AD\u71B1\uFF09" value="${esc(meetQ)}" style="width:100%;border:0;border-radius:14px;padding:10px 12px;background:#fff"></div>
     <div class="filt">${makers.map((k) => `<button class="tb ${meetMaker === k ? "on" : ""}" data-mk="${esc(k)}">${k ? `${esc(k)} ${cnt(k)}` : "\u3059\u3079\u3066"}</button>`).join("")}</div>
@@ -4987,6 +4992,10 @@
     };
     $$("[data-mk]").forEach((b) => b.onclick = () => {
       meetMaker = b.dataset.mk;
+      renderMeets();
+    });
+    $$("[data-mm]", box).forEach((b) => b.onclick = () => {
+      meetMode = b.dataset.mm;
       renderMeets();
     });
     $$("[data-mt]").forEach((b) => b.onclick = () => {
@@ -5076,6 +5085,10 @@
     <div class="btns">${m.notion_url ? `<a class="btn" href="${esc(m.notion_url)}" target="_blank" rel="noopener">Notion\u3067\u958B\u304F</a>` : ""}<button class="btn danger" id="mtDel">\u3053\u306E\u8A18\u9332\u3092\u6D88\u3059</button></div>`;
     $("#mtBack").onclick = () => {
       meetOpen = null;
+      if (meetBackTo) {
+        meetMode = meetBackTo;
+        meetBackTo = "";
+      }
       renderMeets();
     };
     $("#mtEdit").onclick = () => {
@@ -5147,6 +5160,195 @@
         unbusy();
         toast("\u9332\u97F3\u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + (err.message || err), "ng");
         renderMeet(m);
+      }
+    };
+  }
+  var REGRET_SRC = { name: "\u30A2\u30C3\u30C8\u30DB\u30FC\u30E0\u300C\u6CE8\u6587\u4F4F\u5B85\u3067\u5F8C\u6094\u3057\u305F\u3053\u3068\u300D\u30A2\u30F3\u30B1\u30FC\u30C8\uFF082024\u5E744\u6708\u30FB\u30A4\u30F3\u30BF\u30FC\u30CD\u30C3\u30C8\u8ABF\u67FB\uFF09", url: "https://www.athome.co.jp/contents/custom/build-experience/regret/", top: "\u4E0A\u4F4D\u306F \u9593\u53D6\u308A\u30FB\u8A2D\u5099\u30FB\u53CE\u7D0D\u304C\u5C11\u306A\u3044\u30FB\u30B3\u30F3\u30BB\u30F3\u30C8\u306E\u4F4D\u7F6E\u3084\u6570\u30FB\u7A93\u306E\u4F4D\u7F6E\u3084\u6570\u3084\u5927\u304D\u3055" };
+  var RG = [
+    ["\u96FB\u6C17\u30FB\u30B3\u30F3\u30BB\u30F3\u30C8", [
+      ["c1", "\u30B3\u30F3\u30BB\u30F3\u30C8\u306E\u4F4D\u7F6E\u3068\u6570", "\u5BB6\u5177\u3092\u7F6E\u3044\u305F\u3042\u3068\u306B\u96A0\u308C\u306A\u3044\u6240\u304B\u3002\u30D9\u30C3\u30C9\u306E\u6A2A\u30FB\u30C0\u30A4\u30CB\u30F3\u30B0\u30FB\u30AD\u30C3\u30C1\u30F3\u306E\u4F5C\u696D\u53F0\u30FB\u6D17\u9762\u53F0\u307E\u308F\u308A", "\u30B3\u30F3\u30BB\u30F3\u30C8"],
+      ["c2", "\u6383\u9664\u6A5F\u30FB\u5145\u96FB\u7528\u306E\u30B3\u30F3\u30BB\u30F3\u30C8", "\u5ECA\u4E0B\u30FB\u968E\u6BB5\u30FB\u7384\u95A2\u306B\u3082\u3002\u30ED\u30DC\u30C3\u30C8\u6383\u9664\u6A5F\u306E\u57FA\u5730\u306E\u5834\u6240", "\u30B3\u30F3\u30BB\u30F3\u30C8|\u5145\u96FB|\u30ED\u30DC\u30C3\u30C8\u6383\u9664\u6A5F|\u30EB\u30F3\u30D0"],
+      ["c3", "\u7167\u660E\u3068\u30B9\u30A4\u30C3\u30C1\u306E\u5834\u6240", "\u5E30\u3063\u3066\u304D\u3066\u6700\u521D\u306B\u62BC\u3059\u6240\u3001\u968E\u6BB5\u306E\u4E0A\u3068\u4E0B\uFF083\u8DEF\uFF09\u3001\u5BDD\u308B\u524D\u306B\u6D88\u3059\u6240", "\u7167\u660E|\u30B9\u30A4\u30C3\u30C1|\u30C0\u30A6\u30F3\u30E9\u30A4\u30C8|\u30E9\u30A4\u30C8"],
+      ["c4", "\u30C6\u30EC\u30D3\u30FB\u30CD\u30C3\u30C8\u306E\u914D\u7DDA", "\u30C6\u30EC\u30D3\u306E\u4F4D\u7F6E\u3001LAN\u306E\u5DEE\u3057\u8FBC\u307F\u53E3\u3001Wi\u2011Fi\u30EB\u30FC\u30BF\u30FC\u3092\u7F6E\u304F\u6240", "LAN|Wi-?Fi|\u30EF\u30A4\u30D5\u30A1\u30A4|\u30EB\u30FC\u30BF\u30FC|\u30C6\u30EC\u30D3|\u914D\u7DDA|\u5149\u56DE\u7DDA|\u30CD\u30C3\u30C8"],
+      ["c5", "\u5916\u306E\u30B3\u30F3\u30BB\u30F3\u30C8", "\u99D0\u8ECA\u5834\uFF08\u96FB\u6C17\u81EA\u52D5\u8ECA\u306E\u5145\u96FB\uFF09\u30FB\u5EAD\u30FB\u30D9\u30E9\u30F3\u30C0", "\u5916\u90E8\u30B3\u30F3\u30BB\u30F3\u30C8|\u5C4B\u5916\u30B3\u30F3\u30BB\u30F3\u30C8|\u9632\u6C34\u30B3\u30F3\u30BB\u30F3\u30C8|EV|\u96FB\u6C17\u81EA\u52D5\u8ECA"]
+    ]],
+    ["\u53CE\u7D0D", [
+      ["s1", "\u53CE\u7D0D\u306E\u91CF\u3068\u5834\u6240", "\u4F7F\u3046\u5834\u6240\u306E\u8FD1\u304F\u306B\u3042\u308B\u304B\u3002\u5EF6\u5E8A\u306E10\u301C15%\u304C\u76EE\u5B89", "\u53CE\u7D0D|\u30AF\u30ED\u30FC\u30BC\u30C3\u30C8|\u7269\u5165", (p) => {
+        const s = stats(p);
+        const st = p.floors.flatMap((f) => f.rooms).filter((r) => rt(r.type).cat === "store").reduce((a, r) => a + r.w * r.h, 0);
+        return s.total > 0 ? `\u4ECA\u306E\u9593\u53D6\u308A\u306E\u53CE\u7D0D\u7387 ${fmt(st / s.total * 100)}%` : "";
+      }],
+      ["s2", "\u53CE\u7D0D\u306E\u5965\u884C\u304D", "\u6DF1\u3059\u304E\u308B\u3068\u5965\u304C\u4F7F\u3048\u305A\u3001\u6D45\u3059\u304E\u308B\u3068\u5165\u3089\u306A\u3044\u3002\u5165\u308C\u308B\u7269\u3092\u6C7A\u3081\u3066\u304B\u3089", "\u5965\u884C"],
+      ["s3", "\u7384\u95A2\u306E\u53CE\u7D0D", "\u9774\u3060\u3051\u3067\u306A\u304F\u30D9\u30D3\u30FC\u30AB\u30FC\u30FB\u5916\u904A\u3073\u9053\u5177\u30FB\u30B3\u30FC\u30C8\u306E\u7F6E\u304D\u5834", "\u30B7\u30E5\u30FC\u30BA|\u7384\u95A2\u53CE\u7D0D|SIC|\u571F\u9593\u53CE\u7D0D|\u4E0B\u8DB3", (p) => roomHas(p, ["SIC"]) ? "\u4ECA\u306E\u9593\u53D6\u308A\u306BSIC\uFF08\u30B7\u30E5\u30FC\u30BA\u30AF\u30ED\u30FC\u30AF\uFF09\u3042\u308A" : "\u4ECA\u306E\u9593\u53D6\u308A\u306BSIC\u306F\u3042\u308A\u307E\u305B\u3093"],
+      ["s4", "\u30D1\u30F3\u30C8\u30EA\u30FC\uFF08\u98DF\u54C1\u306E\u8CB7\u3044\u7F6E\u304D\uFF09", "\u30AD\u30C3\u30C1\u30F3\u304B\u3089\u8FD1\u3044\u304B\u3002\u51B7\u8535\u5EAB\u30FB\u30B4\u30DF\u7BB1\u306E\u7F6E\u304D\u5834\u3068\u4E00\u7DD2\u306B", "\u30D1\u30F3\u30C8\u30EA\u30FC|\u98DF\u54C1\u5EAB|\u98DF\u5668\u68DA", (p) => roomHas(p, ["\u30D1\u30F3\u30C8\u30EA\u30FC"]) ? "\u4ECA\u306E\u9593\u53D6\u308A\u306B\u30D1\u30F3\u30C8\u30EA\u30FC\u3042\u308A" : "\u4ECA\u306E\u9593\u53D6\u308A\u306B\u30D1\u30F3\u30C8\u30EA\u30FC\u306F\u3042\u308A\u307E\u305B\u3093"],
+      ["s5", "\u6383\u9664\u7528\u5177\u30FB\u65E5\u7528\u54C1\u306E\u7F6E\u304D\u5834", "\u6383\u9664\u6A5F\u30FB\u30B9\u30C8\u30C3\u30AF\u30FB\u30EA\u30CD\u30F3\u985E\u3092\u3057\u307E\u3046\u6240", "\u6383\u9664\u7528\u5177|\u65E5\u7528\u54C1|\u30EA\u30CD\u30F3|\u30B9\u30C8\u30C3\u30AF"]
+    ]],
+    ["\u7A93\u30FB\u65E5\u5F53\u305F\u308A", [
+      ["w1", "\u7A93\u306E\u4F4D\u7F6E\u3068\u5927\u304D\u3055", "\u96A3\u306E\u5BB6\u306E\u7A93\u3068\u5411\u304B\u3044\u5408\u308F\u306A\u3044\u304B\u3002\u76EE\u96A0\u3057\u3084\u66C7\u308A\u30AC\u30E9\u30B9\u306B\u3059\u308B\u7A93", "\u7A93|\u66C7\u308A|\u578B\u30AC\u30E9\u30B9|\u3059\u308A\u30AC\u30E9\u30B9|\u76EE\u96A0\u3057"],
+      ["w2", "\u897F\u65E5\u3068\u590F\u306E\u6691\u3055", "\u897F\u3084\u5357\u306E\u5927\u304D\u306A\u7A93\u306B\u3001\u3072\u3055\u3057\u30FB\u906E\u71B1\u30AC\u30E9\u30B9\u30FB\u5916\u306E\u30B7\u30A7\u30FC\u30C9", "\u897F\u65E5|\u906E\u71B1|\u3072\u3055\u3057|\u5E87|\u30B7\u30A7\u30FC\u30C9|\u65E5\u5C04"],
+      ["w3", "\u30AB\u30FC\u30C6\u30F3\u30FB\u30D6\u30E9\u30A4\u30F3\u30C9", "\u4ED8\u3051\u65B9\uFF08\u30AB\u30FC\u30C6\u30F3\u30EC\u30FC\u30EB\u304B\u3001\u5929\u4E95\u4ED8\u3051\u304B\uFF09\u3068\u8CBB\u7528\u304C\u898B\u7A4D\u3082\u308A\u306B\u5165\u3063\u3066\u3044\u308B\u304B", "\u30AB\u30FC\u30C6\u30F3|\u30D6\u30E9\u30A4\u30F3\u30C9|\u30ED\u30FC\u30EB\u30B9\u30AF\u30EA\u30FC\u30F3"],
+      ["w4", "\u6697\u304F\u306A\u308B\u90E8\u5C4B\u304C\u306A\u3044\u304B", "\u5317\u5074\u30FB1\u968E\u30FB\u96A3\u304C\u8FD1\u3044\u90E8\u5C4B\u306E\u660E\u308B\u3055", "\u63A1\u5149|\u6697\u3044|\u65E5\u5F53\u305F\u308A|\u660E\u308B\u3055"]
+    ]],
+    ["\u52D5\u7DDA\u30FB\u5BB6\u4E8B", [
+      ["d1", "\u6D17\u6FEF\u306E\u52D5\u7DDA\uFF08\u6D17\u3046\u30FB\u5E72\u3059\u30FB\u3057\u307E\u3046\uFF09", "\u6D17\u6FEF\u6A5F\u304B\u3089\u5E72\u3059\u6240\u3001\u3057\u307E\u3046\u6240\u307E\u3067\u306E\u8DDD\u96E2\u3002\u96E8\u306E\u65E5\u306E\u5E72\u3057\u5834", "\u6D17\u6FEF|\u7269\u5E72|\u30E9\u30F3\u30C9\u30EA\u30FC|\u4E7E\u71E5\u6A5F|\u30AC\u30B9\u4E7E\u71E5", (p) => roomHas(p, ["\u30E9\u30F3\u30C9\u30EA\u30FC"]) ? "\u4ECA\u306E\u9593\u53D6\u308A\u306B\u30E9\u30F3\u30C9\u30EA\u30FC\u3042\u308A" : ""],
+      ["d2", "\u30AD\u30C3\u30C1\u30F3\u306E\u901A\u8DEF\u3068\u4F5C\u696D\u30B9\u30DA\u30FC\u30B9", "2\u4EBA\u3067\u7ACB\u3066\u308B\u5E45\u304B\u3001\u98DF\u6D17\u6A5F\u30FB\u30AB\u30C3\u30D7\u30DC\u30FC\u30C9\u30FB\u30B4\u30DF\u7BB1\u306E\u4F4D\u7F6E", "\u30AD\u30C3\u30C1\u30F3|\u30AB\u30C3\u30D7\u30DC\u30FC\u30C9|\u98DF\u6D17|\u901A\u8DEF"],
+      ["d3", "\u30B4\u30DF\u306E\u7F6E\u304D\u5834", "\u5BB6\u306E\u4E2D\u3067\u5206\u5225\u3057\u3066\u7F6E\u304F\u6240\u3001\u51FA\u3059\u65E5\u307E\u3067\u5916\u306B\u7F6E\u304F\u6240", "\u30B4\u30DF"],
+      ["d4", "\u968E\u6BB5\u3068\u4E0A\u308A\u4E0B\u308A", "3\u968E\u5EFA\u3066\u3067\u6BCE\u65E5\u4F55\u56DE\u4E0A\u308A\u4E0B\u308A\u3059\u308B\u304B\u3002\u6D17\u6FEF\u30FB\u5BDD\u308B\u30FB\u30C8\u30A4\u30EC\u306E\u968E", "\u968E\u6BB5|\u4E0A\u308A\u4E0B\u308A|\u6607\u308A\u964D\u308A|\u30A8\u30EC\u30D9\u30FC\u30BF\u30FC|\u30DB\u30FC\u30E0\u30A8\u30EC\u30D9\u30FC\u30BF\u30FC"]
+    ]],
+    ["\u6C34\u307E\u308F\u308A", [
+      ["m1", "\u30C8\u30A4\u30EC\u306E\u6570\u3068\u5834\u6240", "\u6765\u5BA2\u6642\u306E\u6C17\u307E\u305A\u3055\u3001\u5BDD\u5BA4\u306E\u8FD1\u304F\u306E\u97F3\u3001\u671D\u306E\u6DF7\u96D1", "\u30C8\u30A4\u30EC", (p) => {
+        const n = p.floors.flatMap((f) => f.rooms).filter((r) => r.type === "\u30C8\u30A4\u30EC").length;
+        return `\u4ECA\u306E\u9593\u53D6\u308A\u306E\u30C8\u30A4\u30EC ${n}\u304B\u6240`;
+      }],
+      ["m2", "\u6D17\u9762\u6240\u3068\u8131\u8863\u6240\u3092\u5206\u3051\u308B\u304B", "\u5BB6\u65CF\u304C\u304A\u98A8\u5442\u306E\u9593\u3082\u6D17\u9762\u53F0\u3092\u4F7F\u3048\u308B\u304B", "\u6D17\u9762|\u8131\u8863"],
+      ["m3", "\u304A\u98A8\u5442\u306E\u5E83\u3055\u30FB\u63DB\u6C17\u30FB\u4E7E\u71E5", "\u6D74\u69FD\u306E\u5927\u304D\u3055\u3001\u6D74\u5BA4\u4E7E\u71E5\u3001\u7A93\u306E\u3042\u308B\u306A\u3057", "\u6D74\u5BA4|\u304A\u98A8\u5442|\u98A8\u5442|\u6D74\u69FD|\u30E6\u30CB\u30C3\u30C8\u30D0\u30B9"]
+    ]],
+    ["\u97F3\u30FB\u8996\u7DDA", [
+      ["p1", "\u5BDD\u5BA4\u30FB\u5B50\u3069\u3082\u90E8\u5C4B\u306E\u97F3", "\u4E0A\u306E\u968E\u306E\u8DB3\u97F3\u3001\u30C8\u30A4\u30EC\u3084\u6D17\u6FEF\u6A5F\u306E\u97F3\u304C\u5BDD\u5BA4\u306B\u97FF\u304B\u306A\u3044\u304B", "\u9632\u97F3|\u906E\u97F3|\u8DB3\u97F3|\u97F3\u304C"],
+      ["p2", "\u6765\u5BA2\u306E\u8996\u7DDA", "\u7384\u95A2\u3084\u30EA\u30D3\u30F3\u30B0\u304B\u3089\u898B\u3048\u308B\u7BC4\u56F2\u3002\u6D17\u9762\u6240\u30FB\u30AD\u30C3\u30C1\u30F3\u304C\u4E38\u898B\u3048\u306B\u306A\u3089\u306A\u3044\u304B", "\u8996\u7DDA|\u6765\u5BA2|\u4E38\u898B\u3048"],
+      ["p3", "\u8CC3\u8CB8\u90E8\u5206\u3068\u306E\u97F3\u3068\u51FA\u5165\u308A", "\u8CC3\u8CB8\u3068\u4F4F\u307E\u3044\u306E\u9593\u306E\u58C1\u30FB\u5E8A\u3001\u7384\u95A2\u3084\u90F5\u4FBF\u53D7\u3051\u306E\u5206\u3051\u65B9", "\u8CC3\u8CB8|\u5165\u5C45\u8005|\u754C\u58C1|\u906E\u97F3"]
+    ]],
+    ["\u5916\u307E\u308F\u308A", [
+      ["o1", "\u99D0\u8ECA\u5834\u306E\u5E83\u3055\u3068\u51FA\u3057\u3084\u3059\u3055", "\u53F0\u6570\u3001\u30C9\u30A2\u3092\u958B\u3051\u308B\u4F59\u88D5\u3001\u524D\u306E\u9053\u8DEF\u306E\u5E45", "\u99D0\u8ECA|\u30AB\u30FC\u30DD\u30FC\u30C8|\u8ECA\u5EAB|\u8ECA"],
+      ["o2", "\u5916\u69CB\u306E\u8CBB\u7528", "\u30D5\u30A7\u30F3\u30B9\u30FB\u571F\u9593\u30B3\u30F3\u30AF\u30EA\u30FC\u30C8\u30FB\u690D\u683D\u304C\u898B\u7A4D\u3082\u308A\u306B\u5165\u3063\u3066\u3044\u308B\u304B", "\u5916\u69CB|\u30D5\u30A7\u30F3\u30B9|\u690D\u683D|\u690D\u6728|\u571F\u9593"],
+      ["o3", "\u5BA4\u5916\u6A5F\u30FB\u7D66\u6E6F\u5668\u306E\u4F4D\u7F6E", "\u96A3\u306E\u5BB6\u306E\u7A93\u306E\u524D\u306B\u306A\u3089\u306A\u3044\u304B\u3001\u97F3\u3068\u71B1", "\u5BA4\u5916\u6A5F|\u7D66\u6E6F\u5668"],
+      ["o4", "\u5B85\u914D\u30DC\u30C3\u30AF\u30B9\u30FB\u30DD\u30B9\u30C8", "\u7F6E\u304D\u5834\u6240\u3068\u3001\u8CC3\u8CB8\u306E\u5165\u5C45\u8005\u7528\u306E\u5206", "\u5B85\u914D|\u30DD\u30B9\u30C8|\u90F5\u4FBF"],
+      ["o5", "\u30D9\u30E9\u30F3\u30C0\u306E\u5E83\u3055\u30FB\u5411\u304D\u30FB\u9632\u6C34", "\u672C\u5F53\u306B\u5E72\u3059\u304B\u3001\u9632\u6C34\u306E\u30E1\u30F3\u30C6\u30CA\u30F3\u30B9\u8CBB\u7528", "\u30D9\u30E9\u30F3\u30C0|\u30D0\u30EB\u30B3\u30CB\u30FC|\u9632\u6C34", (p) => roomHas(p, ["\u30D0\u30EB\u30B3\u30CB\u30FC"]) ? "\u4ECA\u306E\u9593\u53D6\u308A\u306B\u30D0\u30EB\u30B3\u30CB\u30FC\u3042\u308A" : ""]
+    ]],
+    ["\u8A2D\u5099\u30FB\u6027\u80FD", [
+      ["e1", "\u51B7\u6696\u623F\u306E\u52B9\u304D", "\u30A8\u30A2\u30B3\u30F3\u306E\u53F0\u6570\u3068\u4F4D\u7F6E\u3001\u5439\u629C\u3084\u968E\u6BB5\u307E\u308F\u308A\u306E\u5BD2\u3055\u30FB\u6691\u3055", "\u30A8\u30A2\u30B3\u30F3|\u51B7\u6696\u623F|\u7A7A\u8ABF|\u5439\u629C|\u5168\u9928"],
+      ["e2", "\u65AD\u71B1\u30FB\u6C17\u5BC6\u306E\u6570\u5024", "UA\u5024\u30FBC\u5024\u3001\u6C17\u5BC6\u6E2C\u5B9A\u3092\u3059\u308B\u304B\u3001\u65AD\u71B1\u6750\u306E\u7A2E\u985E\u3068\u539A\u3055", "\u65AD\u71B1|UA|C\u5024|\u6C17\u5BC6"],
+      ["e3", "\u63DB\u6C17\u306E\u65B9\u5F0F", "\u7B2C1\u7A2E\u304B\u7B2C3\u7A2E\u304B\u3001\u30D5\u30A3\u30EB\u30BF\u30FC\u6383\u9664\u306E\u3057\u3084\u3059\u3055", "\u63DB\u6C17"],
+      ["e4", "\u5E8A\u6696\u623F\u30FB\u7D66\u6E6F", "\u5E8A\u6696\u623F\u306E\u8981\u5426\u3001\u7D66\u6E6F\u5668\u306E\u7A2E\u985E\uFF08\u30A8\u30B3\u30AD\u30E5\u30FC\u30C8\u306A\u3069\uFF09\u3068\u7F6E\u304D\u5834", "\u5E8A\u6696|\u7D66\u6E6F|\u30A8\u30B3\u30AD\u30E5\u30FC\u30C8|\u30A8\u30B3\u30B8\u30E7\u30FC\u30BA"],
+      ["e5", "\u592A\u967D\u5149\u30FB\u84C4\u96FB\u6C60", "\u8F09\u305B\u308B\u304B\u3001\u8F09\u305B\u308B\u306A\u3089\u5BB9\u91CF\u3068\u8CBB\u7528\u3001\u5C4B\u6839\u306E\u5F62", "\u592A\u967D\u5149|\u84C4\u96FB\u6C60|\u30BD\u30FC\u30E9\u30FC|\u30D1\u30CD\u30EB"]
+    ]],
+    ["\u304A\u91D1\u30FB\u5951\u7D04", [
+      ["f1", "\u898B\u7A4D\u3082\u308A\u306E\u300C\u5225\u9014\u300D\u300C\u66AB\u5B9A\u300D", "\u5730\u76E4\u6539\u826F\u30FB\u6C34\u9053\u306E\u5F15\u304D\u8FBC\u307F\u30FB\u8FD1\u96A3\u5BFE\u7B56\u306A\u3069\u3001\u3042\u3068\u3067\u5897\u3048\u308B\u6240\u306E\u91D1\u984D", "\u5225\u9014|\u66AB\u5B9A|\u5730\u76E4\u6539\u826F|\u6C34\u9053\u52A0\u5165"],
+      ["f2", "\u30AA\u30D7\u30B7\u30E7\u30F3\u3067\u4E88\u7B97\u3092\u8D85\u3048\u306A\u3044\u304B", "\u6A19\u6E96\u3068\u30AA\u30D7\u30B7\u30E7\u30F3\u306E\u7DDA\u5F15\u304D\u3001\u8FFD\u52A0\u306E\u5408\u8A08", "\u30AA\u30D7\u30B7\u30E7\u30F3|\u8FFD\u52A0|\u4E88\u7B97|\u6A19\u6E96\u4ED5\u69D8"],
+      ["f3", "\u5F15\u6E21\u3057\u306E\u6642\u671F\u3068\u5F15\u3063\u8D8A\u3057", "\u4ECA\u306E\u5BB6\u306E\u5BB6\u8CC3\u30FB\u66F4\u65B0\u3001\u5B50\u3069\u3082\u306E\u5B66\u6821\u306E\u533A\u5207\u308A", "\u5F15\u6E21|\u5F15\u304D\u6E21|\u7740\u5DE5|\u7AE3\u5DE5|\u5DE5\u671F"],
+      ["f4", "\u4FDD\u8A3C\u3068\u30E1\u30F3\u30C6\u30CA\u30F3\u30B9\u8CBB\u7528", "\u4F55\u5E74\u4FDD\u8A3C\u304B\u3001\u5916\u58C1\u30FB\u9632\u6C34\u306E\u5857\u308A\u76F4\u3057\u306E\u6642\u671F\u3068\u8CBB\u7528", "\u4FDD\u8A3C|\u30E1\u30F3\u30C6\u30CA\u30F3\u30B9|\u70B9\u691C|\u5857\u308A\u76F4"],
+      ["f5", "\u9593\u53D6\u308A\u3092\u78BA\u5B9A\u3059\u308B\u6642\u671F", "\u69CB\u9020\u8A08\u7B97\u306E\u3042\u3068\u306E\u5909\u66F4\u306F\u3084\u308A\u76F4\u3057\u8CBB\u7528\u304C\u304B\u304B\u308B", "\u69CB\u9020\u8A08\u7B97|\u30D7\u30E9\u30F3\u78BA\u5B9A|\u5909\u66F4\u5951\u7D04|\u78BA\u5B9A"]
+    ]]
+  ];
+  var chkOnlyOpen = false;
+  var roomHas = (p, types) => p.floors.some((f) => f.rooms.some((r) => types.includes(r.type)));
+  var chkData = () => {
+    var _a;
+    return (_a = MT()).meta_check || (_a.meta_check = { id: "meta_check", meta: true, items: {}, updated: 0 });
+  };
+  var isMeetRec = (m) => m && !m.meta && !String(m.id).startsWith("meta_");
+  function regretHits(kw) {
+    const re = new RegExp(kw, "i");
+    const out = [];
+    for (const m of Object.values(MT()).filter(isMeetRec)) {
+      const look = [["\u6C7A\u307E\u3063\u305F\u3053\u3068", m.decisions || [], 3], ["\u5BBF\u984C", (m.todos || []).map((t) => (t.done ? "\uFF08\u6E08\uFF09" : "") + t.task), 2], ["\u307E\u3068\u3081", [m.summary, m.memo, ...m.money || [], ...m.pros || [], ...m.cons || [], ...(m.qa || []).flatMap((x) => [x.q, x.a]), ...(m.proposal || []).flatMap((g) => g.points)].filter(Boolean), 1]];
+      let best = null;
+      for (const [where, arr, w] of look) {
+        const t = arr.find((x) => re.test(x));
+        if (t && (!best || w > best.w)) best = { where, text: t, w };
+      }
+      if (!best && m.transcript && re.test(m.transcript)) {
+        const i = m.transcript.search(re);
+        best = { where: "\u6587\u5B57\u8D77\u3053\u3057", text: m.transcript.slice(Math.max(0, i - 40), i + 60), w: 0 };
+      }
+      if (best) out.push({ m, ...best });
+    }
+    return out.sort((a, b) => b.w - a.w || String(b.m.date).localeCompare(String(a.m.date)));
+  }
+  function renderRegret(box) {
+    const C = chkData();
+    const items = RG.flatMap(([cat, xs]) => xs.map((x) => ({ cat, id: x[0], title: x[1], hint: x[2], kw: x[3], plan: x[4] })));
+    const st = (it) => {
+      var _a;
+      return ((_a = C.items[it.id]) == null ? void 0 : _a.s) || "";
+    };
+    const n = { done: items.filter((it) => st(it) === "done").length, na: items.filter((it) => st(it) === "na").length };
+    const open = items.length - n.done - n.na;
+    const nRec = Object.values(MT()).filter(isMeetRec).length;
+    box.innerHTML = `
+    <h1 class="pg">\u6253\u3061\u5408\u308F\u305B</h1>
+    <div class="subseg"><div class="seg"><button data-mm="rec">\u8A18\u9332</button><button data-mm="chk" class="on">\u5F8C\u6094\u30C1\u30A7\u30C3\u30AF</button></div></div>
+    <div class="card"><p style="margin:0">\u5BB6\u3092\u5EFA\u3066\u305F\u4EBA\u304C\u3088\u304F\u300C\u3053\u3053\u3067\u5931\u6557\u3057\u305F\u300D\u3068\u8A00\u3046\u6240\u3067\u3059\u3002<b>\u307E\u3060\u6C7A\u3081\u3066\u3044\u306A\u3044 ${open}\u4EF6</b>\u30FB\u6C7A\u3081\u305F ${n.done}\u4EF6\u30FB\u95A2\u4FC2\u306A\u3057 ${n.na}\u4EF6</p>
+      <p class="hint">${nRec ? `\u6253\u3061\u5408\u308F\u305B\u306E\u8A18\u9332${nRec}\u4EF6\u3068\u4ECA\u306E\u9593\u53D6\u308A\u300C${esc(P.name)}\u300D\u304B\u3089\u3001\u8A71\u306B\u51FA\u305F\u6240\u306B\u5370\u3092\u51FA\u3057\u3066\u3044\u307E\u3059\u3002\u8A71\u306B\u51FA\u305F\u3060\u3051\u3067\u306F\u300C\u6C7A\u3081\u305F\u300D\u306B\u306A\u3089\u306A\u3044\u306E\u3067\u3001\u6C7A\u3081\u305F\u3089\u81EA\u5206\u3067\u5370\u3092\u3064\u3051\u3066\u304F\u3060\u3055\u3044\u3002` : "\u6253\u3061\u5408\u308F\u305B\u306E\u8A18\u9332\u3092\u5165\u308C\u308B\u3068\u3001\u8A71\u306B\u51FA\u305F\u6240\u306B\u5370\u304C\u51FA\u307E\u3059\u3002"}</p>
+      <div class="btns"><button class="btn pri" id="rgCopy">\u6B21\u306E\u6253\u3061\u5408\u308F\u305B\u3067\u805E\u304F\u3053\u3068\u3092\u30B3\u30D4\u30FC</button><button class="tb ${chkOnlyOpen ? "on" : ""}" id="rgOpen">\u307E\u3060\u6C7A\u3081\u3066\u3044\u306A\u3044\u6240\u3060\u3051</button></div>
+      <p class="hint" style="margin-top:8px">\u9805\u76EE\u306F\u4E00\u822C\u7684\u306A\u5BB6\u3065\u304F\u308A\u306E\u6CE8\u610F\u70B9\u3092\u307E\u3068\u3081\u305F\u3082\u306E\u3067\u3059\u3002\u53C2\u8003\uFF1A<a href="${REGRET_SRC.url}" target="_blank" rel="noopener">${esc(REGRET_SRC.name)}</a>\uFF08${esc(REGRET_SRC.top)}\uFF09</p></div>
+    ${RG.map(([cat]) => {
+      const xs = items.filter((it) => it.cat === cat && (!chkOnlyOpen || !st(it)));
+      if (!xs.length) return "";
+      return `<div class="card"><h3>${esc(cat)}</h3>${xs.map((it) => {
+        var _a;
+        const s = st(it), hits = regretHits(it.kw), pl = it.plan ? it.plan(P) : "", note = ((_a = C.items[it.id]) == null ? void 0 : _a.note) || "";
+        const h = hits[0];
+        return `<div class="rg ${s}"><div class="rgh"><b>${esc(it.title)}</b><span class="rgs">${s === "done" ? "\u6C7A\u3081\u305F" : s === "na" ? "\u95A2\u4FC2\u306A\u3057" : "\u307E\u3060"}</span></div>
+          <small class="hint">${esc(it.hint)}</small>
+          ${pl ? `<div class="rgi">\u{1F4D0} ${esc(pl)}</div>` : ""}
+          ${h ? `<button class="rgi rgm" data-rgm="${esc(h.m.id)}">\u{1F5D2} ${fdate(h.m.date)}${h.m.maker ? `\u30FB${esc(h.m.maker)}` : ""}\u306E${h.where}\uFF1A${esc(h.text.slice(0, 70))}${h.text.length > 70 ? "\u2026" : ""}${hits.length > 1 ? `\uFF08\u307B\u304B${hits.length - 1}\u4EF6\uFF09` : ""}</button>` : ""}
+          ${note ? `<div class="rgi">\u270E ${esc(note)}</div>` : ""}
+          <div class="mtparts"><button class="tb ${s === "done" ? "on" : ""}" data-rs="${it.id}" data-v="done">\u6C7A\u3081\u305F</button><button class="tb ${s === "na" ? "on" : ""}" data-rs="${it.id}" data-v="na">\u95A2\u4FC2\u306A\u3057</button><button class="tb" data-rn="${it.id}">\u30E1\u30E2</button></div></div>`;
+      }).join("")}</div>`;
+    }).join("") || `<div class="card"><p class="hint">\u307E\u3060\u6C7A\u3081\u3066\u3044\u306A\u3044\u6240\u306F\u3042\u308A\u307E\u305B\u3093\u3002</p></div>`}`;
+    $$("[data-mm]", box).forEach((b) => b.onclick = () => {
+      meetMode = b.dataset.mm;
+      renderMeets();
+    });
+    $("#rgOpen").onclick = () => {
+      chkOnlyOpen = !chkOnlyOpen;
+      renderMeets();
+    };
+    const save = () => {
+      C.updated = Date.now();
+      MT().meta_check = C;
+      saveDB();
+      pushMeet("meta_check");
+    };
+    $$("[data-rs]", box).forEach((b) => b.onclick = () => {
+      var _a, _b;
+      const it = (_a = C.items)[_b = b.dataset.rs] || (_a[_b] = {});
+      it.s = it.s === b.dataset.v ? "" : b.dataset.v;
+      it.at = Date.now();
+      save();
+      renderMeets();
+    });
+    $$("[data-rn]", box).forEach((b) => b.onclick = () => {
+      var _a, _b;
+      const it = (_a = C.items)[_b = b.dataset.rn] || (_a[_b] = {});
+      const t = items.find((x) => x.id === b.dataset.rn);
+      const md = modal(esc(t.title), `<div class="form"><label>\u30E1\u30E2\uFF08\u6C7A\u3081\u305F\u5185\u5BB9\u30FB\u7406\u7531\u30FB\u805E\u304F\u3053\u3068\uFF09</label><textarea id="rgNote" rows="4">${esc(it.note || "")}</textarea></div>`, [["no", "\u3084\u3081\u308B", ""], ["ok", "\u4FDD\u5B58", "pri"]], (a) => {
+        const v = it._tmp;
+        delete it._tmp;
+        if (a === "ok" && v !== void 0) {
+          it.note = v.trim();
+          save();
+          renderMeets();
+        }
+      });
+      const ta = $("#rgNote", md);
+      ta.oninput = () => {
+        it._tmp = ta.value;
+      };
+    });
+    $$("[data-rgm]", box).forEach((b) => b.onclick = () => {
+      meetBackTo = "chk";
+      meetOpen = b.dataset.rgm;
+      meetEdit = false;
+      renderMeets();
+      $("#v-meet .scroll").scrollTop = 0;
+    });
+    $("#rgCopy").onclick = async () => {
+      const lines2 = RG.flatMap(([cat, xs]) => {
+        const o = xs.filter((x) => {
+          var _a;
+          return !((_a = C.items[x[0]]) == null ? void 0 : _a.s);
+        });
+        return o.length ? [`\u3010${cat}\u3011`, ...o.map((x) => `\u30FB${x[1]}\uFF1A${x[2]}`)] : [];
+      });
+      const text = `\u6B21\u306E\u6253\u3061\u5408\u308F\u305B\u3067\u78BA\u8A8D\u3057\u305F\u3044\u3053\u3068\uFF08${(/* @__PURE__ */ new Date()).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" })}\uFF09
+` + lines2.join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(`\u307E\u3060\u6C7A\u3081\u3066\u3044\u306A\u3044${open}\u4EF6\u3092\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F`);
+      } catch {
+        modal("\u30B3\u30D4\u30FC\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F", `<p class="hint">\u4E0B\u306E\u6587\u3092\u9577\u62BC\u3057\u3067\u30B3\u30D4\u30FC\u3057\u3066\u304F\u3060\u3055\u3044\u3002</p><textarea style="width:100%;min-height:200px">${esc(text)}</textarea>`);
       }
     };
   }
