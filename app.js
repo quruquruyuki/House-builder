@@ -17,7 +17,7 @@ const KEY = "hb.db.v1";
 
 // ───────── データ ─────────
 let DB = loadDB();
-DB.lib ||= {}; DB.inv ||= {}; DB.owners ||= ["自分", "妻", "共有"];
+DB.lib ||= {}; DB.inv ||= {}; DB.meets ||= {}; DB.owners ||= ["自分", "妻", "共有"];
 Object.assign(CUSTOM, DB.lib); Object.assign(INV, DB.inv);
 let P = DB.plans.find((p) => p.id === DB.curId) || DB.plans[0];
 let cur = 0, sel = null, view = "plan";
@@ -2246,6 +2246,7 @@ async function pullAllInner() {
   setSync("同期中…");
   if (!(await ensureMember())) return;
   await pullFurn();
+  await pullMeets();
   const { data, error } = await sb.from("hb_plans").select("id,name,data,updated_at,deleted");
   if (error) { setSync("同期できません"); console.warn(error); return; }
   let changedAny = false;
@@ -2320,6 +2321,223 @@ function modal(title, body, actions = [], onAct) {
 }
 function closeModal() { document.querySelector(".modal")?.remove(); }
 
+// ───────── 打ち合わせの記録 ─────────
+// 1件 = { id, date, maker, title, counterpart, duration, summary, decisions[], todos[{task,done}], money[], pros[], cons[], qa[{q,a}], proposal[{heading,points}], extra[], memo, transcript, audio[{i,name,path,size}], notion_id, notion_url, updated }
+// クラウドでは hb_meetings（家族で共有）、録音は Storage「house-builder」の meetings/<id>/ に置く
+const MAKER_LIST = ["ウッドランド", "ケーナイン", "フォーライフ", "ヤザワランバー"];
+let meetOpen = null, meetMaker = "", meetQ = "", meetEdit = false;
+const MT = () => (DB.meets ||= {});
+function meetTouch(m) { m.updated = Date.now(); MT()[m.id] = m; saveDB(); pushMeet(m.id); }
+async function pushMeet(id) {
+  if (!sb || !session || !member) return;
+  const m = MT()[id];
+  const row = m ? { id, user_id: session.user.id, data: m, deleted: false, updated_at: new Date(m.updated || Date.now()).toISOString() } : { id, user_id: session.user.id, data: {}, deleted: true, updated_at: new Date().toISOString() };
+  const { error } = await sb.from("hb_meetings").upsert(row);
+  if (error) { console.warn(error); setSync("打ち合わせを保存できませんでした"); }
+}
+async function pullMeets() {
+  if (!sb || !session || !member) return;
+  const { data, error } = await sb.from("hb_meetings").select("id,data,updated_at,deleted"); if (error) return console.warn(error);
+  const remote = new Set();
+  for (const r of data || []) {
+    remote.add(r.id);
+    if (r.deleted) { delete MT()[r.id]; continue; }
+    const l = MT()[r.id]; if (!l || (l.updated || 0) < Date.parse(r.updated_at)) MT()[r.id] = r.data;
+  }
+  for (const id of Object.keys(MT())) if (!remote.has(id)) pushMeet(id);
+  saveDB(); if (view === "meet") renderMeets();
+}
+const meetText = (m) => [m.title, m.maker, m.counterpart, m.summary, m.memo, ...(m.decisions || []), ...(m.todos || []).map((t) => t.task), ...(m.money || []), ...(m.pros || []), ...(m.cons || []), ...(m.qa || []).flatMap((x) => [x.q, x.a]), ...(m.proposal || []).flatMap((g) => [g.heading, ...g.points]), ...(m.extra || []).flatMap((g) => [g.heading, ...g.points])].join("\n");
+const meetBody = (m) => [m.summary, m.memo, ...(m.decisions || []), ...(m.todos || []).map((t) => t.task), ...(m.money || []), ...(m.pros || []), ...(m.cons || []), ...(m.qa || []).flatMap((x) => [x.q, x.a]), ...(m.proposal || []).flatMap((g) => g.points), ...(m.extra || []).flatMap((g) => g.points)].filter(Boolean).join(" / ");
+const fdate = (d) => { if (!d) return "日付なし"; const t = new Date(d.length <= 10 ? d + "T00:00:00+09:00" : d); return isNaN(t) ? d : t.toLocaleDateString("ja-JP", { year: "numeric", month: "numeric", day: "numeric", weekday: "short", timeZone: "Asia/Tokyo" }); };
+function snip(text, q, n = 46) {
+  const i = text.toLowerCase().indexOf(q.toLowerCase()); if (i < 0) return "";
+  const a = Math.max(0, i - n), b = Math.min(text.length, i + q.length + n);
+  return `${a > 0 ? "…" : ""}${esc(text.slice(a, i))}<mark>${esc(text.slice(i, i + q.length))}</mark>${esc(text.slice(i + q.length, b))}${b < text.length ? "…" : ""}`;
+}
+function renderMeets() {
+  const box = $("#meets"); if (!box) return;
+  if (meetOpen && MT()[meetOpen]) return renderMeet(MT()[meetOpen]);
+  meetOpen = null;
+  const all = Object.values(MT()).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.updated || 0) - (a.updated || 0));
+  const q = meetQ.trim();
+  const list = all.filter((m) => (!meetMaker || (meetMaker === "その他" ? !MAKER_LIST.includes(m.maker) : m.maker === meetMaker)) && (!q || (meetText(m) + "\n" + (m.transcript || "")).toLowerCase().includes(q.toLowerCase())));
+  const cnt = (k) => all.filter((m) => k === "その他" ? !MAKER_LIST.includes(m.maker) : m.maker === k).length;
+  const makers = ["", ...MAKER_LIST, ...(cnt("その他") ? ["その他"] : [])];
+  box.innerHTML = `
+    <h1 class="pg">打ち合わせ<small>${all.length}</small></h1>
+    <div class="btns" style="margin:0 0 12px"><button class="btn pri" id="mtAdd">＋ 記録を追加</button><button class="btn" id="mtNotion">Notionから取り込む</button></div>
+    <div class="row" style="margin-bottom:10px"><input type="search" id="mtQ" placeholder="ことばで探す（例：窓、引渡し、断熱）" value="${esc(meetQ)}" style="width:100%;border:0;border-radius:14px;padding:10px 12px;background:#fff"></div>
+    <div class="filt">${makers.map((k) => `<button class="tb ${meetMaker === k ? "on" : ""}" data-mk="${esc(k)}">${k ? `${esc(k)} ${cnt(k)}` : "すべて"}</button>`).join("")}</div>
+    ${list.length ? `<div class="list">${list.map((m) => {
+      const open = (m.todos || []).filter((t) => !t.done).length, au = (m.audio || []).length;
+      const hit = q ? (snip(meetBody(m), q) || snip(m.transcript || "", q) || snip(meetText(m), q)) : "";
+      return `<button class="li mtli" data-mt="${esc(m.id)}"><span class="lic">${au ? "🎙" : "📝"}</span><span style="min-width:0"><small>${fdate(m.date)}${m.maker ? `・<b class="mk">${esc(m.maker)}</b>` : ""}</small><b>${esc(m.title || "（タイトルなし）")}</b><small class="clamp">${hit || esc((m.summary || "").slice(0, 90))}</small><span>${au ? `<span class="tag">録音 ${au}</span> ` : ""}${open ? `<span class="tag sell">宿題 ${open}</span>` : ""}</span></span><span class="chev">›</span></button>`;
+    }).join("")}</div>`
+      : `<div class="card"><p class="hint">${all.length ? "見つかりませんでした。ほかのことばで探してみてください。" : "ハウスメーカーとの打ち合わせの録音とまとめを、ここに残せます。「Notionから取り込む」で、議事録アプリで録った打ち合わせをまとめて入れられます。"}</p></div>`}
+    <p class="hint" style="margin-top:12px">打ち合わせの記録は家族のアカウントとも共有されます。${session ? "" : "使うには右上の⚙︎（設定）でログインしてください。"}</p>`;
+  $("#mtAdd").onclick = () => { if (!session) return toast("記録を残すにはログインが必要です（右上の⚙︎）", "ng"); const m = { id: uid(), date: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), maker: meetMaker && meetMaker !== "その他" ? meetMaker : "", title: "", summary: "", decisions: [], todos: [], audio: [], updated: Date.now() }; MT()[m.id] = m; meetOpen = m.id; meetEdit = true; renderMeets(); };
+  $("#mtNotion").onclick = () => notionImportFlow();
+  const qi = $("#mtQ"); let qt = null;
+  qi.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { meetQ = qi.value; renderMeets(); const n = $("#mtQ"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
+  $$("[data-mk]").forEach((b) => b.onclick = () => { meetMaker = b.dataset.mk; renderMeets(); });
+  $$("[data-mt]").forEach((b) => b.onclick = () => { meetOpen = b.dataset.mt; meetEdit = false; renderMeets(); $("#v-meet .scroll").scrollTop = 0; });
+}
+const lines = (s) => String(s || "").split("\n").map((x) => x.replace(/^[・\-•\s]+/, "").trim()).filter(Boolean);
+const ul = (a) => `<ul class="mtul">${a.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+function sec(title, inner, open = true) { return `<details class="card mtsec" ${open ? "open" : ""}><summary><h3>${title}</h3></summary>${inner}</details>`; }
+function renderMeet(m) {
+  const box = $("#meets"); const q = meetQ.trim();
+  if (meetEdit) {
+    box.innerHTML = `
+      <div class="btns" style="margin:0 0 10px"><button class="btn" id="mtBack">‹ もどる</button></div>
+      <div class="card form">
+        <div class="row2"><div><label>日付</label><input type="date" id="meD" value="${esc((m.date || "").slice(0, 10))}"></div>
+        <div><label>ハウスメーカー</label><select id="meM">${["", ...MAKER_LIST, ...(m.maker && !MAKER_LIST.includes(m.maker) ? [m.maker] : [])].map((k) => `<option value="${esc(k)}" ${m.maker === k ? "selected" : ""}>${k ? esc(k) : "（なし・その他）"}</option>`).join("")}</select></div></div>
+        <div class="row"><label>タイトル</label><input id="meT" value="${esc(m.title || "")}" placeholder="例：プランの打ち合わせ（2回目）"></div>
+        <div class="row"><label>まとめ</label><textarea id="meS" rows="5" placeholder="打ち合わせの要点">${esc(m.summary || "")}</textarea></div>
+        <div class="row"><label>決まったこと（1行に1つ）</label><textarea id="meDec" rows="4" placeholder="例：LDKの壁を北に455mm動かす（収納を広げるため）">${esc((m.decisions || []).join("\n"))}</textarea></div>
+        <div class="row"><label>宿題・確認すること（1行に1つ）</label><textarea id="meTodo" rows="4">${esc((m.todos || []).map((t) => t.task).join("\n"))}</textarea></div>
+        <div class="row"><label>メモ</label><textarea id="meMemo" rows="3">${esc(m.memo || "")}</textarea></div>
+        <button class="btn pri big" id="meSave">保存</button>
+        ${m.notion_id ? `<p class="hint">Notionから取り込んだ記録です。ここで直しても、Notionのページは変わりません。</p>` : ""}
+      </div>`;
+    $("#mtBack").onclick = () => { if (!m.title && !m.summary && !(m.audio || []).length && !m.notion_id && !m.updated2) { delete MT()[m.id]; meetOpen = null; } meetEdit = false; renderMeets(); };
+    $("#meSave").onclick = () => {
+      const old = new Map((m.todos || []).map((t) => [t.task, t.done]));
+      Object.assign(m, { date: $("#meD").value, maker: $("#meM").value, title: $("#meT").value.trim(), summary: $("#meS").value.trim(), decisions: lines($("#meDec").value), todos: lines($("#meTodo").value).map((task) => ({ task, done: !!old.get(task) })), memo: $("#meMemo").value.trim(), updated2: true });
+      meetEdit = false; meetTouch(m); toast("保存しました"); renderMeets();
+    };
+    return;
+  }
+  const au = m.audio || [], pend = au.filter((a) => !a.path).length;
+  const hl = (s) => q ? esc(s).split(esc(q)).join(`<mark>${esc(q)}</mark>`) : esc(s);
+  const ulh = (a) => `<ul class="mtul">${a.map((x) => `<li>${hl(x)}</li>`).join("")}</ul>`;
+  const tHits = q && m.transcript ? (() => { const out = []; const low = m.transcript.toLowerCase(), ql = q.toLowerCase(); let i = low.indexOf(ql); while (i >= 0 && out.length < 8) { out.push(snip(m.transcript.slice(Math.max(0, i - 60), i + q.length + 60), q, 60)); i = low.indexOf(ql, i + q.length + 60); } return out; })() : [];
+  box.innerHTML = `
+    <div class="btns" style="margin:0 0 10px"><button class="btn" id="mtBack">‹ 一覧</button><button class="btn" id="mtEdit" style="margin-left:auto">直す</button></div>
+    <div class="card"><small class="hint">${fdate(m.date)}${m.duration ? `・録音 ${esc(m.duration)}` : ""}</small>
+      <h2 style="margin:2px 0 6px;font-size:19px">${esc(m.title || "（タイトルなし）")}</h2>
+      <div>${m.maker ? `<span class="tag placed">${esc(m.maker)}</span> ` : ""}${m.counterpart ? `<span class="hint">${esc(m.counterpart)}</span>` : ""}</div>
+      ${m.summary ? `<p style="margin:10px 0 0;white-space:pre-wrap">${hl(m.summary)}</p>` : ""}
+      ${m.memo ? `<p class="hint" style="white-space:pre-wrap;margin-top:8px">メモ：${hl(m.memo)}</p>` : ""}
+    </div>
+    <div class="card"><h3>録音${au.length ? `<small class="hint"> ${au.length}本</small>` : ""}</h3>
+      ${au.length ? `<audio id="mtAudio" controls preload="none" style="width:100%"></audio>
+        <div class="mtparts">${au.map((a, k) => `<button class="tb" data-play="${k}" ${a.path ? "" : "disabled"}>${au.length > 1 ? `${k + 1}/${au.length}` : "▶ 再生"}</button>`).join("")}</div>
+        ${au.length > 1 ? `<p class="hint">1本目を押すと、終わったら次の本に続けて再生します。</p>` : ""}` : `<p class="hint">まだ録音がありません。</p>`}
+      ${pend ? `<button class="btn pri" id="mtCopy">Notionから録音を写す（残り ${pend}本）</button>` : ""}
+      <label class="btn" style="display:inline-block;margin-top:6px">＋ 録音ファイルを足す<input type="file" id="mtUp" accept="audio/*,.m4a,.mp3,.wav,.aac" multiple class="hidden"></label>
+    </div>
+    ${tHits.length ? sec(`文字起こしの「${esc(q)}」`, `<ul class="mtul">${tHits.map((h) => `<li>${h}</li>`).join("")}</ul>`) : ""}
+    ${(m.decisions || []).length ? sec("決まったこと", ulh(m.decisions)) : ""}
+    ${sec(`宿題・確認すること${(m.todos || []).length ? `<small class="hint"> 残り ${(m.todos || []).filter((t) => !t.done).length}</small>` : ""}`, (m.todos || []).length ? `<div class="mttodo">${m.todos.map((t, k) => `<label><input type="checkbox" data-td="${k}" ${t.done ? "checked" : ""}><span class="${t.done ? "done" : ""}">${hl(t.task)}</span></label>`).join("")}</div>` : `<p class="hint">「直す」で足せます。</p>`)}
+    ${(m.money || []).length ? sec("金額・条件", ulh(m.money)) : ""}
+    ${(m.pros || []).length ? sec("良い点", ulh(m.pros), false) : ""}
+    ${(m.cons || []).length ? sec("気になる点", ulh(m.cons), false) : ""}
+    ${(m.qa || []).length ? sec("質疑応答", m.qa.map((x) => `<p style="margin:6px 0"><b>Q. ${hl(x.q)}</b><br>${hl(x.a)}</p>`).join(""), false) : ""}
+    ${(m.proposal || []).length ? sec("説明された内容", m.proposal.map((g) => `${g.heading ? `<h4 style="margin:10px 0 2px">${hl(g.heading)}</h4>` : ""}${ulh(g.points)}`).join(""), false) : ""}
+    ${(m.extra || []).filter((g) => g.points.length).map((g) => sec(esc(g.heading), ulh(g.points), false)).join("")}
+    ${m.transcript ? sec("文字起こし全文", `<p style="white-space:pre-wrap;font-size:13px;line-height:1.8">${hl(m.transcript)}</p>`, false) : ""}
+    <div class="btns">${m.notion_url ? `<a class="btn" href="${esc(m.notion_url)}" target="_blank" rel="noopener">Notionで開く</a>` : ""}<button class="btn danger" id="mtDel">この記録を消す</button></div>`;
+  $("#mtBack").onclick = () => { meetOpen = null; renderMeets(); };
+  $("#mtEdit").onclick = () => { meetEdit = true; renderMeets(); };
+  $$("[data-td]").forEach((c) => c.onchange = () => { m.todos[+c.dataset.td].done = c.checked; meetTouch(m); renderMeet(m); });
+  $("#mtDel").onclick = () => modal("この記録を消しますか？", `<p>「${esc(m.title || "この打ち合わせ")}」の記録${au.some((a) => a.path) ? "と録音" : ""}を消します。${m.notion_id ? "Notionのページは消えません。" : ""}家族の端末からも消えます。</p>`, [["no", "やめる", ""], ["del", "消す", "danger"]], async (a) => {
+    if (a !== "del") return;
+    const paths = au.map((x) => x.path).filter(Boolean);
+    if (paths.length && sb && session) await sb.storage.from("house-builder").remove(paths).catch(() => {});
+    delete MT()[m.id]; saveDB(); pushMeet(m.id); meetOpen = null; renderMeets(); toast("消しました");
+  });
+  const player = $("#mtAudio");
+  let curK = -1;
+  const play = async (k) => {
+    const a = au[k]; if (!a?.path || !sb) return;
+    const { data, error } = await sb.storage.from("house-builder").createSignedUrl(a.path, 3600);
+    if (error) return toast("録音を開けませんでした：" + error.message, "ng");
+    curK = k; player.src = data.signedUrl; player.play().catch(() => {});
+    $$("[data-play]").forEach((b) => b.classList.toggle("on", +b.dataset.play === k));
+  };
+  if (player) player.onended = () => { const n = au.findIndex((a, k) => k > curK && a.path); if (n >= 0) play(n); };
+  $$("[data-play]").forEach((b) => b.onclick = () => play(+b.dataset.play));
+  const cp = $("#mtCopy"); if (cp) cp.onclick = () => copyAudio(m);
+  $("#mtUp").onchange = async (e) => {
+    const files = [...e.target.files]; if (!files.length) return;
+    if (!sb || !session) return toast("録音を足すにはログインが必要です", "ng");
+    if (!(await ensureMember())) return;
+    busy("録音を保存しています…");
+    try {
+      for (let k = 0; k < files.length; k++) {
+        const f = files[k]; busyMsg(`録音を保存しています…（${k + 1}/${files.length}）`);
+        if (f.size > 50 * 1024 * 1024) { toast(`${f.name} は50MBを超えるので入れられませんでした`, "ng"); continue; }
+        const ext = (f.name.split(".").pop() || "m4a").toLowerCase().replace(/[^a-z0-9]/g, "") || "m4a";
+        const path = `meetings/${m.id}/u${Date.now().toString(36)}${k}.${ext}`;
+        const { error } = await sb.storage.from("house-builder").upload(path, f, { contentType: f.type || "audio/mp4", upsert: false });
+        if (error) throw error;
+        (m.audio ||= []).push({ name: f.name, path, size: f.size, user: true });
+        meetTouch(m);
+      }
+      unbusy(); toast("録音を足しました"); renderMeet(m);
+    } catch (err) { unbusy(); toast("録音を保存できませんでした：" + (err.message || err), "ng"); renderMeet(m); }
+  };
+}
+
+// Notionの議事録（議事録アプリ）から、家づくりの打ち合わせを取り込む
+async function notionImportFlow() {
+  if (!session) return toast("取り込むにはログインが必要です（右上の⚙︎）", "ng");
+  if (!(await ensureMember())) return;
+  busy("Notionの議事録を探しています…");
+  let pages = [];
+  try { pages = (await callAI({ action: "notionList" })).pages || []; unbusy(); }
+  catch (e) { unbusy(); return toast("Notionを読めませんでした：" + e.message, "ng"); }
+  const have = new Map(Object.values(MT()).filter((m) => m.notion_id).map((m) => [m.notion_id, m]));
+  const fresh = pages.filter((p) => !have.has(p.id));
+  const m = modal("Notionから取り込む", `
+    <p class="hint">議事録アプリのNotionデータベースから、家づくりの打ち合わせ（ハウスメーカー名や「見積」「間取り」などがタイトルにあるもの）だけを出しています。仕事の議事録は出しません。</p>
+    ${pages.length ? `<div class="mtpick">${pages.map((p) => `<label><input type="checkbox" data-pg="${esc(p.id)}" ${have.has(p.id) ? "" : "checked"}><span><small>${fdate(p.date)}${p.maker ? `・${esc(p.maker)}` : ""}・録音 ${p.audio}本${have.has(p.id) ? "・<b>取り込み済み（選ぶと入れ直します）</b>" : ""}</small><b>${esc(p.title)}</b></span></label>`).join("")}</div>` : `<p>家づくりの打ち合わせは見つかりませんでした。</p>`}
+    <div class="form" style="margin-top:10px"><label>一覧にないページは、NotionのページのURLを貼って取り込めます</label><input id="pgUrl" placeholder="https://www.notion.so/…"></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="pgAudio" checked>録音も一緒に写す（1本ずつ写すので少し時間がかかります）</label>`,
+    [["no", "やめる", ""], ["go", `取り込む`, "pri"]], async (a) => {
+      if (a !== "go") return;
+      const ids = [...new Set([...$$("[data-pg]", m).filter((c) => c.checked).map((c) => c.dataset.pg), ...(($("#pgUrl", m).value.match(/[0-9a-f]{32}/i) || [])[0] ? [$("#pgUrl", m).value.match(/[0-9a-f]{32}/i)[0].toLowerCase()] : [])])];
+      const withAudio = $("#pgAudio", m).checked;
+      if (!ids.length) return toast("取り込むページを選んでください", "ng");
+      busy("取り込んでいます…"); let ok = 0; const done = [];
+      try {
+        for (let k = 0; k < ids.length; k++) {
+          busyMsg(`本文を読んでいます…（${k + 1}/${ids.length}）`);
+          const { meeting: x } = await callAI({ action: "notionImport", page: ids[k] });
+          const old = have.get(x.notion_id);
+          const id = old?.id || "n_" + x.notion_id;
+          const keepDone = new Map((old?.todos || []).map((t) => [t.task, t.done]));
+          const audio = x.audio.map((a) => { const o = (old?.audio || []).find((b) => !b.user && b.i === a.i && b.path); return o ? { ...a, path: o.path, size: o.size } : a; });
+          const userAudio = (old?.audio || []).filter((b) => b.user);
+          const mt = { ...(old || {}), ...x, id, maker: old?.updated2 ? old.maker : x.maker, todos: x.todos.map((t) => ({ ...t, done: keepDone.has(t.task) ? keepDone.get(t.task) : t.done })), audio: [...audio, ...userAudio], memo: old?.memo || "" };
+          meetTouch(mt); done.push(mt); ok++;
+        }
+        unbusy();
+        if (withAudio) for (const mt of done) await copyAudio(mt, true);
+        toast(`${ok}件の打ち合わせを取り込みました`); renderMeets();
+      } catch (e) { unbusy(); toast(`${ok}件まで取り込みました。続きは止まりました：${e.message}`, "ng"); renderMeets(); }
+    });
+  if (!fresh.length && pages.length) $(".mb", m).insertAdjacentHTML("afterbegin", `<p class="hint"><b>新しい打ち合わせはありません。</b></p>`);
+}
+async function copyAudio(m, quiet = false) {
+  const todo = (m.audio || []).filter((a) => !a.path && !a.user && a.i != null);
+  if (!todo.length || !m.notion_id) return;
+  busy(`録音を写しています…（${m.title.slice(0, 16)}）`);
+  let n = 0;
+  try {
+    for (const a of todo) {
+      busyMsg(`録音を写しています… ${++n}/${todo.length}（${m.title.slice(0, 16)}）`);
+      const r = await callAI({ action: "notionAudio", page: m.notion_id, meeting: m.id, index: a.i });
+      a.path = r.path; a.size = r.size; meetTouch(m);
+    }
+    unbusy(); if (!quiet) toast("録音を写しました");
+  } catch (e) { unbusy(); toast(`録音は ${n - 1}/${todo.length} 本まで写しました。「Notionから録音を写す」で続きができます：${e.message}`, "ng"); }
+  if (view === "meet") renderMeets();
+}
+
 // ───────── 画面切り替え ─────────
 let lastMode = "plan", lastCheck = "num";
 function setView(v) {
@@ -2343,6 +2561,7 @@ function setView(v) {
   if (v === "set") renderSettings();
   if (v === "items") renderItems();
   if (v === "land") renderLand();
+  if (v === "meet") renderMeets();
 }
 $$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v === "check" ? lastCheck : b.dataset.v));
 $$(".subseg [data-sub]").forEach((b) => b.onclick = () => setView(b.dataset.sub));

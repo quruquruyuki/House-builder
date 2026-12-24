@@ -297,6 +297,21 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
 .prow .pact{display:flex;gap:4px}
 .prow .pact button{border:0;background:#f1f0f5;border-radius:10px;padding:6px 9px;font:inherit;font-size:12px;font-weight:700}
 .prow .pact button.ng{color:var(--ng)}
+/* meetings */
+.mtli small.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mtli .mk{display:inline;font-size:12.5px;color:#7a5200}
+.mtli mark,.mtsec mark,.card mark{background:var(--acc2);color:inherit;border-radius:3px;padding:0 1px}
+.mtsec summary{list-style:none;cursor:pointer}.mtsec summary::-webkit-details-marker{display:none}
+.mtsec summary h3{display:flex;align-items:center;gap:6px;margin:0}.mtsec summary h3::after{content:"›";margin-left:auto;color:#b5b3c2;transition:transform .15s}
+.mtsec[open] summary h3{margin-bottom:8px}.mtsec[open] summary h3::after{transform:rotate(90deg)}
+.mtul{margin:0;padding-left:1.2em}.mtul li{margin:3px 0}
+.mtparts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.mttodo label{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #f0eff5}.mttodo label:last-child{border-bottom:0}
+.mttodo input{margin-top:3px;width:18px;height:18px;flex:none}.mttodo .done{color:var(--mu);text-decoration:line-through}
+.mtpick{max-height:46vh;overflow:auto;background:#f4f3f8;border-radius:14px;padding:4px 10px}
+.mtpick label{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #e9e8f0}.mtpick label:last-child{border-bottom:0}
+.mtpick input{margin-top:4px;width:18px;height:18px;flex:none}.mtpick small{display:block;color:var(--mu);font-size:12px}.mtpick b{font-size:14px}
+.tabbar button{padding-left:10px;padding-right:10px}
 </style>
 </head>
 <body>
@@ -382,6 +397,7 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
   <section class="view" id="v-land"><div class="scroll"><div class="wrap form" id="land"></div></div></section>
   <section class="view" id="v-num"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="num">数字</button><button data-sub="chk">チェック</button></div></div><div id="nums"></div></div></div></section>
   <section class="view" id="v-chk"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="num">数字</button><button data-sub="chk">チェック</button></div></div><div id="checks"></div></div></div></section>
+  <section class="view" id="v-meet"><div class="scroll"><div class="wrap" id="meets"></div></div></section>
   <section class="view" id="v-ai"><div class="scroll"><div class="wrap form" id="ai"></div></div></section>
   <section class="view" id="v-set"><div class="scroll"><div class="wrap form" id="settings"></div></div></section>
 </main>
@@ -390,6 +406,7 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
   <button data-v="plan" class="on"><svg viewBox="0 0 24 24"><path d="M4 21V10l8-6 8 6v11z"/><path d="M10 21v-6h4v6"/></svg>間取り</button>
   <button data-v="items"><svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>家具</button>
   <button data-v="check"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg>確認<span class="dot hidden" id="ckDot"></span></button>
+  <button data-v="meet"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg>打合せ</button>
   <button data-v="ai"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg>AI</button>
 </nav>
 <input type="file" id="jsonIn" accept="application/json,.json" class="hidden">

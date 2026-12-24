@@ -24,6 +24,9 @@
   - 家具の写真から3Dの家具をつくって置く（「わが家の家具」として保存）
   - 間取りを一級建築士目線でチェック（打ち合わせで聞くことリスト付き）
   - 3Dの画面から、写真のような完成イメージを描く
+- **打合せ**：ハウスメーカーとの打ち合わせを、日付・メーカー・まとめ・決まったこと・宿題（チェックできる）・金額・良い点・気になる点・質疑応答・文字起こし・録音つきで残す。ことばで全部の打ち合わせ（文字起こしも）を探せる。録音は分かれていても続けて再生
+  - 「Notionから取り込む」：議事録アプリのNotionデータベースから、家づくりの打ち合わせ（タイトルにメーカー名や「見積」「間取り」など）だけを出して取り込む。録音（「音声」のファイル）も Storage に写す。仕事の議事録は出さない。入れ直してもチェックした宿題・メモ・自分で足した録音は残る
+  - 録音ファイル（iPhoneのボイスメモなど）を自分で足すこともできる（1本50MBまで）
 - **下絵**：図面を敷いて、2点で縮尺を合わせ、なぞって部屋を置く（AIなし）
 - **案の比べっこ**、間取り図の画像書き出し、JSONの保存・読み込み
 
@@ -34,11 +37,13 @@
 
 - 画面：GitHub Pages（`index.html` / `app.js` / `consts.js` / `view3d.js`）。3Dは three.js r128、PDFは PDF.js（どちらもCDN）
 - データ：Supabase「quruquruyuki's Project」
-  - `hb_plans`（案）・`hb_furn`（わが家の家具）… 家族（`hb_members`）なら誰でも読み書きできる
+  - `hb_plans`（案）・`hb_furn`（わが家の家具）・`hb_meetings`（打ち合わせの記録）… 家族（`hb_members`）なら誰でも読み書きできる
+  - 録音：Storage の `house-builder` バケット（非公開・家族だけ）の `meetings/<記録のid>/`
   - ログインしていないときは端末の中（localStorage）だけに保存
 - AI：Edge Function `house-builder`（`supabase/functions/`）
   - Claude：読み取り・反映・提案（`read_model`）、チェック・家具（`review_model`）
   - OpenAI：完成イメージ（`render_model`）
+  - Notion：打ち合わせの取り込み（`notionList`・`notionImport`・`notionAudio`）。議事録アプリと同じ `NOTION_API_KEY` を使う
   - モデルは共通設定 `app_settings` の `house-builder/*` から読む
 - ログイン：ほかの自作アプリと同じアカウント。使えるのは `ALLOWED_EMAIL` と `FAMILY_EMAILS`（家族に使ってもらうアプリ共通、カンマ区切り）・`HB_ALLOWED_EMAILS`（このアプリだけの人）のアカウントだけ
 

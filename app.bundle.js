@@ -1212,6 +1212,7 @@
   var DB = loadDB();
   DB.lib || (DB.lib = {});
   DB.inv || (DB.inv = {});
+  DB.meets || (DB.meets = {});
   DB.owners || (DB.owners = ["\u81EA\u5206", "\u59BB", "\u5171\u6709"]);
   Object.assign(CUSTOM, DB.lib);
   Object.assign(INV, DB.inv);
@@ -4749,6 +4750,7 @@
     setSync("\u540C\u671F\u4E2D\u2026");
     if (!await ensureMember()) return;
     await pullFurn();
+    await pullMeets();
     const { data, error } = await sb.from("hb_plans").select("id,name,data,updated_at,deleted");
     if (error) {
       setSync("\u540C\u671F\u3067\u304D\u307E\u305B\u3093");
@@ -4888,6 +4890,347 @@
     var _a;
     (_a = document.querySelector(".modal")) == null ? void 0 : _a.remove();
   }
+  var MAKER_LIST = ["\u30A6\u30C3\u30C9\u30E9\u30F3\u30C9", "\u30B1\u30FC\u30CA\u30A4\u30F3", "\u30D5\u30A9\u30FC\u30E9\u30A4\u30D5", "\u30E4\u30B6\u30EF\u30E9\u30F3\u30D0\u30FC"];
+  var meetOpen = null;
+  var meetMaker = "";
+  var meetQ = "";
+  var meetEdit = false;
+  var MT = () => DB.meets || (DB.meets = {});
+  function meetTouch(m) {
+    m.updated = Date.now();
+    MT()[m.id] = m;
+    saveDB();
+    pushMeet(m.id);
+  }
+  async function pushMeet(id) {
+    if (!sb || !session || !member) return;
+    const m = MT()[id];
+    const row = m ? { id, user_id: session.user.id, data: m, deleted: false, updated_at: new Date(m.updated || Date.now()).toISOString() } : { id, user_id: session.user.id, data: {}, deleted: true, updated_at: (/* @__PURE__ */ new Date()).toISOString() };
+    const { error } = await sb.from("hb_meetings").upsert(row);
+    if (error) {
+      console.warn(error);
+      setSync("\u6253\u3061\u5408\u308F\u305B\u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F");
+    }
+  }
+  async function pullMeets() {
+    if (!sb || !session || !member) return;
+    const { data, error } = await sb.from("hb_meetings").select("id,data,updated_at,deleted");
+    if (error) return console.warn(error);
+    const remote = /* @__PURE__ */ new Set();
+    for (const r of data || []) {
+      remote.add(r.id);
+      if (r.deleted) {
+        delete MT()[r.id];
+        continue;
+      }
+      const l = MT()[r.id];
+      if (!l || (l.updated || 0) < Date.parse(r.updated_at)) MT()[r.id] = r.data;
+    }
+    for (const id of Object.keys(MT())) if (!remote.has(id)) pushMeet(id);
+    saveDB();
+    if (view === "meet") renderMeets();
+  }
+  var meetText = (m) => [m.title, m.maker, m.counterpart, m.summary, m.memo, ...m.decisions || [], ...(m.todos || []).map((t) => t.task), ...m.money || [], ...m.pros || [], ...m.cons || [], ...(m.qa || []).flatMap((x) => [x.q, x.a]), ...(m.proposal || []).flatMap((g) => [g.heading, ...g.points]), ...(m.extra || []).flatMap((g) => [g.heading, ...g.points])].join("\n");
+  var meetBody = (m) => [m.summary, m.memo, ...m.decisions || [], ...(m.todos || []).map((t) => t.task), ...m.money || [], ...m.pros || [], ...m.cons || [], ...(m.qa || []).flatMap((x) => [x.q, x.a]), ...(m.proposal || []).flatMap((g) => g.points), ...(m.extra || []).flatMap((g) => g.points)].filter(Boolean).join(" / ");
+  var fdate = (d) => {
+    if (!d) return "\u65E5\u4ED8\u306A\u3057";
+    const t = new Date(d.length <= 10 ? d + "T00:00:00+09:00" : d);
+    return isNaN(t) ? d : t.toLocaleDateString("ja-JP", { year: "numeric", month: "numeric", day: "numeric", weekday: "short", timeZone: "Asia/Tokyo" });
+  };
+  function snip(text, q, n = 46) {
+    const i = text.toLowerCase().indexOf(q.toLowerCase());
+    if (i < 0) return "";
+    const a = Math.max(0, i - n), b = Math.min(text.length, i + q.length + n);
+    return `${a > 0 ? "\u2026" : ""}${esc(text.slice(a, i))}<mark>${esc(text.slice(i, i + q.length))}</mark>${esc(text.slice(i + q.length, b))}${b < text.length ? "\u2026" : ""}`;
+  }
+  function renderMeets() {
+    const box = $("#meets");
+    if (!box) return;
+    if (meetOpen && MT()[meetOpen]) return renderMeet(MT()[meetOpen]);
+    meetOpen = null;
+    const all = Object.values(MT()).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.updated || 0) - (a.updated || 0));
+    const q = meetQ.trim();
+    const list = all.filter((m) => (!meetMaker || (meetMaker === "\u305D\u306E\u4ED6" ? !MAKER_LIST.includes(m.maker) : m.maker === meetMaker)) && (!q || (meetText(m) + "\n" + (m.transcript || "")).toLowerCase().includes(q.toLowerCase())));
+    const cnt = (k) => all.filter((m) => k === "\u305D\u306E\u4ED6" ? !MAKER_LIST.includes(m.maker) : m.maker === k).length;
+    const makers = ["", ...MAKER_LIST, ...cnt("\u305D\u306E\u4ED6") ? ["\u305D\u306E\u4ED6"] : []];
+    box.innerHTML = `
+    <h1 class="pg">\u6253\u3061\u5408\u308F\u305B<small>${all.length}</small></h1>
+    <div class="btns" style="margin:0 0 12px"><button class="btn pri" id="mtAdd">\uFF0B \u8A18\u9332\u3092\u8FFD\u52A0</button><button class="btn" id="mtNotion">Notion\u304B\u3089\u53D6\u308A\u8FBC\u3080</button></div>
+    <div class="row" style="margin-bottom:10px"><input type="search" id="mtQ" placeholder="\u3053\u3068\u3070\u3067\u63A2\u3059\uFF08\u4F8B\uFF1A\u7A93\u3001\u5F15\u6E21\u3057\u3001\u65AD\u71B1\uFF09" value="${esc(meetQ)}" style="width:100%;border:0;border-radius:14px;padding:10px 12px;background:#fff"></div>
+    <div class="filt">${makers.map((k) => `<button class="tb ${meetMaker === k ? "on" : ""}" data-mk="${esc(k)}">${k ? `${esc(k)} ${cnt(k)}` : "\u3059\u3079\u3066"}</button>`).join("")}</div>
+    ${list.length ? `<div class="list">${list.map((m) => {
+      const open = (m.todos || []).filter((t) => !t.done).length, au = (m.audio || []).length;
+      const hit = q ? snip(meetBody(m), q) || snip(m.transcript || "", q) || snip(meetText(m), q) : "";
+      return `<button class="li mtli" data-mt="${esc(m.id)}"><span class="lic">${au ? "\u{1F399}" : "\u{1F4DD}"}</span><span style="min-width:0"><small>${fdate(m.date)}${m.maker ? `\u30FB<b class="mk">${esc(m.maker)}</b>` : ""}</small><b>${esc(m.title || "\uFF08\u30BF\u30A4\u30C8\u30EB\u306A\u3057\uFF09")}</b><small class="clamp">${hit || esc((m.summary || "").slice(0, 90))}</small><span>${au ? `<span class="tag">\u9332\u97F3 ${au}</span> ` : ""}${open ? `<span class="tag sell">\u5BBF\u984C ${open}</span>` : ""}</span></span><span class="chev">\u203A</span></button>`;
+    }).join("")}</div>` : `<div class="card"><p class="hint">${all.length ? "\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u307B\u304B\u306E\u3053\u3068\u3070\u3067\u63A2\u3057\u3066\u307F\u3066\u304F\u3060\u3055\u3044\u3002" : "\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u3068\u306E\u6253\u3061\u5408\u308F\u305B\u306E\u9332\u97F3\u3068\u307E\u3068\u3081\u3092\u3001\u3053\u3053\u306B\u6B8B\u305B\u307E\u3059\u3002\u300CNotion\u304B\u3089\u53D6\u308A\u8FBC\u3080\u300D\u3067\u3001\u8B70\u4E8B\u9332\u30A2\u30D7\u30EA\u3067\u9332\u3063\u305F\u6253\u3061\u5408\u308F\u305B\u3092\u307E\u3068\u3081\u3066\u5165\u308C\u3089\u308C\u307E\u3059\u3002"}</p></div>`}
+    <p class="hint" style="margin-top:12px">\u6253\u3061\u5408\u308F\u305B\u306E\u8A18\u9332\u306F\u5BB6\u65CF\u306E\u30A2\u30AB\u30A6\u30F3\u30C8\u3068\u3082\u5171\u6709\u3055\u308C\u307E\u3059\u3002${session ? "" : "\u4F7F\u3046\u306B\u306F\u53F3\u4E0A\u306E\u2699\uFE0E\uFF08\u8A2D\u5B9A\uFF09\u3067\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044\u3002"}</p>`;
+    $("#mtAdd").onclick = () => {
+      if (!session) return toast("\u8A18\u9332\u3092\u6B8B\u3059\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u304C\u5FC5\u8981\u3067\u3059\uFF08\u53F3\u4E0A\u306E\u2699\uFE0E\uFF09", "ng");
+      const m = { id: uid(), date: new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), maker: meetMaker && meetMaker !== "\u305D\u306E\u4ED6" ? meetMaker : "", title: "", summary: "", decisions: [], todos: [], audio: [], updated: Date.now() };
+      MT()[m.id] = m;
+      meetOpen = m.id;
+      meetEdit = true;
+      renderMeets();
+    };
+    $("#mtNotion").onclick = () => notionImportFlow();
+    const qi = $("#mtQ");
+    let qt = null;
+    qi.oninput = () => {
+      clearTimeout(qt);
+      qt = setTimeout(() => {
+        meetQ = qi.value;
+        renderMeets();
+        const n = $("#mtQ");
+        n.focus();
+        n.setSelectionRange(n.value.length, n.value.length);
+      }, 250);
+    };
+    $$("[data-mk]").forEach((b) => b.onclick = () => {
+      meetMaker = b.dataset.mk;
+      renderMeets();
+    });
+    $$("[data-mt]").forEach((b) => b.onclick = () => {
+      meetOpen = b.dataset.mt;
+      meetEdit = false;
+      renderMeets();
+      $("#v-meet .scroll").scrollTop = 0;
+    });
+  }
+  var lines = (s) => String(s || "").split("\n").map((x) => x.replace(/^[・\-•\s]+/, "").trim()).filter(Boolean);
+  function sec(title, inner, open = true) {
+    return `<details class="card mtsec" ${open ? "open" : ""}><summary><h3>${title}</h3></summary>${inner}</details>`;
+  }
+  function renderMeet(m) {
+    const box = $("#meets");
+    const q = meetQ.trim();
+    if (meetEdit) {
+      box.innerHTML = `
+      <div class="btns" style="margin:0 0 10px"><button class="btn" id="mtBack">\u2039 \u3082\u3069\u308B</button></div>
+      <div class="card form">
+        <div class="row2"><div><label>\u65E5\u4ED8</label><input type="date" id="meD" value="${esc((m.date || "").slice(0, 10))}"></div>
+        <div><label>\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC</label><select id="meM">${["", ...MAKER_LIST, ...m.maker && !MAKER_LIST.includes(m.maker) ? [m.maker] : []].map((k) => `<option value="${esc(k)}" ${m.maker === k ? "selected" : ""}>${k ? esc(k) : "\uFF08\u306A\u3057\u30FB\u305D\u306E\u4ED6\uFF09"}</option>`).join("")}</select></div></div>
+        <div class="row"><label>\u30BF\u30A4\u30C8\u30EB</label><input id="meT" value="${esc(m.title || "")}" placeholder="\u4F8B\uFF1A\u30D7\u30E9\u30F3\u306E\u6253\u3061\u5408\u308F\u305B\uFF082\u56DE\u76EE\uFF09"></div>
+        <div class="row"><label>\u307E\u3068\u3081</label><textarea id="meS" rows="5" placeholder="\u6253\u3061\u5408\u308F\u305B\u306E\u8981\u70B9">${esc(m.summary || "")}</textarea></div>
+        <div class="row"><label>\u6C7A\u307E\u3063\u305F\u3053\u3068\uFF081\u884C\u306B1\u3064\uFF09</label><textarea id="meDec" rows="4" placeholder="\u4F8B\uFF1ALDK\u306E\u58C1\u3092\u5317\u306B455mm\u52D5\u304B\u3059\uFF08\u53CE\u7D0D\u3092\u5E83\u3052\u308B\u305F\u3081\uFF09">${esc((m.decisions || []).join("\n"))}</textarea></div>
+        <div class="row"><label>\u5BBF\u984C\u30FB\u78BA\u8A8D\u3059\u308B\u3053\u3068\uFF081\u884C\u306B1\u3064\uFF09</label><textarea id="meTodo" rows="4">${esc((m.todos || []).map((t) => t.task).join("\n"))}</textarea></div>
+        <div class="row"><label>\u30E1\u30E2</label><textarea id="meMemo" rows="3">${esc(m.memo || "")}</textarea></div>
+        <button class="btn pri big" id="meSave">\u4FDD\u5B58</button>
+        ${m.notion_id ? `<p class="hint">Notion\u304B\u3089\u53D6\u308A\u8FBC\u3093\u3060\u8A18\u9332\u3067\u3059\u3002\u3053\u3053\u3067\u76F4\u3057\u3066\u3082\u3001Notion\u306E\u30DA\u30FC\u30B8\u306F\u5909\u308F\u308A\u307E\u305B\u3093\u3002</p>` : ""}
+      </div>`;
+      $("#mtBack").onclick = () => {
+        if (!m.title && !m.summary && !(m.audio || []).length && !m.notion_id && !m.updated2) {
+          delete MT()[m.id];
+          meetOpen = null;
+        }
+        meetEdit = false;
+        renderMeets();
+      };
+      $("#meSave").onclick = () => {
+        const old = new Map((m.todos || []).map((t) => [t.task, t.done]));
+        Object.assign(m, { date: $("#meD").value, maker: $("#meM").value, title: $("#meT").value.trim(), summary: $("#meS").value.trim(), decisions: lines($("#meDec").value), todos: lines($("#meTodo").value).map((task) => ({ task, done: !!old.get(task) })), memo: $("#meMemo").value.trim(), updated2: true });
+        meetEdit = false;
+        meetTouch(m);
+        toast("\u4FDD\u5B58\u3057\u307E\u3057\u305F");
+        renderMeets();
+      };
+      return;
+    }
+    const au = m.audio || [], pend = au.filter((a) => !a.path).length;
+    const hl = (s) => q ? esc(s).split(esc(q)).join(`<mark>${esc(q)}</mark>`) : esc(s);
+    const ulh = (a) => `<ul class="mtul">${a.map((x) => `<li>${hl(x)}</li>`).join("")}</ul>`;
+    const tHits = q && m.transcript ? (() => {
+      const out = [];
+      const low = m.transcript.toLowerCase(), ql = q.toLowerCase();
+      let i = low.indexOf(ql);
+      while (i >= 0 && out.length < 8) {
+        out.push(snip(m.transcript.slice(Math.max(0, i - 60), i + q.length + 60), q, 60));
+        i = low.indexOf(ql, i + q.length + 60);
+      }
+      return out;
+    })() : [];
+    box.innerHTML = `
+    <div class="btns" style="margin:0 0 10px"><button class="btn" id="mtBack">\u2039 \u4E00\u89A7</button><button class="btn" id="mtEdit" style="margin-left:auto">\u76F4\u3059</button></div>
+    <div class="card"><small class="hint">${fdate(m.date)}${m.duration ? `\u30FB\u9332\u97F3 ${esc(m.duration)}` : ""}</small>
+      <h2 style="margin:2px 0 6px;font-size:19px">${esc(m.title || "\uFF08\u30BF\u30A4\u30C8\u30EB\u306A\u3057\uFF09")}</h2>
+      <div>${m.maker ? `<span class="tag placed">${esc(m.maker)}</span> ` : ""}${m.counterpart ? `<span class="hint">${esc(m.counterpart)}</span>` : ""}</div>
+      ${m.summary ? `<p style="margin:10px 0 0;white-space:pre-wrap">${hl(m.summary)}</p>` : ""}
+      ${m.memo ? `<p class="hint" style="white-space:pre-wrap;margin-top:8px">\u30E1\u30E2\uFF1A${hl(m.memo)}</p>` : ""}
+    </div>
+    <div class="card"><h3>\u9332\u97F3${au.length ? `<small class="hint"> ${au.length}\u672C</small>` : ""}</h3>
+      ${au.length ? `<audio id="mtAudio" controls preload="none" style="width:100%"></audio>
+        <div class="mtparts">${au.map((a, k) => `<button class="tb" data-play="${k}" ${a.path ? "" : "disabled"}>${au.length > 1 ? `${k + 1}/${au.length}` : "\u25B6 \u518D\u751F"}</button>`).join("")}</div>
+        ${au.length > 1 ? `<p class="hint">1\u672C\u76EE\u3092\u62BC\u3059\u3068\u3001\u7D42\u308F\u3063\u305F\u3089\u6B21\u306E\u672C\u306B\u7D9A\u3051\u3066\u518D\u751F\u3057\u307E\u3059\u3002</p>` : ""}` : `<p class="hint">\u307E\u3060\u9332\u97F3\u304C\u3042\u308A\u307E\u305B\u3093\u3002</p>`}
+      ${pend ? `<button class="btn pri" id="mtCopy">Notion\u304B\u3089\u9332\u97F3\u3092\u5199\u3059\uFF08\u6B8B\u308A ${pend}\u672C\uFF09</button>` : ""}
+      <label class="btn" style="display:inline-block;margin-top:6px">\uFF0B \u9332\u97F3\u30D5\u30A1\u30A4\u30EB\u3092\u8DB3\u3059<input type="file" id="mtUp" accept="audio/*,.m4a,.mp3,.wav,.aac" multiple class="hidden"></label>
+    </div>
+    ${tHits.length ? sec(`\u6587\u5B57\u8D77\u3053\u3057\u306E\u300C${esc(q)}\u300D`, `<ul class="mtul">${tHits.map((h) => `<li>${h}</li>`).join("")}</ul>`) : ""}
+    ${(m.decisions || []).length ? sec("\u6C7A\u307E\u3063\u305F\u3053\u3068", ulh(m.decisions)) : ""}
+    ${sec(`\u5BBF\u984C\u30FB\u78BA\u8A8D\u3059\u308B\u3053\u3068${(m.todos || []).length ? `<small class="hint"> \u6B8B\u308A ${(m.todos || []).filter((t) => !t.done).length}</small>` : ""}`, (m.todos || []).length ? `<div class="mttodo">${m.todos.map((t, k) => `<label><input type="checkbox" data-td="${k}" ${t.done ? "checked" : ""}><span class="${t.done ? "done" : ""}">${hl(t.task)}</span></label>`).join("")}</div>` : `<p class="hint">\u300C\u76F4\u3059\u300D\u3067\u8DB3\u305B\u307E\u3059\u3002</p>`)}
+    ${(m.money || []).length ? sec("\u91D1\u984D\u30FB\u6761\u4EF6", ulh(m.money)) : ""}
+    ${(m.pros || []).length ? sec("\u826F\u3044\u70B9", ulh(m.pros), false) : ""}
+    ${(m.cons || []).length ? sec("\u6C17\u306B\u306A\u308B\u70B9", ulh(m.cons), false) : ""}
+    ${(m.qa || []).length ? sec("\u8CEA\u7591\u5FDC\u7B54", m.qa.map((x) => `<p style="margin:6px 0"><b>Q. ${hl(x.q)}</b><br>${hl(x.a)}</p>`).join(""), false) : ""}
+    ${(m.proposal || []).length ? sec("\u8AAC\u660E\u3055\u308C\u305F\u5185\u5BB9", m.proposal.map((g) => `${g.heading ? `<h4 style="margin:10px 0 2px">${hl(g.heading)}</h4>` : ""}${ulh(g.points)}`).join(""), false) : ""}
+    ${(m.extra || []).filter((g) => g.points.length).map((g) => sec(esc(g.heading), ulh(g.points), false)).join("")}
+    ${m.transcript ? sec("\u6587\u5B57\u8D77\u3053\u3057\u5168\u6587", `<p style="white-space:pre-wrap;font-size:13px;line-height:1.8">${hl(m.transcript)}</p>`, false) : ""}
+    <div class="btns">${m.notion_url ? `<a class="btn" href="${esc(m.notion_url)}" target="_blank" rel="noopener">Notion\u3067\u958B\u304F</a>` : ""}<button class="btn danger" id="mtDel">\u3053\u306E\u8A18\u9332\u3092\u6D88\u3059</button></div>`;
+    $("#mtBack").onclick = () => {
+      meetOpen = null;
+      renderMeets();
+    };
+    $("#mtEdit").onclick = () => {
+      meetEdit = true;
+      renderMeets();
+    };
+    $$("[data-td]").forEach((c) => c.onchange = () => {
+      m.todos[+c.dataset.td].done = c.checked;
+      meetTouch(m);
+      renderMeet(m);
+    });
+    $("#mtDel").onclick = () => modal("\u3053\u306E\u8A18\u9332\u3092\u6D88\u3057\u307E\u3059\u304B\uFF1F", `<p>\u300C${esc(m.title || "\u3053\u306E\u6253\u3061\u5408\u308F\u305B")}\u300D\u306E\u8A18\u9332${au.some((a) => a.path) ? "\u3068\u9332\u97F3" : ""}\u3092\u6D88\u3057\u307E\u3059\u3002${m.notion_id ? "Notion\u306E\u30DA\u30FC\u30B8\u306F\u6D88\u3048\u307E\u305B\u3093\u3002" : ""}\u5BB6\u65CF\u306E\u7AEF\u672B\u304B\u3089\u3082\u6D88\u3048\u307E\u3059\u3002</p>`, [["no", "\u3084\u3081\u308B", ""], ["del", "\u6D88\u3059", "danger"]], async (a) => {
+      if (a !== "del") return;
+      const paths = au.map((x) => x.path).filter(Boolean);
+      if (paths.length && sb && session) await sb.storage.from("house-builder").remove(paths).catch(() => {
+      });
+      delete MT()[m.id];
+      saveDB();
+      pushMeet(m.id);
+      meetOpen = null;
+      renderMeets();
+      toast("\u6D88\u3057\u307E\u3057\u305F");
+    });
+    const player = $("#mtAudio");
+    let curK = -1;
+    const play = async (k) => {
+      const a = au[k];
+      if (!(a == null ? void 0 : a.path) || !sb) return;
+      const { data, error } = await sb.storage.from("house-builder").createSignedUrl(a.path, 3600);
+      if (error) return toast("\u9332\u97F3\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + error.message, "ng");
+      curK = k;
+      player.src = data.signedUrl;
+      player.play().catch(() => {
+      });
+      $$("[data-play]").forEach((b) => b.classList.toggle("on", +b.dataset.play === k));
+    };
+    if (player) player.onended = () => {
+      const n = au.findIndex((a, k) => k > curK && a.path);
+      if (n >= 0) play(n);
+    };
+    $$("[data-play]").forEach((b) => b.onclick = () => play(+b.dataset.play));
+    const cp = $("#mtCopy");
+    if (cp) cp.onclick = () => copyAudio(m);
+    $("#mtUp").onchange = async (e) => {
+      const files = [...e.target.files];
+      if (!files.length) return;
+      if (!sb || !session) return toast("\u9332\u97F3\u3092\u8DB3\u3059\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u304C\u5FC5\u8981\u3067\u3059", "ng");
+      if (!await ensureMember()) return;
+      busy("\u9332\u97F3\u3092\u4FDD\u5B58\u3057\u3066\u3044\u307E\u3059\u2026");
+      try {
+        for (let k = 0; k < files.length; k++) {
+          const f = files[k];
+          busyMsg(`\u9332\u97F3\u3092\u4FDD\u5B58\u3057\u3066\u3044\u307E\u3059\u2026\uFF08${k + 1}/${files.length}\uFF09`);
+          if (f.size > 50 * 1024 * 1024) {
+            toast(`${f.name} \u306F50MB\u3092\u8D85\u3048\u308B\u306E\u3067\u5165\u308C\u3089\u308C\u307E\u305B\u3093\u3067\u3057\u305F`, "ng");
+            continue;
+          }
+          const ext = (f.name.split(".").pop() || "m4a").toLowerCase().replace(/[^a-z0-9]/g, "") || "m4a";
+          const path = `meetings/${m.id}/u${Date.now().toString(36)}${k}.${ext}`;
+          const { error } = await sb.storage.from("house-builder").upload(path, f, { contentType: f.type || "audio/mp4", upsert: false });
+          if (error) throw error;
+          (m.audio || (m.audio = [])).push({ name: f.name, path, size: f.size, user: true });
+          meetTouch(m);
+        }
+        unbusy();
+        toast("\u9332\u97F3\u3092\u8DB3\u3057\u307E\u3057\u305F");
+        renderMeet(m);
+      } catch (err) {
+        unbusy();
+        toast("\u9332\u97F3\u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + (err.message || err), "ng");
+        renderMeet(m);
+      }
+    };
+  }
+  async function notionImportFlow() {
+    if (!session) return toast("\u53D6\u308A\u8FBC\u3080\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u304C\u5FC5\u8981\u3067\u3059\uFF08\u53F3\u4E0A\u306E\u2699\uFE0E\uFF09", "ng");
+    if (!await ensureMember()) return;
+    busy("Notion\u306E\u8B70\u4E8B\u9332\u3092\u63A2\u3057\u3066\u3044\u307E\u3059\u2026");
+    let pages = [];
+    try {
+      pages = (await callAI({ action: "notionList" })).pages || [];
+      unbusy();
+    } catch (e) {
+      unbusy();
+      return toast("Notion\u3092\u8AAD\u3081\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + e.message, "ng");
+    }
+    const have = new Map(Object.values(MT()).filter((m2) => m2.notion_id).map((m2) => [m2.notion_id, m2]));
+    const fresh = pages.filter((p) => !have.has(p.id));
+    const m = modal(
+      "Notion\u304B\u3089\u53D6\u308A\u8FBC\u3080",
+      `
+    <p class="hint">\u8B70\u4E8B\u9332\u30A2\u30D7\u30EA\u306ENotion\u30C7\u30FC\u30BF\u30D9\u30FC\u30B9\u304B\u3089\u3001\u5BB6\u3065\u304F\u308A\u306E\u6253\u3061\u5408\u308F\u305B\uFF08\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u540D\u3084\u300C\u898B\u7A4D\u300D\u300C\u9593\u53D6\u308A\u300D\u306A\u3069\u304C\u30BF\u30A4\u30C8\u30EB\u306B\u3042\u308B\u3082\u306E\uFF09\u3060\u3051\u3092\u51FA\u3057\u3066\u3044\u307E\u3059\u3002\u4ED5\u4E8B\u306E\u8B70\u4E8B\u9332\u306F\u51FA\u3057\u307E\u305B\u3093\u3002</p>
+    ${pages.length ? `<div class="mtpick">${pages.map((p) => `<label><input type="checkbox" data-pg="${esc(p.id)}" ${have.has(p.id) ? "" : "checked"}><span><small>${fdate(p.date)}${p.maker ? `\u30FB${esc(p.maker)}` : ""}\u30FB\u9332\u97F3 ${p.audio}\u672C${have.has(p.id) ? "\u30FB<b>\u53D6\u308A\u8FBC\u307F\u6E08\u307F\uFF08\u9078\u3076\u3068\u5165\u308C\u76F4\u3057\u307E\u3059\uFF09</b>" : ""}</small><b>${esc(p.title)}</b></span></label>`).join("")}</div>` : `<p>\u5BB6\u3065\u304F\u308A\u306E\u6253\u3061\u5408\u308F\u305B\u306F\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F\u3002</p>`}
+    <div class="form" style="margin-top:10px"><label>\u4E00\u89A7\u306B\u306A\u3044\u30DA\u30FC\u30B8\u306F\u3001Notion\u306E\u30DA\u30FC\u30B8\u306EURL\u3092\u8CBC\u3063\u3066\u53D6\u308A\u8FBC\u3081\u307E\u3059</label><input id="pgUrl" placeholder="https://www.notion.so/\u2026"></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="pgAudio" checked>\u9332\u97F3\u3082\u4E00\u7DD2\u306B\u5199\u3059\uFF081\u672C\u305A\u3064\u5199\u3059\u306E\u3067\u5C11\u3057\u6642\u9593\u304C\u304B\u304B\u308A\u307E\u3059\uFF09</label>`,
+      [["no", "\u3084\u3081\u308B", ""], ["go", `\u53D6\u308A\u8FBC\u3080`, "pri"]],
+      async (a) => {
+        if (a !== "go") return;
+        const ids = [.../* @__PURE__ */ new Set([...$$("[data-pg]", m).filter((c) => c.checked).map((c) => c.dataset.pg), ...($("#pgUrl", m).value.match(/[0-9a-f]{32}/i) || [])[0] ? [$("#pgUrl", m).value.match(/[0-9a-f]{32}/i)[0].toLowerCase()] : []])];
+        const withAudio = $("#pgAudio", m).checked;
+        if (!ids.length) return toast("\u53D6\u308A\u8FBC\u3080\u30DA\u30FC\u30B8\u3092\u9078\u3093\u3067\u304F\u3060\u3055\u3044", "ng");
+        busy("\u53D6\u308A\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026");
+        let ok = 0;
+        const done = [];
+        try {
+          for (let k = 0; k < ids.length; k++) {
+            busyMsg(`\u672C\u6587\u3092\u8AAD\u3093\u3067\u3044\u307E\u3059\u2026\uFF08${k + 1}/${ids.length}\uFF09`);
+            const { meeting: x } = await callAI({ action: "notionImport", page: ids[k] });
+            const old = have.get(x.notion_id);
+            const id = (old == null ? void 0 : old.id) || "n_" + x.notion_id;
+            const keepDone = new Map(((old == null ? void 0 : old.todos) || []).map((t) => [t.task, t.done]));
+            const audio = x.audio.map((a2) => {
+              const o = ((old == null ? void 0 : old.audio) || []).find((b) => !b.user && b.i === a2.i && b.path);
+              return o ? { ...a2, path: o.path, size: o.size } : a2;
+            });
+            const userAudio = ((old == null ? void 0 : old.audio) || []).filter((b) => b.user);
+            const mt = { ...old || {}, ...x, id, maker: (old == null ? void 0 : old.updated2) ? old.maker : x.maker, todos: x.todos.map((t) => ({ ...t, done: keepDone.has(t.task) ? keepDone.get(t.task) : t.done })), audio: [...audio, ...userAudio], memo: (old == null ? void 0 : old.memo) || "" };
+            meetTouch(mt);
+            done.push(mt);
+            ok++;
+          }
+          unbusy();
+          if (withAudio) for (const mt of done) await copyAudio(mt, true);
+          toast(`${ok}\u4EF6\u306E\u6253\u3061\u5408\u308F\u305B\u3092\u53D6\u308A\u8FBC\u307F\u307E\u3057\u305F`);
+          renderMeets();
+        } catch (e) {
+          unbusy();
+          toast(`${ok}\u4EF6\u307E\u3067\u53D6\u308A\u8FBC\u307F\u307E\u3057\u305F\u3002\u7D9A\u304D\u306F\u6B62\u307E\u308A\u307E\u3057\u305F\uFF1A${e.message}`, "ng");
+          renderMeets();
+        }
+      }
+    );
+    if (!fresh.length && pages.length) $(".mb", m).insertAdjacentHTML("afterbegin", `<p class="hint"><b>\u65B0\u3057\u3044\u6253\u3061\u5408\u308F\u305B\u306F\u3042\u308A\u307E\u305B\u3093\u3002</b></p>`);
+  }
+  async function copyAudio(m, quiet = false) {
+    const todo = (m.audio || []).filter((a) => !a.path && !a.user && a.i != null);
+    if (!todo.length || !m.notion_id) return;
+    busy(`\u9332\u97F3\u3092\u5199\u3057\u3066\u3044\u307E\u3059\u2026\uFF08${m.title.slice(0, 16)}\uFF09`);
+    let n = 0;
+    try {
+      for (const a of todo) {
+        busyMsg(`\u9332\u97F3\u3092\u5199\u3057\u3066\u3044\u307E\u3059\u2026 ${++n}/${todo.length}\uFF08${m.title.slice(0, 16)}\uFF09`);
+        const r = await callAI({ action: "notionAudio", page: m.notion_id, meeting: m.id, index: a.i });
+        a.path = r.path;
+        a.size = r.size;
+        meetTouch(m);
+      }
+      unbusy();
+      if (!quiet) toast("\u9332\u97F3\u3092\u5199\u3057\u307E\u3057\u305F");
+    } catch (e) {
+      unbusy();
+      toast(`\u9332\u97F3\u306F ${n - 1}/${todo.length} \u672C\u307E\u3067\u5199\u3057\u307E\u3057\u305F\u3002\u300CNotion\u304B\u3089\u9332\u97F3\u3092\u5199\u3059\u300D\u3067\u7D9A\u304D\u304C\u3067\u304D\u307E\u3059\uFF1A${e.message}`, "ng");
+    }
+    if (view === "meet") renderMeets();
+  }
   var lastMode = "plan";
   var lastCheck = "num";
   function setView(v) {
@@ -4925,6 +5268,7 @@
     if (v === "set") renderSettings();
     if (v === "items") renderItems();
     if (v === "land") renderLand();
+    if (v === "meet") renderMeets();
   }
   $$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v === "check" ? lastCheck : b.dataset.v));
   $$(".subseg [data-sub]").forEach((b) => b.onclick = () => setView(b.dataset.sub));

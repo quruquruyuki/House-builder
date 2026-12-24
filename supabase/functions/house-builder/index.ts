@@ -7,6 +7,9 @@
 // ・furniture：家具の写真から、3Dで置ける家具（大きさ・形・色）をつくる
 // ・render ：3D画面の画像を、リアルな完成イメージ（パース）に描き直す（OpenAI）
 // ・join   ：家族の一員として登録する（案を家族で共有するため）
+// ・notionList ：議事録アプリのNotionデータベースから、家づくりの打ち合わせだけを一覧にする（仕事など家づくり以外の議事録は返さない）
+// ・notionImport：その1件の本文（要約・金額・良い点・気になる点・質疑応答・確認すること・文字起こし）を読んで、打ち合わせの記録の形で返す
+// ・notionAudio ：そのページの録音（「音声」の1ファイル）を Storage「house-builder」に写す
 // 画像は読み取りにだけ使い、保存しない
 //
 // 使う Secrets:
@@ -15,6 +18,8 @@
 //   ALLOWED_EMAIL     … 本人のログイン用メールアドレス（共用・設定済み）
 //   FAMILY_EMAILS     … 家族のログイン用メールアドレス（家族に使ってもらうアプリ共通・カンマ区切り・本人がダッシュボードで設定）
 //   HB_ALLOWED_EMAILS … このアプリだけ使える人（任意・カンマ区切り）
+//   NOTION_API_KEY    … 打ち合わせの取り込み（議事録アプリと共用・設定済み）
+//   MINUTES_DATA_SOURCE_ID … 議事録アプリのデータベース（任意。なければ議事録アプリと同じ既定値）
 // モデルは共通設定（app_settings: house-builder/read_model, review_model, render_model）から読む
 
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -567,11 +572,171 @@ async function render(body: any) {
   throw new HttpError(502, `画像を作れませんでした ${last}`);
 }
 
+// ── 打ち合わせの記録（Notionの議事録から取り込む）──
+const NOTION_KEY = () => env("NOTION_API_KEY", "NOTION_TOKEN");
+const MINUTES_DS = () => env("MINUTES_DATA_SOURCE_ID") || "41a85790-2406-818c-9fb4-000b58841972";
+// deno-lint-ignore no-explicit-any
+async function notion(path: string, method = "GET", body?: unknown): Promise<any> {
+  if (!NOTION_KEY()) throw new HttpError(500, "NOTION_API_KEY が設定されていません");
+  const r = await fetch(`https://api.notion.com/v1/${path}`, {
+    method, headers: { Authorization: `Bearer ${NOTION_KEY()}`, "Notion-Version": "2025-09-03", "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new HttpError(r.status === 404 ? 404 : 502, `Notion: ${d.message ?? r.status}`);
+  return d;
+}
+// deno-lint-ignore no-explicit-any
+const plain = (rt: any[] = []) => rt.map((t) => t.plain_text ?? "").join("");
+// 家づくりの打ち合わせかどうか（タイトルで見分ける。仕事の議事録は家族に見せない）
+const HOUSE_WORDS = /ウッドランド|ケーナイン|フォーライフ|ヤザワ|矢澤|矢沢|住宅|間取り|見積|ハウス|工務店|注文住宅|土地|賃貸併用|家づくり|新居|新築|外構|ショールーム|地盤|着工|引渡|引き渡|請負|重要事項|設計|施工|仕様|オプション|坪|断熱|キッチン|ローン/;
+const NOT_HOUSE = /先生|病院|医院|クリニック|薬局|漢方|処方|外科|内科|医師|ドクター|MR|面談|セミナー|講演|勉強会|製品|副作用/;
+const isHouse = (title: string) => HOUSE_WORDS.test(title) && !NOT_HOUSE.test(title);
+const MAKERS: [RegExp, string][] = [[/ウッドランド/, "ウッドランド"], [/ケーナイン/, "ケーナイン"], [/フォーライフ/, "フォーライフ"], [/ヤザワ|矢澤|矢沢/, "ヤザワランバー"]];
+const makerOf = (s: string) => MAKERS.find(([re]) => re.test(s))?.[1] ?? "";
+const pageIdOf = (s: string) => {
+  const m = String(s ?? "").replace(/-/g, "").match(/([0-9a-f]{32})(?![0-9a-f])/i);
+  if (!m) throw new HttpError(400, "Notionのページが見つかりません");
+  return m[1].toLowerCase();
+};
+// deno-lint-ignore no-explicit-any
+function pageMeta(p: any) {
+  const props = p.properties ?? {};
+  // deno-lint-ignore no-explicit-any
+  const vals = Object.values(props) as any[];
+  const title = plain(vals.find((v) => v.type === "title")?.title);
+  const date = (props["日付"]?.date?.start ?? vals.find((v) => v.type === "date")?.date?.start ?? p.created_time ?? "").toString();
+  const files = (props["音声"]?.type === "files" ? props["音声"] : vals.find((v) => v.type === "files"))?.files ?? [];
+  return { title, date, files };
+}
+
+async function notionList() {
+  // deno-lint-ignore no-explicit-any
+  const out: any[] = [];
+  let cursor: string | undefined;
+  let n = 0;
+  do {
+    const r = await notion(`data_sources/${MINUTES_DS()}/query`, "POST", { page_size: 100, sorts: [{ timestamp: "created_time", direction: "descending" }], ...(cursor ? { start_cursor: cursor } : {}) });
+    for (const p of r.results ?? []) {
+      if (p.archived || p.in_trash) continue;
+      const m = pageMeta(p);
+      if (!isHouse(m.title)) continue;
+      out.push({ id: p.id.replace(/-/g, ""), title: m.title, date: m.date, maker: makerOf(m.title), audio: m.files.length, url: p.url });
+    }
+    cursor = r.has_more ? r.next_cursor : undefined;
+  } while (cursor && ++n < 10);
+  return { pages: out };
+}
+
+// deno-lint-ignore no-explicit-any
+async function children(id: string): Promise<any[]> {
+  // deno-lint-ignore no-explicit-any
+  const all: any[] = [];
+  let cursor = "";
+  do {
+    const r = await notion(`blocks/${id}/children?page_size=100${cursor ? `&start_cursor=${cursor}` : ""}`);
+    all.push(...(r.results ?? []));
+    cursor = r.has_more ? r.next_cursor : "";
+  } while (cursor);
+  return all;
+}
+
+// 議事録アプリが書いた本文を、見出しごとに分けて読む
+// deno-lint-ignore no-explicit-any
+function parseBlocks(blocks: any[]) {
+  // deno-lint-ignore no-explicit-any
+  const out: any = { meta: "", summary: "", proposal: [], money: [], pros: [], cons: [], qa: [], todos: [], decisions: [], extra: [], transcript: "" };
+  let sec = "", group: { heading: string; points: string[] } | null = null;
+  const KEYS: Record<string, string> = { "要約": "summary", "提案・説明の内容": "proposal", "議題と要点": "proposal", "話した内容": "proposal", "要点": "proposal", "金額・条件": "money", "良い点": "pros", "気になる点": "cons", "質疑応答": "qa", "確認・検討すること": "todos", "ToDo": "todos", "やること・確認すること": "todos", "決定事項": "decisions", "文字起こし全文": "transcript" };
+  const tr: string[] = [], sum: string[] = [];
+  for (const b of blocks) {
+    const t = b.type, v = b[t] ?? {};
+    const text = plain(v.rich_text).trim();
+    if (t === "heading_1" || t === "heading_2") {
+      sec = KEYS[text] ?? `x:${text}`; group = null;
+      if (sec.startsWith("x:") && text !== "音声") { group = { heading: text, points: [] }; out.extra.push(group); }
+      continue;
+    }
+    if (!sec) { if (t === "paragraph" && text && !out.meta) out.meta = text; continue; }
+    if (!text && t !== "to_do") continue;
+    if (sec === "summary") { if (text) sum.push(text); continue; }
+    if (sec === "transcript") { tr.push(plain(v.rich_text)); continue; }
+    if (sec === "proposal") {
+      if (t === "heading_3") { group = { heading: text, points: [] }; out.proposal.push(group); }
+      else { if (!group) { group = { heading: "", points: [] }; out.proposal.push(group); } group.points.push(text); }
+      continue;
+    }
+    if (sec === "qa") {
+      if (/^Q[.．:：]\s*/.test(text) || t === "bulleted_list_item") out.qa.push({ q: text.replace(/^Q[.．:：]\s*/, ""), a: "" });
+      else if (out.qa.length) { const last = out.qa[out.qa.length - 1]; last.a = (last.a ? last.a + "\n" : "") + text.replace(/^A[.．:：]\s*/, ""); }
+      continue;
+    }
+    if (sec === "todos") { if (text) out.todos.push({ task: text, done: !!v.checked }); continue; }
+    if (sec === "money" || sec === "pros" || sec === "cons" || sec === "decisions") { out[sec].push(text); continue; }
+    if (group) { if (t === "heading_3") group.points.push(`【${text}】`); else group.points.push(text); }
+  }
+  out.summary = sum.join("\n");
+  out.transcript = tr.join("");
+  return out;
+}
+
+async function notionImport(body: { page?: string }) {
+  const id = pageIdOf(body.page ?? "");
+  const p = await notion(`pages/${id}`);
+  const parent = String(p.parent?.data_source_id ?? "").replace(/-/g, "");
+  if (parent !== MINUTES_DS().replace(/-/g, "")) throw new HttpError(400, "議事録アプリのページだけ取り込めます");
+  const m = pageMeta(p);
+  if (NOT_HOUSE.test(m.title)) throw new HttpError(400, "家づくり以外の議事録は取り込めません");
+  const x = parseBlocks(await children(id));
+  const who = (x.meta.match(/相手[:：]\s*([^　]+?)(?=\s{2,}|　|録音時間|$)/)?.[1] ?? "").trim();
+  const dur = x.meta.match(/録音時間[:：]\s*([0-9:]+)/)?.[1] ?? "";
+  return {
+    meeting: {
+      notion_id: id, notion_url: p.url, title: m.title, date: m.date.slice(0, 10), time: m.date.length > 10 ? m.date : "",
+      maker: makerOf(`${m.title} ${who}`), counterpart: who, duration: dur,
+      summary: x.summary, proposal: x.proposal, money: x.money, pros: x.pros, cons: x.cons, qa: x.qa, todos: x.todos, decisions: x.decisions, extra: x.extra,
+      transcript: x.transcript,
+      // deno-lint-ignore no-explicit-any
+      audio: m.files.map((f: any, i: number) => ({ i, name: f.name || `録音${i + 1}`, path: "" })),
+    },
+  };
+}
+
+// 録音を1ファイルずつ Storage に写す（Notionのファイルの住所は1時間で切れるので、毎回ページを読み直す）
+async function notionAudio(body: { page?: string; meeting?: string; index?: number }) {
+  const id = pageIdOf(body.page ?? "");
+  const mid = String(body.meeting ?? "").replace(/[^A-Za-z0-9_-]/g, "");
+  if (!mid) throw new HttpError(400, "打ち合わせが指定されていません");
+  const p = await notion(`pages/${id}`);
+  if (String(p.parent?.data_source_id ?? "").replace(/-/g, "") !== MINUTES_DS().replace(/-/g, "")) throw new HttpError(400, "議事録アプリのページだけ取り込めます");
+  const m = pageMeta(p);
+  const i = Number(body.index ?? 0);
+  const f = m.files[i];
+  if (!f) throw new HttpError(404, "その録音はNotionにありません");
+  const url = f.file?.url ?? f.external?.url;
+  if (!url) throw new HttpError(404, "録音の住所が読めません");
+  const r = await fetch(url);
+  if (!r.ok) throw new HttpError(502, `録音を読み込めませんでした（${r.status}）`);
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  const name = String(f.name || `録音${i + 1}.m4a`);
+  const ext = (name.split(".").pop() || "m4a").toLowerCase().replace(/[^a-z0-9]/g, "") || "m4a";
+  const type = ext === "mp3" ? "audio/mpeg" : ext === "wav" ? "audio/wav" : ext === "webm" ? "audio/webm" : "audio/mp4";
+  const path = `meetings/${mid}/${String(i + 1).padStart(2, "0")}.${ext}`;
+  const { error } = await admin.storage.from("house-builder").upload(path, bytes, { contentType: type, upsert: true });
+  if (error) throw new HttpError(500, `録音を保存できませんでした：${error.message}`);
+  return { i, name, path, size: bytes.length, type };
+}
+
 // ── 家族として登録 ──
 async function join(uid: string) {
   const { error } = await admin.from("hb_members").upsert({ user_id: uid });
   if (error) throw new HttpError(500, error.message);
   return { ok: true };
+}
+
+async function mustMember(uid: string) {
+  const { data } = await admin.from("hb_members").select("user_id").eq("user_id", uid).maybeSingle();
+  if (!data) throw new HttpError(403, "家族の登録がまだです。アプリを開き直してください");
 }
 
 Deno.serve(async (req) => {
@@ -591,6 +756,9 @@ Deno.serve(async (req) => {
       case "apply": return json(await apply(body));
       case "review": return json(await review(body));
       case "land": return json(await land(body));
+      case "notionList": await mustMember(uid); return json(await notionList());
+      case "notionImport": await mustMember(uid); return json(await notionImport(body));
+      case "notionAudio": await mustMember(uid); return json(await notionAudio(body));
       default: return json({ error: "unknown action" }, 400);
     }
   } catch (e) {
