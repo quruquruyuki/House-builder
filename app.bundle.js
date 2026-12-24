@@ -2374,6 +2374,736 @@ ${lines2.join("\n")}
     return { render, pull };
   }
 
+  // paint.js
+  function initPaint(X) {
+    const { $: $2, $$: $$2, esc: esc2, toast: toast2, busy: busy2, busyMsg: busyMsg2, unbusy: unbusy2, modal: modal2, ensureMember: ensureMember2, uid: uid2, saveDB: saveDB2 } = X;
+    const STORE_MAX = 2400, STORE_Q = 0.92, THUMB_MAX = 520;
+    const DB2 = X.DB;
+    DB2.paint || (DB2.paint = {});
+    const PT2 = () => DB2.paint;
+    const urls = {};
+    let open = null, mode = "cmp", pos = 50, polling = false;
+    let price = { in: 5, out: 30, usdJpy: 160, model: "", known: false };
+    const draft = { src: null, srcW: 0, srcH: 0, preview: "", parts: {}, note: "", quality: "high" };
+    const PARTS = [
+      { k: "floor", name: "\u5E8A", opts: [
+        ["\u30A6\u30A9\u30FC\u30EB\u30CA\u30C3\u30C8", "dark walnut wood plank flooring with rich brown grain", "#5b3a29"],
+        ["\u30AA\u30FC\u30AF\uFF08\u30CA\u30C1\u30E5\u30E9\u30EB\uFF09", "natural light oak wood plank flooring", "#c19a6b"],
+        ["\u30DB\u30EF\u30A4\u30C8\u30AA\u30FC\u30AF", "pale whitewashed white oak plank flooring", "#ddd0bb"],
+        ["\u30E1\u30FC\u30D7\u30EB", "light maple wood flooring, smooth and bright", "#e3c99b"],
+        ["\u30C1\u30A7\u30EA\u30FC", "cherry wood flooring with warm reddish tone", "#9c5a3c"],
+        ["\u30C1\u30FC\u30AF", "teak wood flooring with golden brown tone", "#a0703f"],
+        ["\u30D8\u30EA\u30F3\u30DC\u30FC\u30F3\uFF08\u30AA\u30FC\u30AF\uFF09", "oak herringbone parquet flooring", "#b88d5e"],
+        ["\u30B0\u30EC\u30FC\u306E\u6728\u76EE", "grey-toned ash wood plank flooring", "#a39e97"],
+        ["\u77F3\u76EE\u30BF\u30A4\u30EB\uFF08\u660E\u308B\u3044\u30B0\u30EC\u30FC\uFF09", "large-format light grey stone-look porcelain tiles", "#c9c7c2"],
+        ["\u77F3\u76EE\u30BF\u30A4\u30EB\uFF08\u30D9\u30FC\u30B8\u30E5\uFF09", "large-format warm beige travertine-look tiles", "#d8c8ad"],
+        ["\u30E2\u30EB\u30BF\u30EB\u98A8", "seamless smooth grey mortar / microcement floor", "#9e9e9a"],
+        ["\u30C6\u30E9\u30B3\u30C3\u30BF\u30BF\u30A4\u30EB", "terracotta tiles", "#b5653e"],
+        ["\u7573", "Japanese tatami mats", "#c8c08a"],
+        ["\u30AB\u30FC\u30DA\u30C3\u30C8\uFF08\u30B0\u30EC\u30FC\uFF09", "wall-to-wall grey carpet", "#8f8f92"]
+      ] },
+      { k: "wall", name: "\u58C1", opts: [
+        ["\u767D\uFF08\u30AF\u30ED\u30B9\uFF09", "plain bright white wallpaper", "#f7f7f4"],
+        ["\u30AA\u30D5\u30DB\u30EF\u30A4\u30C8", "warm off-white wallpaper", "#efebe2"],
+        ["\u8584\u3044\u30B0\u30EC\u30FC", "light grey wallpaper", "#d6d6d3"],
+        ["\u30B0\u30EC\u30FC\u30B8\u30E5", "greige (grey-beige) wallpaper", "#c9c0b4"],
+        ["\u30D9\u30FC\u30B8\u30E5", "soft beige wallpaper", "#e2d5bf"],
+        ["\u304F\u3059\u307F\u30B0\u30EA\u30FC\u30F3", "muted sage green painted walls", "#a7b29b"],
+        ["\u304F\u3059\u307F\u30D6\u30EB\u30FC", "muted dusty blue-grey painted walls", "#9fadb8"],
+        ["\u30C1\u30E3\u30B3\u30FC\u30EB\u30B0\u30EC\u30FC", "dark charcoal grey painted walls", "#4a4b4d"],
+        ["\u73EA\u85FB\u571F\uFF08\u5857\u308A\u58C1\uFF09", "hand-troweled diatomaceous earth plaster walls, off-white with subtle texture", "#ece5d6"],
+        ["\u6728\u306E\u677F\u5F35\u308A", "natural wood panel cladding walls", "#b98d5f"],
+        ["\u30B3\u30F3\u30AF\u30EA\u30FC\u30C8\u6253\u3061\u3063\u3071\u306A\u3057\u98A8", "exposed concrete-look walls", "#a6a5a1"],
+        ["\u767D\u3044\u30BF\u30A4\u30EB", "white rectangular ceramic tiles", "#f2f2ee"],
+        ["\u30EC\u30F3\u30AC", "brick walls", "#9b5440"]
+      ] },
+      { k: "accent", name: "\u30A2\u30AF\u30BB\u30F3\u30C8\u58C1\uFF08\u6B63\u9762\u306E1\u9762\uFF09", opts: [
+        ["\u30C1\u30E3\u30B3\u30FC\u30EB\u30B0\u30EC\u30FC", "dark charcoal grey paint", "#4a4b4d"],
+        ["\u30CD\u30A4\u30D3\u30FC", "deep navy blue paint", "#2d3a52"],
+        ["\u304F\u3059\u307F\u30B0\u30EA\u30FC\u30F3", "muted sage green paint", "#a7b29b"],
+        ["\u30C6\u30E9\u30B3\u30C3\u30BF", "terracotta orange-brown paint", "#b5653e"],
+        ["\u30B0\u30EC\u30FC\u30B8\u30E5", "greige paint", "#c9c0b4"],
+        ["\u6728\u306E\u677F\u5F35\u308A", "natural wood slat panels", "#b98d5f"],
+        ["\u77F3\u30FB\u30BF\u30A4\u30EB", "stone-look feature tiles", "#bcb7ae"],
+        ["\u30B3\u30F3\u30AF\u30EA\u30FC\u30C8\u98A8", "exposed concrete-look finish", "#a6a5a1"],
+        ["\u67C4\u306E\u30AF\u30ED\u30B9", "subtle patterned designer wallpaper", "#d9cfbf"]
+      ] },
+      { k: "ceiling", name: "\u5929\u4E95", opts: [
+        ["\u767D", "plain white ceiling", "#f7f7f4"],
+        ["\u6728\u306E\u677F\u5F35\u308A", "natural wood plank ceiling", "#c29b6c"],
+        ["\u6FC3\u3044\u6728\u76EE", "dark walnut wood ceiling", "#5b3a29"],
+        ["\u30B0\u30EC\u30FC", "light grey ceiling", "#cfcfcc"],
+        ["\u9ED2\u30FB\u30C0\u30FC\u30AF", "matte black ceiling", "#2a2a2b"]
+      ] },
+      { k: "doors", name: "\u5EFA\u5177\u30FB\u67A0\uFF08\u30C9\u30A2\u30FB\u7A93\u67A0\u30FB\u5DFE\u6728\uFF09", opts: [
+        ["\u767D", "white doors, frames and trim", "#f4f4f1"],
+        ["\u30A6\u30A9\u30FC\u30EB\u30CA\u30C3\u30C8", "walnut wood doors, frames and trim", "#5b3a29"],
+        ["\u30AA\u30FC\u30AF", "light oak wood doors, frames and trim", "#c19a6b"],
+        ["\u30B0\u30EC\u30FC", "light grey doors, frames and trim", "#bdbdbb"],
+        ["\u9ED2", "matte black doors, frames and trim", "#2a2a2b"],
+        ["\u5E8A\u3068\u540C\u3058\u6728\u76EE", "wood doors, frames and trim matching the floor", "#b08860"]
+      ] },
+      { k: "cabinet", name: "\u30AD\u30C3\u30C1\u30F3\u30FB\u53CE\u7D0D\u306E\u6249", opts: [
+        ["\u767D", "white flat cabinet doors", "#f4f4f1"],
+        ["\u30AA\u30FC\u30AF", "light oak wood cabinet doors", "#c19a6b"],
+        ["\u30A6\u30A9\u30FC\u30EB\u30CA\u30C3\u30C8", "walnut wood cabinet doors", "#5b3a29"],
+        ["\u30B0\u30EC\u30FC", "matte grey cabinet doors", "#9d9d9b"],
+        ["\u30CD\u30A4\u30D3\u30FC", "matte navy cabinet doors", "#2d3a52"],
+        ["\u304F\u3059\u307F\u30B0\u30EA\u30FC\u30F3", "matte sage green cabinet doors", "#a7b29b"],
+        ["\u9ED2", "matte black cabinet doors", "#2a2a2b"]
+      ] },
+      { k: "counter", name: "\u30AD\u30C3\u30C1\u30F3\u306E\u5929\u677F", opts: [
+        ["\u767D\u3044\u4EBA\u5DE5\u5927\u7406\u77F3", "white solid-surface countertop", "#f2f1ec"],
+        ["\u30B9\u30C6\u30F3\u30EC\u30B9", "brushed stainless steel countertop", "#b8bbbd"],
+        ["\u30B0\u30EC\u30FC\u306E\u30BB\u30E9\u30DF\u30C3\u30AF", "grey ceramic countertop", "#8f8e8a"],
+        ["\u9ED2\u306E\u77F3", "black stone countertop", "#2d2d2e"],
+        ["\u6728", "oak butcher block wood countertop", "#c19a6b"]
+      ] },
+      { k: "stairs", name: "\u968E\u6BB5", opts: [
+        ["\u30A6\u30A9\u30FC\u30EB\u30CA\u30C3\u30C8", "walnut wood stair treads", "#5b3a29"],
+        ["\u30AA\u30FC\u30AF", "light oak wood stair treads", "#c19a6b"],
+        ["\u767D", "white painted stairs", "#f4f4f1"],
+        ["\u9ED2\u3044\u9244\u306E\u624B\u3059\u308A", "slim black steel handrail, stair treads unchanged", "#2a2a2b"]
+      ] }
+    ];
+    const PART = Object.fromEntries(PARTS.map((p) => [p.k, p]));
+    async function callAI2(body) {
+      const sb2 = X.sb();
+      if (!sb2) throw new Error("\u901A\u4FE1\u306E\u6E96\u5099\u304C\u3067\u304D\u3066\u3044\u307E\u305B\u3093\u3002\u30CD\u30C3\u30C8\u306B\u3064\u306A\u304C\u3063\u3066\u3044\u308B\u304B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044");
+      const { data } = await sb2.auth.getSession();
+      const ses = data.session;
+      if (!ses) throw new Error("\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044\uFF08\u53F3\u4E0A\u306E\u2699\uFE0E\uFF09");
+      const C = window.MD_CONFIG || {};
+      const r = await fetch(`${C.url}/functions/v1/house-builder-paint`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${ses.access_token}`, apikey: C.key }, body: JSON.stringify(body) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || `\u30A8\u30E9\u30FC\uFF08${r.status}\uFF09`);
+      return d;
+    }
+    const people = () => {
+      const p = (DB2.owners || []).filter((x) => x && x !== "\u5171\u6709");
+      return p.length ? p : ["\u81EA\u5206", "\u59BB"];
+    };
+    const OUT_TOK = { high: { wide: 6240, sq: 4160 }, medium: { wide: 1568, sq: 1056 } };
+    const IN_TOK = 6e3;
+    function estimate(q, w, h) {
+      const sq = w && h && w / h <= 1.2 && w / h >= 0.83;
+      const usd = (IN_TOK * price.in + OUT_TOK[q][sq ? "sq" : "wide"] * price.out) / 1e6;
+      const past = Object.values(PT2()).filter((p) => {
+        var _a;
+        return p.status === "done" && p.quality === q && ((_a = p.cost) == null ? void 0 : _a.yen);
+      }).map((p) => p.cost.yen);
+      const avg = past.length ? past.reduce((a, b) => a + b, 0) / past.length : 0;
+      return { yen: Math.max(1, Math.round(usd * price.usdJpy)), avg: avg ? Math.round(avg) : 0 };
+    }
+    async function loadPrice() {
+      if (price.known || !X.session()) return;
+      try {
+        const r = await callAI2({ action: "price" });
+        if (r.price) price = { ...r.price, model: r.model, known: true };
+        else price.model = r.model;
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+    function touch2(p) {
+      p.updated = Date.now();
+      PT2()[p.id] = p;
+      saveDB2();
+      return push(p.id);
+    }
+    async function push(id) {
+      const sb2 = X.sb(), ses = X.session();
+      if (!sb2 || !ses || !X.member()) return false;
+      const p = PT2()[id];
+      const row = p ? { id, user_id: ses.user.id, data: p, deleted: false, updated_at: new Date(p.updated || Date.now()).toISOString() } : { id, user_id: ses.user.id, data: {}, deleted: true, updated_at: (/* @__PURE__ */ new Date()).toISOString() };
+      const { error } = await sb2.from("hb_paint").upsert(row);
+      if (error) {
+        console.warn(error);
+        X.setSync("\u5857\u308A\u66FF\u3048\u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F");
+        return false;
+      }
+      return true;
+    }
+    async function pull() {
+      const sb2 = X.sb();
+      if (!sb2 || !X.session() || !X.member()) return;
+      const { data, error } = await sb2.from("hb_paint").select("id,data,updated_at,deleted");
+      if (error) return console.warn(error);
+      const remote = /* @__PURE__ */ new Set();
+      for (const r of data || []) {
+        remote.add(r.id);
+        if (r.deleted) {
+          delete PT2()[r.id];
+          continue;
+        }
+        const l = PT2()[r.id];
+        if (!l || (l.updated || 0) < Date.parse(r.updated_at)) PT2()[r.id] = r.data;
+      }
+      for (const id of Object.keys(PT2())) if (!remote.has(id)) push(id);
+      saveDB2();
+      if (X.view() === "paint") render();
+      watch();
+    }
+    async function watch() {
+      var _a;
+      if (polling) return;
+      const pend = () => Object.values(PT2()).filter((p) => p.status === "pending");
+      if (!pend().length || !X.sb() || !X.session()) return;
+      polling = true;
+      try {
+        for (let i = 0; i < 120 && pend().length; i++) {
+          await new Promise((s) => setTimeout(s, i < 3 ? 6e3 : 4e3));
+          const ids = pend().map((p) => p.id);
+          const { data } = await X.sb().from("hb_paint").select("id,data,updated_at").in("id", ids);
+          let changed2 = false;
+          for (const r of data || []) {
+            if (((_a = r.data) == null ? void 0 : _a.status) && r.data.status !== "pending") {
+              PT2()[r.id] = r.data;
+              changed2 = true;
+              if (r.data.status === "done") toast2("\u5857\u308A\u66FF\u3048\u304C\u3067\u304D\u307E\u3057\u305F");
+              else toast2("\u5857\u308A\u66FF\u3048\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + (r.data.err || ""), "ng");
+            }
+          }
+          for (const p of pend()) if (p.started && Date.now() - p.started > 6 * 6e4) {
+            p.status = "error";
+            p.err = "\u6642\u9593\u5185\u306B\u8FD4\u3063\u3066\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u3082\u3046\u4E00\u5EA6\u304A\u8A66\u3057\u304F\u3060\u3055\u3044";
+            touch2(p);
+            changed2 = true;
+          }
+          if (changed2) {
+            saveDB2();
+            if (X.view() === "paint") render();
+          } else if (X.view() === "paint") tickPending();
+        }
+      } finally {
+        polling = false;
+      }
+      for (const p of Object.values(PT2())) if (p.status === "done" && p.out && !p.outThumb) makeOutThumb(p);
+    }
+    function tickPending() {
+      $$2("[data-pend]").forEach((e) => {
+        const p = PT2()[e.dataset.pend];
+        if (p == null ? void 0 : p.started) e.textContent = `${Math.round((Date.now() - p.started) / 1e3)}\u79D2`;
+      });
+    }
+    function loadImg(blob) {
+      return new Promise((res, rej) => {
+        const u = URL.createObjectURL(blob);
+        const im = new Image();
+        im.onload = () => res({ im, u });
+        im.onerror = () => {
+          URL.revokeObjectURL(u);
+          rej(new Error("\u753B\u50CF\u3068\u3057\u3066\u8AAD\u3081\u307E\u305B\u3093\u3067\u3057\u305F"));
+        };
+        im.src = u;
+      });
+    }
+    function aspectOf(w, h) {
+      const r = w / h;
+      return r > 1.2 ? 1.5 : r < 0.83 ? 2 / 3 : 1;
+    }
+    function crop(im, max, q) {
+      const w = im.naturalWidth, h = im.naturalHeight, a = aspectOf(w, h);
+      let cw = w, ch = Math.round(w / a);
+      if (ch > h) {
+        ch = h;
+        cw = Math.round(h * a);
+      }
+      const sx = Math.round((w - cw) / 2), sy = Math.round((h - ch) / 2);
+      const s = Math.min(1, max / Math.max(cw, ch));
+      const c = document.createElement("canvas");
+      c.width = Math.round(cw * s);
+      c.height = Math.round(ch * s);
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, c.width, c.height);
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(im, sx, sy, cw, ch, 0, 0, c.width, c.height);
+      return new Promise((res) => c.toBlob((b) => res({ blob: b, w: c.width, h: c.height, cropped: cw !== w || ch !== h }), "image/jpeg", q));
+    }
+    async function upload(path, blob, type = "image/jpeg") {
+      const { error } = await X.sb().storage.from("house-builder").upload(path, blob, { contentType: type, upsert: true });
+      if (error) throw new Error("\u5199\u771F\u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + error.message);
+    }
+    async function signed(paths) {
+      const need = [...new Set(paths)].filter((p) => p && (!urls[p] || Date.now() - urls[p].at > 50 * 6e4));
+      if (need.length && X.sb() && X.session()) {
+        const { data } = await X.sb().storage.from("house-builder").createSignedUrls(need, 3600);
+        for (const d of data || []) if (d.signedUrl) urls[d.path] = { url: d.signedUrl, at: Date.now() };
+      }
+    }
+    const urlOf = (p) => p && urls[p] ? urls[p].url : "";
+    async function setSourceBlob(blob, src) {
+      if (!X.session()) return toast2("\u5857\u308A\u66FF\u3048\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u304C\u5FC5\u8981\u3067\u3059\uFF08\u53F3\u4E0A\u306E\u2699\uFE0E\uFF09", "ng");
+      if (!await ensureMember2()) return;
+      busy2("\u5199\u771F\u3092\u6E96\u5099\u3057\u3066\u3044\u307E\u3059\u2026");
+      try {
+        const { im, u } = await loadImg(blob);
+        let full, thumb;
+        try {
+          full = await crop(im, STORE_MAX, STORE_Q);
+          thumb = await crop(im, THUMB_MAX, 0.82);
+        } finally {
+          URL.revokeObjectURL(u);
+        }
+        const sid = uid2();
+        busyMsg2("\u5199\u771F\u3092\u4FDD\u5B58\u3057\u3066\u3044\u307E\u3059\u2026");
+        await upload(`paint/${sid}_src.jpg`, full.blob);
+        await upload(`paint/${sid}_src_t.jpg`, thumb.blob);
+        if (draft.preview) URL.revokeObjectURL(draft.preview);
+        draft.src = { ...src, path: `paint/${sid}_src.jpg` };
+        draft.srcThumb = `paint/${sid}_src_t.jpg`;
+        draft.srcW = full.w;
+        draft.srcH = full.h;
+        draft.preview = URL.createObjectURL(full.blob);
+        unbusy2();
+        if (full.cropped) toast2("AI\u306E\u7D75\u3068\u91CD\u306D\u3066\u898B\u6BD4\u3079\u3089\u308C\u308B\u3088\u3046\u306B\u3001\u5199\u771F\u306E\u7AEF\u3092\u5C11\u3057\u5207\u308A\u305D\u308D\u3048\u307E\u3057\u305F");
+      } catch (e) {
+        unbusy2();
+        toast2(e.message || String(e), "ng");
+      }
+      render();
+    }
+    function pickBoard() {
+      const list = Object.values(DB2.board || {}).filter((p) => p.path).sort((a, b) => (b.created || 0) - (a.created || 0));
+      if (!list.length) return toast2("\u597D\u307F\u30BF\u30D6\u306B\u307E\u3060\u5199\u771F\u304C\u3042\u308A\u307E\u305B\u3093", "ng");
+      const m = modal2("\u597D\u307F\u30BF\u30D6\u306E\u5199\u771F\u304B\u3089\u9078\u3076", `<div class="bdgrid">${list.map((p) => {
+        var _a;
+        return `<div class="bdtile" data-pb="${esc2(p.id)}"><div class="bdimg"><img data-th="${esc2(p.thumb)}" alt=""></div>${((_a = p.tags) == null ? void 0 : _a.mood) ? `<div class="bdmeta"><small>${esc2(p.tags.mood)}</small></div>` : ""}</div>`;
+      }).join("")}</div>`);
+      signed(list.map((p) => p.thumb)).then(() => $$2("img[data-th]", m).forEach((im) => {
+        const u = urlOf(im.dataset.th);
+        if (u) im.src = u;
+      }));
+      $$2("[data-pb]", m).forEach((b) => b.onclick = async () => {
+        const p = DB2.board[b.dataset.pb];
+        m.remove();
+        try {
+          busy2("\u5199\u771F\u3092\u958B\u3044\u3066\u3044\u307E\u3059\u2026");
+          await signed([p.path]);
+          const r = await fetch(urlOf(p.path));
+          if (!r.ok) throw new Error("\u5199\u771F\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F");
+          const blob = await r.blob();
+          unbusy2();
+          await setSourceBlob(blob, { kind: "board", ref: p.id });
+        } catch (e) {
+          unbusy2();
+          toast2(e.message || String(e), "ng");
+        }
+      });
+    }
+    function fromResult(p) {
+      if (draft.preview) URL.revokeObjectURL(draft.preview);
+      draft.src = { kind: "paint", ref: p.id, path: p.out };
+      draft.srcThumb = p.outThumb || p.out;
+      draft.srcW = p.outW;
+      draft.srcH = p.outH;
+      draft.preview = "";
+      draft.parts = {};
+      draft.note = "";
+      open = null;
+      render();
+      $2("#v-paint .scroll").scrollTop = 0;
+      toast2("\u3067\u304D\u305F\u7D75\u3092\u3082\u3068\u306B\u3001\u5225\u306E\u6240\u3092\u5909\u3048\u3089\u308C\u307E\u3059");
+    }
+    function sameSource(p) {
+      if (draft.preview) URL.revokeObjectURL(draft.preview);
+      draft.src = { ...p.src };
+      draft.srcThumb = p.srcThumb;
+      draft.srcW = p.srcW;
+      draft.srcH = p.srcH;
+      draft.preview = "";
+      draft.parts = Object.fromEntries((p.parts || []).map((x) => {
+        var _a, _b;
+        return [x.k, { i: (_b = (_a = PART[x.k]) == null ? void 0 : _a.opts.findIndex((o) => o[0] === x.label)) != null ? _b : -1, color: x.color || "", text: x.text || "" }];
+      }));
+      draft.note = p.note || "";
+      draft.quality = p.quality || "high";
+      open = null;
+      render();
+      $2("#v-paint .scroll").scrollTop = 0;
+    }
+    function chosenParts() {
+      return PARTS.map((P2) => {
+        const d = draft.parts[P2.k];
+        if (!d) return null;
+        const o = d.i >= 0 ? P2.opts[d.i] : null;
+        if (!o && !d.color && !d.text) return null;
+        return { k: P2.k, name: P2.name, label: o ? o[0] : d.color ? "\u6307\u5B9A\u306E\u8272" : "\u81EA\u7531\u306B\u6307\u5B9A", en: o ? d.color ? `${o[1]}, but in the exact color given here instead of its usual color` : o[1] : "", color: d.color || "", text: d.text || "" };
+      }).filter(Boolean);
+    }
+    function startFlow() {
+      if (!draft.src) return toast2("\u5148\u306B\u5143\u306E\u5199\u771F\u3092\u9078\u3093\u3067\u304F\u3060\u3055\u3044", "ng");
+      const parts = chosenParts();
+      if (!parts.length) return toast2("\u5909\u3048\u308B\u6240\u30921\u3064\u4EE5\u4E0A\u9078\u3093\u3067\u304F\u3060\u3055\u3044", "ng");
+      const e = estimate(draft.quality, draft.srcW, draft.srcH);
+      modal2(
+        "\u5857\u308A\u66FF\u3048\u307E\u3059\u304B\uFF1F",
+        `
+      <ul class="mtul">${parts.map((x) => `<li><b>${esc2(x.name)}</b>\uFF1A${esc2(x.label)}${x.color ? ` <span class="ptdot" style="background:${esc2(x.color)}"></span>` : ""}${x.text ? `\uFF08${esc2(x.text)}\uFF09` : ""}</li>`).join("")}</ul>
+      <p class="hint"><b>\u6599\u91D1\uFF1A1\u56DE \u7D04${e.yen}\u5186</b>${e.avg ? `\uFF08\u3053\u308C\u307E\u3067\u306E\u5B9F\u969B\u306F\u5E73\u5747${e.avg}\u5186\uFF09` : ""}\u3002OpenAI\u306E\u753B\u50CFAI\u3092\u4F7F\u3046\u306E\u3067\u3001\u62BC\u3059\u305F\u3073\u306BOpenAI\u306E\u30A2\u30AB\u30A6\u30F3\u30C8\u306B\u6599\u91D1\u304C\u304B\u304B\u308A\u307E\u3059\u3002</p>
+      <p class="hint">\u3067\u304D\u308B\u307E\u30671\u301C2\u5206\u307B\u3069\u304B\u304B\u308A\u307E\u3059\u3002\u5F85\u3064\u3042\u3044\u3060\u3001\u307B\u304B\u306E\u30BF\u30D6\u3092\u898B\u3066\u3044\u3066\u3082\u5927\u4E08\u592B\u3067\u3059\u3002</p>`,
+        [["no", "\u3084\u3081\u308B", ""], ["go", `\u5857\u308A\u66FF\u3048\u308B\uFF08\u7D04${e.yen}\u5186\uFF09`, "pri"]],
+        (a) => {
+          if (a === "go") start(parts);
+        }
+      );
+    }
+    async function start(parts) {
+      if (!X.session()) return toast2("\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044\uFF08\u53F3\u4E0A\u306E\u2699\uFE0E\uFF09", "ng");
+      if (!await ensureMember2()) return;
+      const id = uid2();
+      const p = {
+        id,
+        src: { ...draft.src },
+        srcThumb: draft.srcThumb,
+        srcW: draft.srcW,
+        srcH: draft.srcH,
+        parts: parts.map(({ k, label, en, color, text }) => ({ k, label, en, color, text })),
+        note: draft.note.trim().slice(0, 300),
+        quality: draft.quality,
+        status: "pending",
+        started: Date.now(),
+        likes: [],
+        memo: "",
+        created: Date.now()
+      };
+      busy2("AI\u306B\u983C\u3093\u3067\u3044\u307E\u3059\u2026");
+      try {
+        if (!await touch2(p)) throw new Error("\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u30CD\u30C3\u30C8\u306B\u3064\u306A\u304C\u3063\u3066\u3044\u308B\u304B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044");
+        await callAI2({ action: "paint", id });
+        unbusy2();
+        toast2("\u5857\u308A\u66FF\u3048\u3092\u59CB\u3081\u307E\u3057\u305F\u30021\u301C2\u5206\u3067\u3067\u304D\u307E\u3059");
+        open = id;
+        render();
+        $2("#v-paint .scroll").scrollTop = 0;
+        watch();
+      } catch (e) {
+        unbusy2();
+        p.status = "error";
+        p.err = e.message || String(e);
+        touch2(p);
+        toast2("\u59CB\u3081\u3089\u308C\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + p.err, "ng");
+        render();
+      }
+    }
+    async function retry(p) {
+      const e = estimate(p.quality || "high", p.srcW, p.srcH);
+      modal2("\u3082\u3046\u4E00\u5EA6\u4F5C\u308A\u307E\u3059\u304B\uFF1F", `<p class="hint">\u540C\u3058\u6761\u4EF6\u3067\u3082\u3046\u4E00\u5EA6\u4F5C\u308A\u307E\u3059\u30021\u56DE \u7D04${e.yen}\u5186\u304B\u304B\u308A\u307E\u3059\u3002</p>`, [["no", "\u3084\u3081\u308B", ""], ["go", `\u4F5C\u308B\uFF08\u7D04${e.yen}\u5186\uFF09`, "pri"]], async (a) => {
+        if (a !== "go") return;
+        p.status = "pending";
+        p.started = Date.now();
+        p.err = null;
+        await touch2(p);
+        try {
+          await callAI2({ action: "paint", id: p.id });
+          render();
+          watch();
+        } catch (er) {
+          p.status = "error";
+          p.err = er.message || String(er);
+          touch2(p);
+          toast2(p.err, "ng");
+          render();
+        }
+      });
+    }
+    async function makeOutThumb(p) {
+      try {
+        await signed([p.out]);
+        const r = await fetch(urlOf(p.out));
+        if (!r.ok) return;
+        const { im, u } = await loadImg(await r.blob());
+        const c = document.createElement("canvas"), s = Math.min(1, THUMB_MAX / Math.max(im.naturalWidth, im.naturalHeight));
+        c.width = Math.round(im.naturalWidth * s);
+        c.height = Math.round(im.naturalHeight * s);
+        const g = c.getContext("2d");
+        g.imageSmoothingQuality = "high";
+        g.drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(u);
+        const b = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.82));
+        const path = `paint/${p.id}_out_t.jpg`;
+        await upload(path, b);
+        p.outThumb = path;
+        touch2(p);
+        if (X.view() === "paint" && !open) render();
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+    const sorted = () => Object.values(PT2()).sort((a, b) => (b.created || 0) - (a.created || 0));
+    const yen = (n) => `${Math.round(n).toLocaleString("ja-JP")}\u5186`;
+    async function render() {
+      var _a, _b;
+      const box = $2("#paints");
+      if (!box) return;
+      if (open && PT2()[open]) return renderOne(PT2()[open]);
+      open = null;
+      loadPrice().then(() => {
+        const e1 = $2("#ptCostH"), e2 = $2("#ptCostM");
+        if (e1) e1.textContent = `\u7D04${estimate("high", draft.srcW, draft.srcH).yen}\u5186`;
+        if (e2) e2.textContent = `\u7D04${estimate("medium", draft.srcW, draft.srcH).yen}\u5186`;
+      });
+      const all = sorted(), ps = people();
+      const spent = all.reduce((a, p) => {
+        var _a2;
+        return a + (((_a2 = p.cost) == null ? void 0 : _a2.yen) || 0);
+      }, 0), nDone = all.filter((p) => p.status === "done").length;
+      const pal = (((_b = (_a = DB2.boardMeta) == null ? void 0 : _a.summary) == null ? void 0 : _b.palette) || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c.hex || ""));
+      const eH = estimate("high", draft.srcW, draft.srcH), eM = estimate("medium", draft.srcW, draft.srcH);
+      box.innerHTML = `
+      <h1 class="pg">\u5185\u88C5\u306E\u5857\u308A\u66FF\u3048<small>${all.length || ""}</small></h1>
+      <div class="card ptwarn"><b>\u6599\u91D1\u304C\u304B\u304B\u308A\u307E\u3059</b>\uFF1A\u300C\u5857\u308A\u66FF\u3048\u308B\u300D\u3092\u62BC\u3059\u305F\u3073\u306B\u3001OpenAI\u306E\u753B\u50CFAI\u306E\u6599\u91D1\uFF081\u56DE \u7D04${eH.yen}\u5186\u30FB\u6A19\u6E96\u306A\u3089\u7D04${eM.yen}\u5186\uFF09\u304COpenAI\u306E\u30A2\u30AB\u30A6\u30F3\u30C8\u306B\u304B\u304B\u308A\u307E\u3059\u3002${spent ? `\u3053\u308C\u307E\u3067${nDone}\u56DE\u3067\u7D04${yen(spent)}\u3002` : ""}</div>
+      <div class="card">
+        <h3>1. \u5143\u306E\u5199\u771F</h3>
+        ${draft.src ? `<div class="ptsrc"><img id="ptSrcImg" alt=""><small class="hint">${draft.src.kind === "paint" ? "\u524D\u306B\u3067\u304D\u305F\u7D75\u3092\u3082\u3068\u306B\u3057\u307E\u3059" : draft.src.kind === "board" ? "\u597D\u307F\u30BF\u30D6\u306E\u5199\u771F" : esc2(draft.src.name || "")}${draft.srcW ? `\u30FB${draft.srcW}\xD7${draft.srcH}px` : ""}</small></div>` : `<p class="hint">\u4ECA\u306E\u5BB6\u3084\u30E2\u30C7\u30EB\u30CF\u30A6\u30B9\u306E\u90E8\u5C4B\u306E\u5199\u771F\u3092\u9078\u3093\u3067\u304F\u3060\u3055\u3044\u3002\u90E8\u5C4B\u5168\u4F53\u304C\u5199\u3063\u3066\u3044\u308B\u307B\u3069\u3001\u304D\u308C\u3044\u306B\u5F35\u308A\u66FF\u308F\u308A\u307E\u3059\u3002</p>`}
+        <div class="btns"><label class="btn ${draft.src ? "" : "pri"}">\u5199\u771F\u3092\u9078\u3076<input type="file" id="ptFile" accept="image/*" hidden></label>${Object.keys(DB2.board || {}).length ? `<button class="btn" id="ptBoard">\u597D\u307F\u30BF\u30D6\u306E\u5199\u771F\u304B\u3089</button>` : ""}</div>
+      </div>
+      <div class="card form">
+        <h3>2. \u5909\u3048\u308B\u6240\u3068\u3001\u8272\u30FB\u7D20\u6750</h3>
+        <p class="hint">\u5909\u3048\u305F\u3044\u6240\u3060\u3051\u9078\u3093\u3067\u304F\u3060\u3055\u3044\u3002\u9078\u3070\u306A\u304B\u3063\u305F\u6240\u3068\u5BB6\u5177\u30FB\u7A93\u30FB\u7167\u660E\u306F\u305D\u306E\u307E\u307E\u6B8B\u3057\u307E\u3059\u3002</p>
+        ${PARTS.map((P2) => partRow(P2, pal)).join("")}
+        <div class="row"><label>\u5168\u4F53\u3078\u306E\u304A\u9858\u3044\uFF08\u3042\u308C\u3070\uFF09</label><input id="ptNote" value="${esc2(draft.note)}" placeholder="\u4F8B\uFF1A\u7167\u660E\u306F\u96FB\u7403\u8272\u306E\u307E\u307E\u3001\u6728\u76EE\u306F\u7D30\u304B\u3081"></div>
+      </div>
+      <div class="card">
+        <h3>3. \u4ED5\u4E0A\u304C\u308A</h3>
+        <div class="owners" id="ptQ"><button data-q="high" class="${draft.quality === "high" ? "on" : ""}">\u9AD8\u753B\u8CEA <small id="ptCostH">\u7D04${eH.yen}\u5186</small></button><button data-q="medium" class="${draft.quality === "medium" ? "on" : ""}">\u6A19\u6E96 <small id="ptCostM">\u7D04${eM.yen}\u5186</small></button></div>
+        <p class="hint">\u3067\u304D\u308B\u7D75\u306F\u9577\u8FBA1536px\u3067\u3059\uFF08AI\u304C\u4F5C\u308C\u308B\u3044\u3061\u3070\u3093\u5927\u304D\u3044\u5927\u304D\u3055\uFF09\u3002\u5143\u306E\u5199\u771F\u306F\u9577\u8FBA2400px\u306E\u307E\u307E\u6B8B\u3057\u307E\u3059\u3002</p>
+        <div class="btns"><button class="btn pri" id="ptGo">\u5857\u308A\u66FF\u3048\u308B\uFF08\u7D04${(draft.quality === "high" ? eH : eM).yen}\u5186\uFF09</button></div>
+      </div>
+      ${all.length ? `<h3 class="ptlh">\u3053\u308C\u307E\u3067\u306E\u5857\u308A\u66FF\u3048</h3><div class="bdgrid">${all.map(tile).join("")}</div>` : ""}
+      <p class="hint" style="margin-top:12px">\u5199\u771F\u3068\u3067\u304D\u305F\u7D75\u306F\u5BB6\u65CF\u306E\u30A2\u30AB\u30A6\u30F3\u30C8\u3068\u3082\u5171\u6709\u3055\u308C\u307E\u3059\u3002${X.session() ? "" : "\u4F7F\u3046\u306B\u306F\u3001\u53F3\u4E0A\u306E\u2699\uFE0E\uFF08\u8A2D\u5B9A\uFF09\u3067\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044\u3002"}</p>`;
+      $2("#ptFile").onchange = (e) => {
+        const f = e.target.files[0];
+        if (f) setSourceBlob(f, { kind: "file", name: f.name });
+      };
+      const pb = $2("#ptBoard");
+      if (pb) pb.onclick = pickBoard;
+      $2("#ptNote").oninput = (e) => {
+        draft.note = e.target.value;
+      };
+      $$2("#ptQ [data-q]").forEach((b) => b.onclick = () => {
+        draft.quality = b.dataset.q;
+        render();
+      });
+      $2("#ptGo").onclick = startFlow;
+      bindParts(box);
+      $$2("[data-po]", box).forEach((b) => b.onclick = () => {
+        open = b.dataset.po;
+        mode = "cmp";
+        pos = 50;
+        render();
+        $2("#v-paint .scroll").scrollTop = 0;
+      });
+      $$2("[data-pl]", box).forEach((b) => b.onclick = (e) => {
+        e.stopPropagation();
+        like(PT2()[b.dataset.pl], b.dataset.n);
+      });
+      const si = $2("#ptSrcImg");
+      if (si) {
+        if (draft.preview) si.src = draft.preview;
+        else {
+          await signed([draft.srcThumb]);
+          si.src = urlOf(draft.srcThumb);
+        }
+      }
+      await signed(all.map((p) => p.outThumb || p.srcThumb));
+      $$2("img[data-th]", box).forEach((im) => {
+        const u = urlOf(im.dataset.th);
+        if (u) im.src = u;
+      });
+      tickPending();
+    }
+    function partRow(P2, pal) {
+      const d = draft.parts[P2.k] || { i: -1, color: "", text: "" };
+      const on = d.i >= 0 || d.color || d.text;
+      return `<div class="ptpart ${on ? "on" : ""}" data-pk="${P2.k}">
+      <label>${esc2(P2.name)}</label>
+      <div class="ptopts"><button data-pi="-1" class="${d.i < 0 ? "sel" : ""}">\u5909\u3048\u306A\u3044</button>${P2.opts.map((o, i) => `<button data-pi="${i}" class="${d.i === i ? "sel" : ""}"><span class="ptdot" style="background:${o[2]}"></span>${esc2(o[0])}</button>`).join("")}</div>
+      ${on ? `<div class="ptmore">
+        <span class="hint">\u8272\u3092\u6307\u5B9A\uFF1A</span><input type="color" data-pc value="${esc2(d.color || (d.i >= 0 ? P2.opts[d.i][2] : "#cccccc"))}"> ${d.color ? `<button class="tb" data-pcx>\u8272\u306E\u6307\u5B9A\u3092\u3084\u3081\u308B</button>` : ""}
+        ${pal.length ? `<span class="hint" style="margin-left:6px">\u597D\u307F\u306E\u8272\uFF1A</span>${pal.map((c) => `<button class="ptpal" data-pp="${esc2(c.hex)}" title="${esc2(c.name)}" style="background:${esc2(c.hex)}"></button>`).join("")}` : ""}
+        <input data-pt value="${esc2(d.text)}" placeholder="\u3072\u3068\u3053\u3068\uFF08\u4F8B\uFF1A\u3064\u3084\u6D88\u3057\u3001\u5E45\u5E83\u306E\u677F\u3001\u30BF\u30A4\u30EB\u306F\u5927\u5224\uFF09">
+      </div>` : ""}
+    </div>`;
+    }
+    function bindParts(box) {
+      $$2(".ptpart", box).forEach((row) => {
+        const k = row.dataset.pk, get = () => {
+          var _a;
+          return (_a = draft.parts)[k] || (_a[k] = { i: -1, color: "", text: "" });
+        };
+        $$2("[data-pi]", row).forEach((b) => b.onclick = () => {
+          const d = get();
+          d.i = +b.dataset.pi;
+          if (d.i < 0) {
+            delete draft.parts[k];
+          } else d.color = "";
+          render();
+        });
+        const c = $2("[data-pc]", row);
+        if (c) c.onchange = (e) => {
+          get().color = e.target.value;
+          render();
+        };
+        const cx = $2("[data-pcx]", row);
+        if (cx) cx.onclick = () => {
+          get().color = "";
+          render();
+        };
+        $$2("[data-pp]", row).forEach((b) => b.onclick = () => {
+          get().color = b.dataset.pp;
+          render();
+        });
+        const t = $2("[data-pt]", row);
+        if (t) t.oninput = (e) => {
+          get().text = e.target.value.slice(0, 200);
+        };
+      });
+    }
+    const specText = (p) => (p.parts || []).map((x) => {
+      var _a;
+      return `${((_a = PART[x.k]) == null ? void 0 : _a.name.replace(/（.*）/, "")) || x.k}\uFF1A${x.label}`;
+    }).join("\u30FB");
+    function tile(p) {
+      const ps = people();
+      return `<div class="bdtile" data-po="${esc2(p.id)}">
+      <div class="bdimg"><img data-th="${esc2(p.outThumb || p.srcThumb)}" alt="" loading="lazy">
+        ${p.status === "pending" ? `<span class="tag ptpend">\u4F5C\u6210\u4E2D <span data-pend="${esc2(p.id)}"></span></span>` : p.status === "error" ? `<span class="tag sell bdun">\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F</span>` : ""}</div>
+      <div class="bdmeta"><small>${esc2(specText(p))}</small>
+        ${p.status === "done" ? `<div class="bdlikes">${ps.map((n) => `<button data-pl="${esc2(p.id)}" data-n="${esc2(n)}" class="${(p.likes || []).includes(n) ? "on" : ""}">\u2665 ${esc2(n)}</button>`).join("")}</div>` : ""}</div>
+    </div>`;
+    }
+    function like(p, n) {
+      if (!p) return;
+      const s = new Set(p.likes || []);
+      s.has(n) ? s.delete(n) : s.add(n);
+      p.likes = [...s];
+      touch2(p);
+      render();
+    }
+    async function download(path, name) {
+      try {
+        const { data, error } = await X.sb().storage.from("house-builder").createSignedUrl(path, 600, { download: name });
+        if (error) throw error;
+        const a = document.createElement("a");
+        a.href = data.signedUrl;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } catch (e) {
+        toast2("\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + (e.message || e), "ng");
+      }
+    }
+    async function renderOne(p) {
+      var _a, _b;
+      const box = $2("#paints"), ps = people();
+      const sibs = sorted().filter((q) => {
+        var _a2, _b2;
+        return q.id !== p.id && ((_a2 = q.src) == null ? void 0 : _a2.path) === ((_b2 = p.src) == null ? void 0 : _b2.path) && q.status === "done";
+      });
+      const done = p.status === "done";
+      box.innerHTML = `
+      <div class="btns" style="margin:0 0 10px"><button class="btn" id="ptBack">\u2039 \u4E00\u89A7</button>
+        ${done ? `<div class="seg" id="ptMode">${[["cmp", "\u91CD\u306D\u3066\u304F\u3089\u3079\u308B"], ["side", "\u4E26\u3079\u308B"], ["after", "\u5857\u308A\u66FF\u3048\u5F8C"], ["before", "\u5143\u306E\u5199\u771F"]].map(([k, l]) => `<button data-m="${k}" class="${mode === k ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}</div>
+      ${done ? viewer(p) : p.status === "pending" ? `<div class="card"><p><b>\u4F5C\u3063\u3066\u3044\u307E\u3059\u2026</b> <span data-pend="${esc2(p.id)}"></span></p><p class="hint">1\u301C2\u5206\u307B\u3069\u3067\u3067\u304D\u307E\u3059\u3002\u307B\u304B\u306E\u30BF\u30D6\u3092\u898B\u3066\u3044\u3066\u3082\u5927\u4E08\u592B\u3067\u3059\u3002</p><div class="ptsrc"><img data-full="${esc2(p.srcThumb)}" alt=""></div></div>` : `<div class="card"><p><b>\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F</b></p><p class="hint">${esc2(p.err || "")}</p><div class="btns"><button class="btn pri" id="ptRetry">\u3082\u3046\u4E00\u5EA6\u4F5C\u308B</button></div></div>`}
+      <div class="card">
+        <h3>\u5909\u3048\u305F\u6240</h3>
+        <ul class="mtul">${(p.parts || []).map((x) => {
+        var _a2;
+        return `<li><b>${esc2(((_a2 = PART[x.k]) == null ? void 0 : _a2.name) || x.k)}</b>\uFF1A${esc2(x.label)}${x.color ? ` <span class="ptdot" style="background:${esc2(x.color)}"></span>${esc2(x.color)}` : ""}${x.text ? `\uFF08${esc2(x.text)}\uFF09` : ""}</li>`;
+      }).join("")}</ul>
+        ${p.note ? `<p class="hint">\u304A\u9858\u3044\uFF1A${esc2(p.note)}</p>` : ""}
+        ${done ? `<div class="bdlikes big" style="margin-top:8px">${ps.map((n) => `<button data-pl="${esc2(p.id)}" data-n="${esc2(n)}" class="${(p.likes || []).includes(n) ? "on" : ""}">\u2665 ${esc2(n)}</button>`).join("")}</div>
+        <div class="form" style="margin-top:8px"><div class="row"><label>\u30E1\u30E2</label><input id="ptMemo" value="${esc2(p.memo || "")}" placeholder="\u4F8B\uFF1A\u5E8A\u306F\u3044\u3044\u3051\u3069\u58C1\u306F\u3082\u3046\u5C11\u3057\u660E\u308B\u304F"></div></div>` : ""}
+        <p class="hint">${p.quality === "medium" ? "\u6A19\u6E96" : "\u9AD8\u753B\u8CEA"}${((_a = p.cost) == null ? void 0 : _a.yen) ? `\u30FB\u6599\u91D1 \u7D04${p.cost.yen}\u5186` : ""}${p.created ? `\u30FB${new Date(p.created).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""}</p>
+      </div>
+      ${sibs.length ? `<div class="card"><h3>\u540C\u3058\u5199\u771F\u306E\u307B\u304B\u306E\u5857\u308A\u66FF\u3048</h3><div class="ptsibs">${sibs.map((q) => `<button data-po="${esc2(q.id)}"><img data-th="${esc2(q.outThumb || q.srcThumb)}" alt=""><small>${esc2(specText(q))}</small></button>`).join("")}</div></div>` : ""}
+      <div class="btns">
+        ${done ? `<button class="btn" id="ptDl">\u7AEF\u672B\u306B\u4FDD\u5B58</button><button class="btn" id="ptAgain">\u3053\u308C\u3092\u3082\u3068\u306B\u5225\u306E\u6240\u3082\u5909\u3048\u308B</button>` : ""}
+        <button class="btn" id="ptSame">\u540C\u3058\u5199\u771F\u3067\u6761\u4EF6\u3092\u5909\u3048\u308B</button>
+        <button class="btn danger" id="ptDel">\u6D88\u3059</button>
+      </div>`;
+      $2("#ptBack").onclick = () => {
+        open = null;
+        render();
+      };
+      $$2("#ptMode [data-m]").forEach((b) => b.onclick = () => {
+        mode = b.dataset.m;
+        render();
+      });
+      $$2("[data-pl]", box).forEach((b) => b.onclick = () => like(p, b.dataset.n));
+      $$2("[data-po]", box).forEach((b) => b.onclick = () => {
+        open = b.dataset.po;
+        render();
+        $2("#v-paint .scroll").scrollTop = 0;
+      });
+      const mm2 = $2("#ptMemo");
+      if (mm2) mm2.onchange = (e) => {
+        p.memo = e.target.value.trim().slice(0, 200);
+        touch2(p);
+      };
+      const rt2 = $2("#ptRetry");
+      if (rt2) rt2.onclick = () => retry(p);
+      const dl = $2("#ptDl");
+      if (dl) dl.onclick = () => download(p.out, `\u5857\u308A\u66FF\u3048_${p.id}.png`);
+      const ag = $2("#ptAgain");
+      if (ag) ag.onclick = () => fromResult(p);
+      $2("#ptSame").onclick = () => sameSource(p);
+      $2("#ptDel").onclick = () => modal2("\u3053\u306E\u5857\u308A\u66FF\u3048\u3092\u6D88\u3057\u307E\u3059\u304B\uFF1F", `<p class="hint">\u5BB6\u65CF\u306E\u30A2\u30AB\u30A6\u30F3\u30C8\u304B\u3089\u3082\u6D88\u3048\u307E\u3059\u3002\u5143\u306E\u5199\u771F\u306F\u307B\u304B\u306E\u5857\u308A\u66FF\u3048\u3067\u4F7F\u3063\u3066\u3044\u308C\u3070\u6B8B\u3057\u307E\u3059\u3002</p>`, [["no", "\u3084\u3081\u308B", ""], ["go", "\u6D88\u3059", "danger"]], async (a) => {
+        var _a2, _b2;
+        if (a !== "go") return;
+        delete PT2()[p.id];
+        saveDB2();
+        push(p.id);
+        open = null;
+        const still = Object.values(PT2()).some((q) => {
+          var _a3, _b3;
+          return ((_a3 = q.src) == null ? void 0 : _a3.path) === ((_b3 = p.src) == null ? void 0 : _b3.path);
+        });
+        const rm = [p.out, p.outThumb, ...still || ((_a2 = p.src) == null ? void 0 : _a2.kind) === "paint" ? [] : [(_b2 = p.src) == null ? void 0 : _b2.path, p.srcThumb]].filter(Boolean);
+        if (X.sb() && X.session() && rm.length) await X.sb().storage.from("house-builder").remove(rm).catch(() => {
+        });
+        toast2("\u6D88\u3057\u307E\u3057\u305F");
+        render();
+      });
+      const rng = $2("#ptRng");
+      if (rng) rng.oninput = (e) => {
+        pos = +e.target.value;
+        const a = $2("#ptA"), bar = $2("#ptBar");
+        if (a) {
+          a.style.clipPath = `inset(0 0 0 ${pos}%)`;
+          a.style.webkitClipPath = a.style.clipPath;
+        }
+        if (bar) bar.style.left = `${pos}%`;
+      };
+      await signed([(_b = p.src) == null ? void 0 : _b.path, p.out, p.srcThumb, ...sibs.map((q) => q.outThumb || q.srcThumb)]);
+      $$2("img[data-full]", box).forEach((im) => {
+        const u = urlOf(im.dataset.full);
+        if (u) im.src = u;
+      });
+      $$2("img[data-th]", box).forEach((im) => {
+        const u = urlOf(im.dataset.th);
+        if (u) im.src = u;
+      });
+      tickPending();
+      if (done && !p.outThumb) makeOutThumb(p);
+    }
+    function viewer(p) {
+      const pad = (p.outH || 2) / (p.outW || 3) * 100;
+      if (mode === "side") return `<div class="ptside"><figure><img data-full="${esc2(p.src.path)}" alt=""><figcaption>\u5143\u306E\u5199\u771F</figcaption></figure><figure><img data-full="${esc2(p.out)}" alt=""><figcaption>\u5857\u308A\u66FF\u3048\u5F8C</figcaption></figure></div>`;
+      if (mode === "before" || mode === "after") return `<div class="bdbig"><img data-full="${esc2(mode === "before" ? p.src.path : p.out)}" alt=""></div>`;
+      return `<div class="ptcmp" style="padding-top:${pad.toFixed(2)}%">
+      <img data-full="${esc2(p.src.path)}" alt="\u5143\u306E\u5199\u771F"><img id="ptA" data-full="${esc2(p.out)}" alt="\u5857\u308A\u66FF\u3048\u5F8C" style="clip-path:inset(0 0 0 ${pos}%);-webkit-clip-path:inset(0 0 0 ${pos}%)">
+      <div class="ptbar" id="ptBar" style="left:${pos}%"></div><span class="ptlab l">\u5143</span><span class="ptlab r">\u5857\u308A\u66FF\u3048\u5F8C</span>
+      <input type="range" id="ptRng" min="0" max="100" value="${pos}" aria-label="\u304F\u3089\u3079\u308B\u4F4D\u7F6E">
+    </div><p class="hint" style="text-align:center">\u5DE6\u53F3\u306B\u306A\u305E\u308B\u3068\u3001\u5143\u306E\u5199\u771F\u3068\u5857\u308A\u66FF\u3048\u5F8C\u3092\u304F\u3089\u3079\u3089\u308C\u307E\u3059</p>`;
+    }
+    return { render, pull, watch };
+  }
+
   // layout.js
   var RES = 0.05;
   var HALF = WT / 2;
@@ -6763,6 +7493,7 @@ ${lines2.join("\n")}
     await pullMeets();
     await EQ.pull();
     await BD.pull();
+    await PT.pull();
     const { data, error } = await sb.from("hb_plans").select("id,name,data,updated_at,deleted");
     if (error) {
       setSync("\u540C\u671F\u3067\u304D\u307E\u305B\u3093");
@@ -7447,6 +8178,7 @@ ${lines2.join("\n")}
   }
   var lastMode = "plan";
   var lastCheck = "num";
+  var lastBoard = "board";
   function setView(v) {
     if (v === "plan" || v === "3d") lastMode = v;
     if (v === "3d" && view !== "3d") {
@@ -7457,7 +8189,8 @@ ${lines2.join("\n")}
     closeMenu();
     $$(".view").forEach((x) => x.classList.toggle("on", x.id === "v-" + v));
     if (v === "num" || v === "chk" || v === "lay") lastCheck = v;
-    const tab = v === "3d" ? "plan" : v === "num" || v === "chk" || v === "lay" ? "check" : v;
+    if (v === "board" || v === "paint") lastBoard = v;
+    const tab = v === "3d" ? "plan" : v === "num" || v === "chk" || v === "lay" ? "check" : v === "paint" ? "board" : v;
     $$(".subseg [data-sub]").forEach((b) => b.classList.toggle("on", b.dataset.sub === v));
     document.body.dataset.view = v;
     $("#setBtn").classList.toggle("on", v === "set");
@@ -7485,9 +8218,10 @@ ${lines2.join("\n")}
     if (v === "meet") renderMeets();
     if (v === "equip") EQ.render();
     if (v === "board") BD.render();
+    if (v === "paint") PT.render();
     if (v === "lay") LY.render();
   }
-  $$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v === "check" ? lastCheck : b.dataset.v));
+  $$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v === "check" ? lastCheck : b.dataset.v === "board" ? lastBoard : b.dataset.v));
   $$(".subseg [data-sub]").forEach((b) => b.onclick = () => setView(b.dataset.sub));
   $("#setBtn").onclick = () => setView(view === "set" ? lastMode : "set");
   $$("#modeCtl [data-mode]").forEach((b) => b.onclick = () => setView(b.dataset.mode));
@@ -7580,6 +8314,25 @@ ${lines2.join("\n")}
   });
   var LC = initLandCheck({ $, $$, esc, toast, busy, unbusy, modal, touch, changed, ZONES, sb: () => sb });
   var BD = initBoard({
+    $,
+    $$,
+    esc,
+    toast,
+    busy,
+    busyMsg,
+    unbusy,
+    modal,
+    ensureMember,
+    uid,
+    saveDB,
+    setSync,
+    DB,
+    view: () => view,
+    sb: () => sb,
+    session: () => session,
+    member: () => member
+  });
+  var PT = initPaint({
     $,
     $$,
     esc,

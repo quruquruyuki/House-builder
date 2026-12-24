@@ -335,6 +335,27 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
 .bdbig{background:#111;border-radius:16px;overflow:auto;margin-bottom:12px;max-height:75vh;-webkit-overflow-scrolling:touch}.bdbig img{display:block;width:100%;height:auto}
 .bdbig.zoom img{width:auto;max-width:none}
 .bdt td{text-align:left!important;white-space:normal!important}.bdt th{width:72px}
+.ptwarn{background:#fff6e0;color:#5a3c00;font-size:13px;line-height:1.7}
+.ptsrc img{display:block;width:100%;max-height:340px;object-fit:contain;background:#111;border-radius:14px}
+.ptpart{border-top:1px solid #f0eff5;padding:10px 0}.ptpart>label{font-size:13px;font-weight:700;color:var(--ink);margin-bottom:6px}
+.ptopts{display:flex;flex-wrap:wrap;gap:6px}.ptopts button{border:0;background:#f4f3f8;border-radius:999px;padding:6px 10px;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:5px;color:#44444d}
+.ptopts button.sel{background:var(--acc);color:var(--acc-ink)}
+.ptdot{display:inline-block;width:14px;height:14px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);vertical-align:-2px}
+.ptmore{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}.ptmore input[type=color]{width:38px;height:30px;border:0;padding:0;background:none}
+.ptmore input[data-pt]{flex:1 1 100%}
+.ptpal{width:24px;height:24px;border-radius:6px;border:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.ptpend{position:absolute;left:6px;top:6px;background:#2d3a52;color:#fff}
+.ptlh{margin:16px 2px 8px}
+.ptcmp{position:relative;width:100%;border-radius:16px;overflow:hidden;background:#111;margin-bottom:4px;touch-action:pan-y}
+.ptcmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.ptbar{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.4);pointer-events:none}
+.ptbar:after{content:"⇆";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border-radius:999px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;color:#333}
+.ptlab{position:absolute;top:8px;font-size:11.5px;font-weight:700;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:3px 9px;pointer-events:none}.ptlab.l{left:8px}.ptlab.r{right:8px}
+.ptcmp input[type=range]{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:ew-resize;-webkit-appearance:none;appearance:none}
+.ptside{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}@media (max-width:600px){.ptside{grid-template-columns:1fr}}
+.ptside figure{margin:0;background:#fff;border-radius:14px;overflow:hidden}.ptside img{display:block;width:100%;height:auto}.ptside figcaption{font-size:12px;font-weight:700;padding:6px 10px;color:var(--mu)}
+.ptsibs{display:flex;gap:8px;overflow-x:auto}.ptsibs button{flex:none;width:130px;border:0;background:#f4f3f8;border-radius:12px;overflow:hidden;padding:0;text-align:left}.ptsibs img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}.ptsibs small{display:block;font-size:11px;padding:4px 6px;color:#55555f}
+#ptMode{flex-wrap:wrap}
 .bdshow figure{margin:0 0 14px;background:#fff;border-radius:16px;overflow:hidden;cursor:pointer}.bdshow img{display:block;width:100%;height:auto}.bdshow figcaption{padding:8px 12px;font-size:13px;line-height:1.6}
 /* equipment（設備くらべ） */
 @media (max-width:460px){.tabbar{max-width:calc(100vw - 12px)}.tabbar button{min-width:0;padding-left:6px;padding-right:6px;font-size:10px}}
@@ -442,7 +463,8 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
   <section class="view" id="v-lay"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="num">数字</button><button data-sub="chk">チェック</button><button data-sub="lay">家具配置</button></div></div><div id="lays"></div></div></div></section>
   <section class="view" id="v-meet"><div class="scroll"><div class="wrap" id="meets"></div></div></section>
   <section class="view" id="v-equip"><div class="scroll"><div class="wrap" id="equips"></div></div></section>
-  <section class="view" id="v-board"><div class="scroll"><div class="wrap" id="boards"></div></div></section>
+  <section class="view" id="v-board"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="board">好きな部屋</button><button data-sub="paint">塗り替え</button></div></div><div id="boards"></div></div></div></section>
+  <section class="view" id="v-paint"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="board">好きな部屋</button><button data-sub="paint">塗り替え</button></div></div><div id="paints"></div></div></div></section>
   <section class="view" id="v-ai"><div class="scroll"><div class="wrap form" id="ai"></div></div></section>
   <section class="view" id="v-set"><div class="scroll"><div class="wrap form" id="settings"></div></div></section>
 </main>
@@ -461,6 +483,6 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous"></script>
 <script src="config.js"></script>
-<script src="app.bundle.js?v=15" defer></script>
+<script src="app.bundle.js?v=16" defer></script>
 </body>
 </html>

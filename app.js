@@ -7,6 +7,7 @@ import { create3D, southVec, furnPreview } from "./view3d.js";
 import { initEquip } from "./equip.js";
 import { initLandCheck } from "./landcheck.js";
 import { initBoard } from "./board.js";
+import { initPaint } from "./paint.js";
 import { initLayout, layoutOverlay } from "./layout.js";
 
 const CFG = window.MD_CONFIG || {};
@@ -2258,6 +2259,7 @@ async function pullAllInner() {
   await pullMeets();
   await EQ.pull();
   await BD.pull();
+  await PT.pull();
   const { data, error } = await sb.from("hb_plans").select("id,name,data,updated_at,deleted");
   if (error) { setSync("同期できません"); console.warn(error); return; }
   let changedAny = false;
@@ -2679,14 +2681,15 @@ async function copyAudio(m, quiet = false) {
 }
 
 // ───────── 画面切り替え ─────────
-let lastMode = "plan", lastCheck = "num";
+let lastMode = "plan", lastCheck = "num", lastBoard = "board";
 function setView(v) {
   if (v === "plan" || v === "3d") lastMode = v;
   if (v === "3d" && view !== "3d") { o3.levels = cur + 1; $$("#lvSeg button").forEach((x) => x.classList.toggle("on", +x.dataset.l === o3.levels)); }
   view = v; closeMenu();
   $$(".view").forEach((x) => x.classList.toggle("on", x.id === "v-" + v));
   if (v === "num" || v === "chk" || v === "lay") lastCheck = v;
-  const tab = v === "3d" ? "plan" : v === "num" || v === "chk" || v === "lay" ? "check" : v;
+  if (v === "board" || v === "paint") lastBoard = v;
+  const tab = v === "3d" ? "plan" : v === "num" || v === "chk" || v === "lay" ? "check" : v === "paint" ? "board" : v;
   $$(".subseg [data-sub]").forEach((b) => b.classList.toggle("on", b.dataset.sub === v));
   document.body.dataset.view = v;
   $("#setBtn").classList.toggle("on", v === "set");
@@ -2704,9 +2707,10 @@ function setView(v) {
   if (v === "meet") renderMeets();
   if (v === "equip") EQ.render();
   if (v === "board") BD.render();
+  if (v === "paint") PT.render();
   if (v === "lay") LY.render();
 }
-$$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v === "check" ? lastCheck : b.dataset.v));
+$$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v === "check" ? lastCheck : b.dataset.v === "board" ? lastBoard : b.dataset.v));
 $$(".subseg [data-sub]").forEach((b) => b.onclick = () => setView(b.dataset.sub));
 $("#setBtn").onclick = () => setView(view === "set" ? lastMode : "set");
 $$("#modeCtl [data-mode]").forEach((b) => b.onclick = () => setView(b.dataset.mode));
@@ -2738,6 +2742,9 @@ const EQ = initEquip({ $, $$, esc, toast, busy, busyMsg, unbusy, modal, ensureMe
 const LC = initLandCheck({ $, $$, esc, toast, busy, unbusy, modal, touch, changed, ZONES, sb: () => sb });
 // 好きな部屋ボード（board.js）。設備・打合せとは別のファイル
 const BD = initBoard({ $, $$, esc, toast, busy, busyMsg, unbusy, modal, ensureMember, uid, saveDB, setSync, DB,
+  view: () => view, sb: () => sb, session: () => session, member: () => member });
+// 内装の塗り替えプレビュー（paint.js）。好みタブの「塗り替え」
+const PT = initPaint({ $, $$, esc, toast, busy, busyMsg, unbusy, modal, ensureMember, uid, saveDB, setSync, DB,
   view: () => view, sb: () => sb, session: () => session, member: () => member });
 // 家具配置チェック（layout.js）。確認タブの「家具配置」と、間取りの「通路」ボタン
 const LY = initLayout({ $, $$, esc, toast, busy, unbusy, touch, P: () => P, cur: () => cur, sb: () => sb, renderPlan,
