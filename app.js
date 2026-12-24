@@ -5,6 +5,7 @@ import {
 } from "./consts.js";
 import { create3D, southVec, furnPreview } from "./view3d.js";
 import { initEquip } from "./equip.js";
+import { initBoard } from "./board.js";
 
 const CFG = window.MD_CONFIG || {};
 const $ = (s, el = document) => el.querySelector(s);
@@ -2249,6 +2250,7 @@ async function pullAllInner() {
   await pullFurn();
   await pullMeets();
   await EQ.pull();
+  await BD.pull();
   const { data, error } = await sb.from("hb_plans").select("id,name,data,updated_at,deleted");
   if (error) { setSync("同期できません"); console.warn(error); return; }
   let changedAny = false;
@@ -2694,6 +2696,7 @@ function setView(v) {
   if (v === "land") renderLand();
   if (v === "meet") renderMeets();
   if (v === "equip") EQ.render();
+  if (v === "board") BD.render();
 }
 $$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v === "check" ? lastCheck : b.dataset.v));
 $$(".subseg [data-sub]").forEach((b) => b.onclick = () => setView(b.dataset.sub));
@@ -2723,6 +2726,9 @@ setInterval(() => { if (session && member && document.visibilityState === "visib
 // 設備くらべ（equip.js）。打合せとは別のファイルに分けている
 const EQ = initEquip({ $, $$, esc, toast, busy, busyMsg, unbusy, modal, ensureMember, uid, saveDB, imgToJpeg, loadPdfJs, setSync, DB,
   P: () => P, view: () => view, sb: () => sb, session: () => session, member: () => member });
+// 好きな部屋ボード（board.js）。設備・打合せとは別のファイル
+const BD = initBoard({ $, $$, esc, toast, busy, busyMsg, unbusy, modal, ensureMember, uid, saveDB, setSync, DB,
+  view: () => view, sb: () => sb, session: () => session, member: () => member });
 renderPickers(); updUndo();
 $("#planName").textContent = P.name;
 ["ghostBtn", "snapBtn", "furnBtn"].forEach((id) => $("#" + id).classList.add("on"));

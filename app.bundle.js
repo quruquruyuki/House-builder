@@ -1694,6 +1694,495 @@ ${text}`;
     return { render, pull, cats: EQ_CATS };
   }
 
+  // board.js
+  function initBoard(X) {
+    const { $: $2, $$: $$2, esc: esc2, toast: toast2, busy: busy2, busyMsg: busyMsg2, unbusy: unbusy2, modal: modal2, ensureMember: ensureMember2, uid: uid2, saveDB: saveDB2 } = X;
+    const STORE_MAX = 2400, STORE_Q = 0.92, AI_MAX = 1568, THUMB_MAX = 520;
+    const DB2 = X.DB;
+    DB2.board || (DB2.board = {});
+    DB2.boardMeta || (DB2.boardMeta = {});
+    const BT = () => DB2.board;
+    let filter = "", open = null, show = false;
+    const urls = {};
+    async function callAI2(body) {
+      const sb2 = X.sb();
+      if (!sb2) throw new Error("\u901A\u4FE1\u306E\u6E96\u5099\u304C\u3067\u304D\u3066\u3044\u307E\u305B\u3093\u3002\u30CD\u30C3\u30C8\u306B\u3064\u306A\u304C\u3063\u3066\u3044\u308B\u304B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044");
+      const { data } = await sb2.auth.getSession();
+      const ses = data.session;
+      if (!ses) throw new Error("\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044\uFF08\u53F3\u4E0A\u306E\u2699\uFE0E\uFF09");
+      const C = window.MD_CONFIG || {};
+      const r = await fetch(`${C.url}/functions/v1/house-builder-board`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${ses.access_token}`, apikey: C.key }, body: JSON.stringify(body) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || `\u30A8\u30E9\u30FC\uFF08${r.status}\uFF09`);
+      return d;
+    }
+    const people = () => {
+      const p = (DB2.owners || []).filter((x) => x && x !== "\u5171\u6709");
+      return p.length ? p : ["\u81EA\u5206", "\u59BB"];
+    };
+    function touch2(p) {
+      p.updated = Date.now();
+      BT()[p.id] = p;
+      saveDB2();
+      push(p.id);
+    }
+    async function push(id) {
+      const sb2 = X.sb(), ses = X.session();
+      if (!sb2 || !ses || !X.member()) return;
+      const isMeta = id === "meta_summary";
+      const p = isMeta ? DB2.boardMeta : BT()[id];
+      const row = p ? { id, user_id: ses.user.id, data: p, deleted: false, updated_at: new Date(p.updated || Date.now()).toISOString() } : { id, user_id: ses.user.id, data: {}, deleted: true, updated_at: (/* @__PURE__ */ new Date()).toISOString() };
+      const { error } = await sb2.from("hb_board").upsert(row);
+      if (error) {
+        console.warn(error);
+        X.setSync("\u90E8\u5C4B\u30DC\u30FC\u30C9\u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F");
+      }
+    }
+    async function pull() {
+      const sb2 = X.sb();
+      if (!sb2 || !X.session() || !X.member()) return;
+      const { data, error } = await sb2.from("hb_board").select("id,data,updated_at,deleted");
+      if (error) return console.warn(error);
+      const remote = /* @__PURE__ */ new Set();
+      for (const r of data || []) {
+        if (r.id === "meta_summary") {
+          if (!r.deleted && (DB2.boardMeta.updated || 0) < Date.parse(r.updated_at)) DB2.boardMeta = r.data || {};
+          continue;
+        }
+        remote.add(r.id);
+        if (r.deleted) {
+          delete BT()[r.id];
+          continue;
+        }
+        const l = BT()[r.id];
+        if (!l || (l.updated || 0) < Date.parse(r.updated_at)) BT()[r.id] = r.data;
+      }
+      for (const id of Object.keys(BT())) if (!remote.has(id)) push(id);
+      saveDB2();
+      if (X.view() === "board") render();
+    }
+    function loadImg(blob) {
+      return new Promise((res, rej) => {
+        const u = URL.createObjectURL(blob);
+        const im = new Image();
+        im.onload = () => res({ im, u });
+        im.onerror = () => {
+          URL.revokeObjectURL(u);
+          rej(new Error("\u753B\u50CF\u3068\u3057\u3066\u8AAD\u3081\u307E\u305B\u3093\u3067\u3057\u305F"));
+        };
+        im.src = u;
+      });
+    }
+    function draw(im, max, q) {
+      const w = im.naturalWidth, h = im.naturalHeight, s = Math.min(1, max / Math.max(w, h));
+      const c = document.createElement("canvas");
+      c.width = Math.round(w * s);
+      c.height = Math.round(h * s);
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, c.width, c.height);
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(im, 0, 0, c.width, c.height);
+      return new Promise((res) => c.toBlob((b) => res({ blob: b, w: c.width, h: c.height }), "image/jpeg", q));
+    }
+    const toB64 = (blob) => new Promise((res) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(",")[1]);
+      r.readAsDataURL(blob);
+    });
+    async function prepare(blob) {
+      const { im, u } = await loadImg(blob);
+      try {
+        const w = im.naturalWidth, h = im.naturalHeight;
+        const keep = /jpe?g/i.test(blob.type) && Math.max(w, h) <= STORE_MAX && blob.size <= 3 * 1024 * 1024;
+        const full = keep ? { blob, w, h } : await draw(im, STORE_MAX, STORE_Q);
+        const thumb = await draw(im, THUMB_MAX, 0.82);
+        const ai = await draw(im, AI_MAX, 0.88);
+        return { full, thumb, ai: await toB64(ai.blob) };
+      } finally {
+        URL.revokeObjectURL(u);
+      }
+    }
+    async function upload(path, blob) {
+      const { error } = await X.sb().storage.from("house-builder").upload(path, blob, { contentType: "image/jpeg", upsert: true });
+      if (error) throw new Error("\u5199\u771F\u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + error.message);
+    }
+    async function signed(paths) {
+      const need = paths.filter((p) => p && (!urls[p] || Date.now() - urls[p].at > 50 * 6e4));
+      if (need.length && X.sb() && X.session()) {
+        const { data } = await X.sb().storage.from("house-builder").createSignedUrls(need, 3600);
+        for (const d of data || []) if (d.signedUrl) urls[d.path] = { url: d.signedUrl, at: Date.now() };
+      }
+    }
+    const urlOf = (p) => p && urls[p] ? urls[p].url : "";
+    async function addBlobs(list, opt = {}) {
+      if (!X.session()) return toast2("\u5199\u771F\u3092\u5165\u308C\u308B\u306B\u306F\u3001\u53F3\u4E0A\u306E\u2699\uFE0E\u3067\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044", "ng");
+      if (!await ensureMember2()) return;
+      let ok = 0, unread = 0;
+      busy2("\u5199\u771F\u3092\u6E96\u5099\u3057\u3066\u3044\u307E\u3059\u2026");
+      try {
+        for (let k = 0; k < list.length; k++) {
+          const it = list[k];
+          const n = list.length > 1 ? `\uFF08${k + 1}/${list.length}\uFF09` : "";
+          busyMsg2(`\u5199\u771F\u3092\u6E96\u5099\u3057\u3066\u3044\u307E\u3059\u2026${n}`);
+          let blob = it.blob, src = it.src;
+          if (it.url) {
+            busyMsg2(`\u30DA\u30FC\u30B8\u304B\u3089\u5199\u771F\u3092\u53D6\u3063\u3066\u3044\u307E\u3059\u2026${n}`);
+            const r = await callAI2({ action: "boardRead", url: it.url });
+            const bin = atob(r.fetched.data);
+            const a = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+            blob = new Blob([a], { type: r.fetched.type || "image/jpeg" });
+            src = { kind: "url", url: it.url, ...r.fetched.page ? { page: r.fetched.page } : {} };
+          }
+          const pr = await prepare(blob);
+          const id = uid2();
+          busyMsg2(`\u5199\u771F\u3092\u4FDD\u5B58\u3057\u3066\u3044\u307E\u3059\u2026${n}`);
+          await upload(`board/${id}.jpg`, pr.full.blob);
+          await upload(`board/${id}_t.jpg`, pr.thumb.blob);
+          const p = {
+            id,
+            path: `board/${id}.jpg`,
+            thumb: `board/${id}_t.jpg`,
+            w: pr.full.w,
+            h: pr.full.h,
+            bytes: pr.full.blob.size,
+            src,
+            likes: [...opt.likes || []],
+            no: [],
+            memo: opt.memo || "",
+            tags: null,
+            created: Date.now()
+          };
+          touch2(p);
+          ok++;
+          busyMsg2(`AI\u304C\u5E8A\u30FB\u58C1\u30FB\u7167\u660E\u30FB\u7D20\u6750\u3092\u8AAD\u307F\u53D6\u3063\u3066\u3044\u307E\u3059\u2026${n}`);
+          try {
+            const r = await callAI2({ action: "boardRead", image: pr.ai, note: p.memo });
+            p.tags = r.tags;
+            touch2(p);
+          } catch (e) {
+            console.warn(e);
+            unread++;
+          }
+        }
+        unbusy2();
+        toast2(`${ok}\u679A\u3092\u8DB3\u3057\u307E\u3057\u305F${unread ? `\uFF08${unread}\u679A\u306F\u8AAD\u307F\u53D6\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u5199\u771F\u3092\u958B\u3044\u3066\u300C\u8AAD\u307F\u53D6\u308A\u76F4\u3059\u300D\uFF09` : ""}`);
+      } catch (e) {
+        unbusy2();
+        toast2((ok ? `${ok}\u679A\u306F\u8DB3\u305B\u307E\u3057\u305F\u3002` : "") + (e.message || e), "ng");
+      }
+      render();
+    }
+    function addFlow(preset) {
+      if (!X.session()) return toast2("\u5199\u771F\u3092\u5165\u308C\u308B\u306B\u306F\u3001\u53F3\u4E0A\u306E\u2699\uFE0E\u3067\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044", "ng");
+      const ps = people();
+      const likes = new Set((preset == null ? void 0 : preset.likes) || []);
+      const m = modal2(
+        "\u597D\u304D\u306A\u90E8\u5C4B\u306E\u5199\u771F\u3092\u8DB3\u3059",
+        `
+      <div class="form">
+        <div class="row"><label>\u5199\u771F\u30FB\u30B9\u30AF\u30B7\u30E7\uFF08\u3044\u304F\u3064\u3067\u3082\uFF09</label><input type="file" id="bdFile" accept="image/*" multiple></div>
+        <div class="row"><label>\u307E\u305F\u306F\u5199\u771F\u306EURL\u30FB\u30DA\u30FC\u30B8\u306EURL</label><input id="bdUrl" placeholder="https://\u2026" inputmode="url"></div>
+        <div class="row"><label>\u3060\u308C\u304C\u6C17\u306B\u5165\u3063\u305F\uFF1F</label><div class="owners" id="bdWho">${ps.map((x) => `<button data-bw="${esc2(x)}" class="${likes.has(x) ? "on" : ""}">\u2665 ${esc2(x)}</button>`).join("")}</div></div>
+        <div class="row"><label>\u30E1\u30E2\uFF08\u3069\u3053\u304C\u597D\u304D\u304B\u30FB\u3042\u308C\u3070\uFF09</label><input id="bdMemo" placeholder="\u4F8B\uFF1A\u30AD\u30C3\u30C1\u30F3\u306E\u7167\u660E\u304C\u597D\u304D"></div>
+      </div>
+      <p class="hint">\u30A4\u30F3\u30B9\u30BF\u306F\u3001\u5199\u771F\u3092\u9577\u62BC\u3057\u3067\u4FDD\u5B58\u3059\u308B\u304B\u30B9\u30AF\u30B7\u30E7\u306B\u3057\u3066\u5165\u308C\u308B\u306E\u304C\u78BA\u5B9F\u3067\u3059\uFF08\u30DA\u30FC\u30B8\u306EURL\u306F\u958B\u3051\u306A\u3044\u3053\u3068\u304C\u3042\u308A\u307E\u3059\uFF09\u3002\u3053\u306E\u753B\u9762\u3092\u958B\u3044\u3066\u3044\u306A\u3044\u3068\u304D\u3082\u3001\u5199\u771F\u3092\u30B3\u30D4\u30FC\u3057\u3066\u597D\u307F\u30BF\u30D6\u3067\u8CBC\u308A\u4ED8\u3051\u308C\u3070\u8DB3\u305B\u307E\u3059\u3002</p>
+      <p class="hint">\u5199\u771F\u306F\u9577\u8FBA2400px\u307E\u3067\u306E\u9AD8\u753B\u8CEA\u3067\u4FDD\u5B58\u3057\u307E\u3059\uFF08\u5143\u304C\u5C0F\u3055\u3051\u308C\u3070\u305D\u306E\u307E\u307E\uFF09\u3002</p>`,
+        [["no", "\u3084\u3081\u308B", ""], ["go", "\u8DB3\u3059", "pri"]],
+        (a) => {
+          if (a !== "go") return;
+          const files = [...$2("#bdFile", m).files], url = $2("#bdUrl", m).value.trim(), memo = $2("#bdMemo", m).value.trim().slice(0, 200);
+          if (!files.length && !url) return toast2("\u5199\u771F\u304BURL\u3092\u5165\u308C\u3066\u304F\u3060\u3055\u3044", "ng");
+          const list = files.map((f) => ({ blob: f, src: { kind: "file", name: f.name } }));
+          if (url) list.push({ url });
+          addBlobs(list, { likes: [...likes], memo });
+        }
+      );
+      $$2("[data-bw]", m).forEach((b) => b.onclick = () => {
+        const x = b.dataset.bw;
+        likes.has(x) ? likes.delete(x) : likes.add(x);
+        b.classList.toggle("on", likes.has(x));
+      });
+    }
+    document.addEventListener("paste", (e) => {
+      var _a, _b, _c;
+      if (X.view() !== "board" || document.querySelector(".modal")) return;
+      if ((_b = (_a = e.target) == null ? void 0 : _a.closest) == null ? void 0 : _b.call(_a, "input,textarea")) return;
+      const files = [...((_c = e.clipboardData) == null ? void 0 : _c.items) || []].filter((i) => i.type.startsWith("image/")).map((i) => i.getAsFile()).filter(Boolean);
+      if (!files.length) return;
+      e.preventDefault();
+      addBlobs(files.map((f) => ({ blob: f, src: { kind: "paste" } })));
+    });
+    const keyName = (k) => k.split(":").slice(1).join(":");
+    const keyCat = (k) => k.split(":")[0];
+    function tally(list) {
+      var _a;
+      const ps = people(), per = {};
+      for (const p of list) for (const k of ((_a = p.tags) == null ? void 0 : _a.keys) || []) for (const n of p.likes || []) {
+        (per[k] || (per[k] = {}))[n] = (per[k][n] || 0) + 1;
+      }
+      const likers = ps.filter((n) => list.some((p) => (p.likes || []).includes(n)));
+      const rows = Object.entries(per).map(([k, c]) => ({ k, c, tot: Object.values(c).reduce((a, b) => a + b, 0), all: likers.length > 1 && likers.every((n) => c[n]) }));
+      rows.sort((a, b) => b.all - a.all || b.tot - a.tot);
+      return { likers, common: rows.filter((r) => r.all), only: Object.fromEntries(likers.map((n) => [n, rows.filter((r) => !r.all && r.c[n] && Object.keys(r.c).length === 1 && r.tot >= 1).slice(0, 8)])) };
+    }
+    const sig = (list) => list.filter((p) => (p.likes || []).length && p.tags).map((p) => `${p.id}:${(p.likes || []).slice().sort().join("+")}:${(p.no || []).join("+")}`).sort().join("|");
+    function sorted() {
+      return Object.values(BT()).sort((a, b) => (b.created || 0) - (a.created || 0));
+    }
+    function filtered(all) {
+      const ps = people();
+      if (!filter) return all;
+      if (filter === "*all") return all.filter((p) => ps.every((n) => (p.likes || []).includes(n)));
+      if (filter === "*none") return all.filter((p) => !(p.likes || []).length);
+      return all.filter((p) => (p.likes || []).includes(filter) && !ps.every((n) => (p.likes || []).includes(n)));
+    }
+    async function render() {
+      var _a;
+      const box = $2("#boards");
+      if (!box) return;
+      if (open && BT()[open]) return renderOne(BT()[open]);
+      open = null;
+      if (show) return renderShow();
+      const all = sorted(), ps = people(), list = filtered(all), T2 = tally(all);
+      const both = all.filter((p) => ps.every((n) => (p.likes || []).includes(n))).length;
+      const S = (_a = DB2.boardMeta) == null ? void 0 : _a.summary, stale = S && DB2.boardMeta.sig !== sig(all);
+      box.innerHTML = `
+      <h1 class="pg">\u597D\u304D\u306A\u90E8\u5C4B\u30DC\u30FC\u30C9<small>${all.length}</small></h1>
+      <div class="btns" style="margin:0 0 12px"><button class="btn pri" id="bdAdd">\uFF0B \u5199\u771F\u3092\u8DB3\u3059</button>${all.length ? `<button class="btn" id="bdShow">\u6253\u3061\u5408\u308F\u305B\u3067\u898B\u305B\u308B</button>` : ""}</div>
+      ${all.length ? "" : `<div class="card"><p class="hint">\u30A4\u30F3\u30B9\u30BF\u3084\u30CD\u30C3\u30C8\u3067\u898B\u305F\u3001\u597D\u304D\u306A\u90E8\u5C4B\u306E\u5199\u771F\u3092\u5165\u308C\u3066\u304F\u3060\u3055\u3044\u3002AI\u304C\u5E8A\u30FB\u58C1\u306E\u8272\u3001\u7167\u660E\u3001\u7D20\u6750\u3001\u96F0\u56F2\u6C17\u3092\u8AAD\u307F\u53D6\u308A\u307E\u3059\u3002\u5199\u771F\u3054\u3068\u306B${ps.map(esc2).join("\u30FB")}\u306E\u3060\u308C\u304C\u6C17\u306B\u5165\u3063\u305F\u304B\u3092\u4ED8\u3051\u308B\u3068\u3001\u4E8C\u4EBA\u306E\u597D\u307F\u306E\u5171\u901A\u70B9\u3068\u9055\u3044\u304C\u307E\u3068\u307E\u308A\u307E\u3059\u3002</p></div>`}
+      ${all.length ? summaryCard(T2, S, stale, all) : ""}
+      ${all.length ? `<div class="filt">${[["", "\u3059\u3079\u3066"], ["*all", `\u307F\u3093\u306A\u597D\u304D ${both}`], ...ps.map((n) => [n, `${n}\u3060\u3051`]), ["*none", "\u5370\u306A\u3057"]].map(([k, l]) => `<button class="tb ${filter === k ? "on" : ""}" data-bf="${esc2(k)}">${esc2(l)}</button>`).join("")}</div>
+      <div class="bdgrid">${list.map(tile).join("") || `<p class="hint">\u3053\u306E\u7D5E\u308A\u8FBC\u307F\u306E\u5199\u771F\u306F\u3042\u308A\u307E\u305B\u3093\u3002</p>`}</div>` : ""}
+      <p class="hint" style="margin-top:12px">\u5199\u771F\u3068\u307E\u3068\u3081\u306F\u5BB6\u65CF\u306E\u30A2\u30AB\u30A6\u30F3\u30C8\u3068\u3082\u5171\u6709\u3055\u308C\u307E\u3059\u3002${X.session() ? "" : "\u5199\u771F\u3092\u5165\u308C\u308B\u306B\u306F\u3001\u53F3\u4E0A\u306E\u2699\uFE0E\uFF08\u8A2D\u5B9A\uFF09\u3067\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044\u3002"}${ps.length < 2 ? "\u300C\u5BB6\u5177\u300D\u30BF\u30D6\u306E\u6301\u3061\u4E3B\u306B\u5BB6\u65CF\u306E\u540D\u524D\u3092\u8DB3\u3059\u3068\u3001\u3053\u3053\u306B\u3082\u51FA\u307E\u3059\u3002" : ""}</p>`;
+      $2("#bdAdd").onclick = () => addFlow();
+      const sh = $2("#bdShow");
+      if (sh) sh.onclick = () => {
+        show = true;
+        render();
+        $2("#v-board .scroll").scrollTop = 0;
+      };
+      $$2("[data-bf]", box).forEach((b) => b.onclick = () => {
+        filter = b.dataset.bf;
+        render();
+      });
+      $$2("[data-bo]", box).forEach((b) => b.onclick = () => {
+        open = b.dataset.bo;
+        render();
+        $2("#v-board .scroll").scrollTop = 0;
+      });
+      $$2("[data-bl]", box).forEach((b) => b.onclick = (e) => {
+        e.stopPropagation();
+        like(BT()[b.dataset.bl], b.dataset.n);
+      });
+      bindSummary(box, all);
+      await signed(list.map((p) => p.thumb));
+      $$2("img[data-th]", box).forEach((im) => {
+        const u = urlOf(im.dataset.th);
+        if (u) im.src = u;
+      });
+    }
+    function like(p, n) {
+      if (!p) return;
+      const s = new Set(p.likes || []);
+      s.has(n) ? s.delete(n) : s.add(n);
+      p.likes = [...s];
+      p.no = (p.no || []).filter((x) => !s.has(x));
+      touch2(p);
+      render();
+    }
+    function tile(p) {
+      var _a, _b;
+      const ps = people();
+      return `<div class="bdtile" data-bo="${esc2(p.id)}">
+      <div class="bdimg"><img data-th="${esc2(p.thumb)}" alt="" loading="lazy">${p.tags ? "" : `<span class="tag sell bdun">\u672A\u8AAD\u307F\u53D6\u308A</span>`}</div>
+      <div class="bdmeta">${((_a = p.tags) == null ? void 0 : _a.mood) ? `<small>${esc2(p.tags.mood)}</small>` : ((_b = p.tags) == null ? void 0 : _b.room) ? `<small>${esc2(p.tags.room)}</small>` : ""}
+        <div class="bdlikes">${ps.map((n) => `<button data-bl="${esc2(p.id)}" data-n="${esc2(n)}" class="${(p.likes || []).includes(n) ? "on" : ""}">\u2665 ${esc2(n)}</button>`).join("")}</div></div>
+    </div>`;
+    }
+    function chips(rows, max = 10) {
+      return rows.slice(0, max).map((r) => `<span class="bdchip"><i>${esc2(keyCat(r.k))}</i>${esc2(keyName(r.k))}<small>${Object.entries(r.c).map(([n, c]) => `${esc2(n)}${c}`).join("\u30FB")}</small></span>`).join("");
+    }
+    const sw = (cs) => (cs || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c.hex || "")).map((c) => `<span class="bdsw"><b style="background:${c.hex}"></b>${esc2(c.name)}</span>`).join("");
+    function summaryCard(T2, S, stale, all) {
+      const liked = all.filter((p) => (p.likes || []).length && p.tags).length;
+      return `<div class="card">
+      <h3>\u4E8C\u4EBA\u306E\u597D\u307F\u306E\u5171\u901A\u70B9</h3>
+      ${T2.common.length ? `<div class="bdchips">${chips(T2.common)}</div>` : `<p class="hint">${T2.likers.length < 2 ? "\u4E8C\u4EBA\u3068\u3082\u2665\u3092\u4ED8\u3051\u305F\u5199\u771F\u304C\u51FA\u3066\u304F\u308B\u3068\u3001\u5171\u901A\u70B9\u304C\u3053\u3053\u306B\u51FA\u307E\u3059\u3002" : "\u307E\u3060\u5171\u901A\u70B9\u306F\u898B\u3064\u304B\u3063\u3066\u3044\u307E\u305B\u3093\u3002\u5199\u771F\u3092\u8DB3\u3059\u3068\u51FA\u3066\u304D\u307E\u3059\u3002"}</p>`}
+      ${T2.likers.length > 1 ? T2.likers.map((n) => {
+        var _a;
+        return ((_a = T2.only[n]) == null ? void 0 : _a.length) ? `<p class="bdwho">${esc2(n)}\u3060\u3051</p><div class="bdchips">${chips(T2.only[n], 6)}</div>` : "";
+      }).join("") : ""}
+      ${S ? `<div class="bdsum">
+        ${S.pitch ? `<p class="bdpitch">${esc2(S.pitch)}</p>` : ""}
+        ${(S.palette || []).length ? `<div class="bdsws">${sw(S.palette)}</div>` : ""}
+        ${(S.common || []).length ? `<p class="bdwho">\u5171\u901A\u70B9</p><ul class="mtul">${S.common.map((c) => `<li><b>${esc2(c.point)}</b> <small class="hint">${esc2(c.why || "")}</small></li>`).join("")}</ul>` : ""}
+        ${(S.people || []).filter((x) => (x.points || []).length).map((x) => `<p class="bdwho">${esc2(x.name)}\u3089\u3057\u3055</p><ul class="mtul">${x.points.map((t) => `<li>${esc2(t)}</li>`).join("")}</ul>`).join("")}
+        ${(S.gaps || []).length ? `<p class="bdwho">\u8A71\u3057\u5408\u3046\u3068\u3088\u3044\u3068\u3053\u308D</p><ul class="mtul">${S.gaps.map((t) => `<li>${esc2(t)}</li>`).join("")}</ul>` : ""}
+        ${(S.ask || []).length ? `<p class="bdwho">\u6253\u3061\u5408\u308F\u305B\u3067\u805E\u304F\u3053\u3068</p><ul class="mtul">${S.ask.map((t) => `<li>${esc2(t)}</li>`).join("")}</ul>` : ""}
+        <p class="hint">${stale ? "\u5199\u771F\u3084\u2665\u304C\u5909\u308F\u3063\u305F\u306E\u3067\u3001\u307E\u3068\u3081\u76F4\u305B\u307E\u3059\u3002" : `${new Date(DB2.boardMeta.at || 0).toLocaleDateString("ja-JP")}\u306B\u307E\u3068\u3081\u307E\u3057\u305F\u3002`}</p>
+      </div>` : ""}
+      <div class="btns">${liked >= 2 ? `<button class="btn ${S && !stale ? "" : "pri"}" id="bdSum">${S ? "\u307E\u3068\u3081\u76F4\u3059" : "AI\u3067\u6587\u7AE0\u306B\u307E\u3068\u3081\u308B"}</button>` : ""}${S ? `<button class="btn" id="bdCopy">\u307E\u3068\u3081\u3092\u30B3\u30D4\u30FC</button>` : ""}</div>
+    </div>`;
+    }
+    function bindSummary(box, all) {
+      const b = $2("#bdSum", box);
+      if (b) b.onclick = () => summarize(all);
+      const c = $2("#bdCopy", box);
+      if (c) c.onclick = () => copySummary();
+    }
+    async function summarize(all) {
+      if (!X.session()) return toast2("\u307E\u3068\u3081\u308B\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044", "ng");
+      if (!await ensureMember2()) return;
+      busy2("\u4E8C\u4EBA\u306E\u597D\u307F\u3092\u307E\u3068\u3081\u3066\u3044\u307E\u3059\u2026\uFF0830\u79D2\u307B\u3069\uFF09");
+      try {
+        const photos = all.filter((p) => p.tags).map((p) => ({ likes: p.likes || [], no: p.no || [], memo: p.memo || "", tags: { room: p.tags.room, mood: p.tags.mood, keys: p.tags.keys, colors: p.tags.colors } }));
+        const r = await callAI2({ action: "boardSummary", photos, people: people() });
+        DB2.boardMeta = { summary: r.summary, sig: sig(all), at: Date.now(), updated: Date.now() };
+        saveDB2();
+        push("meta_summary");
+        unbusy2();
+        toast2("\u307E\u3068\u3081\u307E\u3057\u305F");
+        render();
+      } catch (e) {
+        unbusy2();
+        toast2("\u307E\u3068\u3081\u3089\u308C\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + (e.message || e), "ng");
+      }
+    }
+    function summaryText() {
+      var _a;
+      const S = (_a = DB2.boardMeta) == null ? void 0 : _a.summary;
+      if (!S) return "";
+      const L = ["\u3010\u597D\u304D\u306A\u90E8\u5C4B\u306E\u611F\u3058\u3011", S.pitch || ""];
+      if ((S.common || []).length) L.push("", "\u25A0 \u5171\u901A\u306E\u597D\u307F", ...S.common.map((c) => `\u30FB${c.point}`));
+      if ((S.palette || []).length) L.push("", "\u25A0 \u8272", ...S.palette.map((c) => `\u30FB${c.name}\uFF08${c.hex}\uFF09`));
+      for (const x of S.people || []) if ((x.points || []).length) L.push("", `\u25A0 ${x.name}\u306E\u597D\u307F`, ...x.points.map((t) => `\u30FB${t}`));
+      if ((S.gaps || []).length) L.push("", "\u25A0 \u8A71\u3057\u5408\u3046\u3068\u3053\u308D", ...S.gaps.map((t) => `\u30FB${t}`));
+      if ((S.ask || []).length) L.push("", "\u25A0 \u805E\u304D\u305F\u3044\u3053\u3068", ...S.ask.map((t) => `\u30FB${t}`));
+      return L.join("\n");
+    }
+    async function copySummary() {
+      try {
+        await navigator.clipboard.writeText(summaryText());
+        toast2("\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F");
+      } catch {
+        modal2("\u307E\u3068\u3081", `<textarea rows="14" style="width:100%">${esc2(summaryText())}</textarea>`);
+      }
+    }
+    async function renderShow() {
+      var _a;
+      const box = $2("#boards"), ps = people(), all = sorted();
+      const S = (_a = DB2.boardMeta) == null ? void 0 : _a.summary, T2 = tally(all);
+      const order = all.filter((p) => (p.likes || []).length).sort((a, b) => (b.likes || []).length - (a.likes || []).length || (b.created || 0) - (a.created || 0));
+      box.innerHTML = `
+      <div class="btns" style="margin:0 0 10px"><button class="btn" id="bdBack">\u2039 \u3082\u3069\u308B</button></div>
+      <h1 class="pg">\u597D\u304D\u306A\u90E8\u5C4B\u306E\u611F\u3058</h1>
+      ${(S == null ? void 0 : S.pitch) ? `<div class="card"><p class="bdpitch">${esc2(S.pitch)}</p>${(S.palette || []).length ? `<div class="bdsws">${sw(S.palette)}</div>` : ""}</div>` : ""}
+      ${T2.common.length ? `<div class="card"><h3>\u4E8C\u4EBA\u306B\u5171\u901A\u306E\u597D\u307F</h3><div class="bdchips">${chips(T2.common, 14)}</div></div>` : ""}
+      <div class="bdshow">${order.map((p) => {
+        var _a2;
+        return `<figure data-bo="${esc2(p.id)}"><img data-full="${esc2(p.path)}" alt="">
+        <figcaption><b>${(p.likes || []).map(esc2).join("\u30FB")}\u304C\u597D\u304D</b>${((_a2 = p.tags) == null ? void 0 : _a2.mood) ? `\u3000${esc2(p.tags.mood)}` : ""}${p.memo ? `<br><small>${esc2(p.memo)}</small>` : ""}</figcaption></figure>`;
+      }).join("") || `<p class="hint">\u2665\u3092\u4ED8\u3051\u305F\u5199\u771F\u304C\u307E\u3060\u3042\u308A\u307E\u305B\u3093\u3002</p>`}</div>`;
+      $2("#bdBack").onclick = () => {
+        show = false;
+        render();
+      };
+      $$2("[data-bo]", box).forEach((b) => b.onclick = () => {
+        open = b.dataset.bo;
+        render();
+        $2("#v-board .scroll").scrollTop = 0;
+      });
+      await signed(order.map((p) => p.path));
+      $$2("img[data-full]", box).forEach((im) => {
+        const u = urlOf(im.dataset.full);
+        if (u) im.src = u;
+      });
+    }
+    async function renderOne(p) {
+      var _a, _b;
+      const box = $2("#boards"), ps = people(), t = p.tags || {};
+      const row = (h, v) => v && (Array.isArray(v) ? v.length : true) ? `<tr><th>${esc2(h)}</th><td>${esc2(Array.isArray(v) ? v.join("\u3001") : v)}</td></tr>` : "";
+      box.innerHTML = `
+      <div class="btns" style="margin:0 0 10px"><button class="btn" id="bdBack">\u2039 \u4E00\u89A7</button><button class="btn" id="bdZoom">\u62E1\u5927</button></div>
+      <div class="bdbig" id="bdBig"><img id="bdImg" alt=""></div>
+      <div class="card">
+        <div class="bdlikes big">${ps.map((n) => `<button data-bl="${esc2(p.id)}" data-n="${esc2(n)}" class="${(p.likes || []).includes(n) ? "on" : ""}">\u2665 ${esc2(n)}</button>`).join("")}</div>
+        ${ps.length ? `<p class="hint" style="margin-top:6px">\u597D\u304D\u3058\u3083\u306A\u3044\uFF1A${ps.map((n) => `<label style="margin-right:10px"><input type="checkbox" data-bn="${esc2(n)}" ${(p.no || []).includes(n) ? "checked" : ""}> ${esc2(n)}</label>`).join("")}</p>` : ""}
+        <div class="row" style="margin-top:8px"><label class="hint">\u30E1\u30E2</label><input id="bdMemo1" value="${esc2(p.memo || "")}" placeholder="\u3069\u3053\u304C\u597D\u304D\u304B" style="width:100%"></div>
+      </div>
+      <div class="card">
+        <h3>${t.mood ? esc2(t.mood) : "AI\u306E\u8AAD\u307F\u53D6\u308A"}</h3>
+        ${p.tags ? `<table class="t bdt">${row("\u90E8\u5C4B", t.room)}${row("\u96F0\u56F2\u6C17", t.style)}${row("\u5E8A", t.floor)}${row("\u58C1", t.wall)}${row("\u5929\u4E95", t.ceiling)}${row("\u7167\u660E", t.lighting)}${row("\u7D20\u6750", t.materials)}${row("\u3064\u304F\u308A", t.features)}${row("\u5BB6\u5177\u30FB\u5C0F\u7269", t.furniture)}</table>
+          ${(t.colors || []).length ? `<div class="bdsws" style="margin-top:8px">${sw(t.colors)}</div>` : ""}` : `<p class="hint">\u307E\u3060\u8AAD\u307F\u53D6\u308C\u3066\u3044\u307E\u305B\u3093\u3002</p>`}
+        <div class="btns"><button class="btn" id="bdRe">${p.tags ? "\u8AAD\u307F\u53D6\u308A\u76F4\u3059" : "\u8AAD\u307F\u53D6\u308B"}</button></div>
+      </div>
+      <p class="hint">${p.w ? `${p.w}\xD7${p.h}px\u30FB${Math.max(1, Math.round((p.bytes || 0) / 1024))}KB` : ""}${((_a = p.src) == null ? void 0 : _a.kind) === "url" ? `\u30FBURL\u304B\u3089` : ((_b = p.src) == null ? void 0 : _b.name) ? `\u30FB${esc2(p.src.name)}` : ""}</p>
+      <div class="btns"><button class="btn danger" id="bdDel">\u3053\u306E\u5199\u771F\u3092\u6D88\u3059</button></div>`;
+      $2("#bdBack").onclick = () => {
+        open = null;
+        render();
+      };
+      $$2("[data-bl]", box).forEach((b) => b.onclick = () => like(p, b.dataset.n));
+      $$2("[data-bn]", box).forEach((c) => c.onchange = () => {
+        const s = new Set(p.no || []);
+        c.checked ? s.add(c.dataset.bn) : s.delete(c.dataset.bn);
+        p.no = [...s];
+        if (c.checked) p.likes = (p.likes || []).filter((x) => x !== c.dataset.bn);
+        touch2(p);
+        render();
+      });
+      $2("#bdMemo1").onchange = (e) => {
+        p.memo = e.target.value.trim().slice(0, 200);
+        touch2(p);
+      };
+      $2("#bdZoom").onclick = (e) => {
+        const z = $2("#bdBig").classList.toggle("zoom");
+        e.target.textContent = z ? "\u753B\u9762\u306B\u5408\u308F\u305B\u308B" : "\u62E1\u5927";
+      };
+      $2("#bdRe").onclick = () => reread(p);
+      $2("#bdDel").onclick = () => modal2("\u3053\u306E\u5199\u771F\u3092\u6D88\u3057\u307E\u3059\u304B\uFF1F", `<p class="hint">\u5BB6\u65CF\u306E\u30A2\u30AB\u30A6\u30F3\u30C8\u304B\u3089\u3082\u6D88\u3048\u307E\u3059\u3002</p>`, [["no", "\u3084\u3081\u308B", ""], ["go", "\u6D88\u3059", "danger"]], async (a) => {
+        if (a !== "go") return;
+        delete BT()[p.id];
+        saveDB2();
+        push(p.id);
+        open = null;
+        if (X.sb() && X.session()) await X.sb().storage.from("house-builder").remove([p.path, p.thumb].filter(Boolean)).catch(() => {
+        });
+        toast2("\u6D88\u3057\u307E\u3057\u305F");
+        render();
+      });
+      await signed([p.path]);
+      const im = $2("#bdImg");
+      if (im && urlOf(p.path)) im.src = urlOf(p.path);
+    }
+    async function reread(p) {
+      if (!X.session()) return toast2("\u8AAD\u307F\u53D6\u308B\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044", "ng");
+      if (!await ensureMember2()) return;
+      busy2("AI\u304C\u5E8A\u30FB\u58C1\u30FB\u7167\u660E\u30FB\u7D20\u6750\u3092\u8AAD\u307F\u53D6\u3063\u3066\u3044\u307E\u3059\u2026");
+      try {
+        await signed([p.path]);
+        const r0 = await fetch(urlOf(p.path));
+        if (!r0.ok) throw new Error("\u5199\u771F\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F");
+        const { im, u } = await loadImg(await r0.blob());
+        const ai = await draw(im, AI_MAX, 0.88);
+        URL.revokeObjectURL(u);
+        const r = await callAI2({ action: "boardRead", image: await toB64(ai.blob), note: p.memo || "" });
+        p.tags = r.tags;
+        touch2(p);
+        unbusy2();
+        toast2("\u8AAD\u307F\u53D6\u308A\u307E\u3057\u305F");
+        render();
+      } catch (e) {
+        unbusy2();
+        toast2("\u8AAD\u307F\u53D6\u308C\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + (e.message || e), "ng");
+      }
+    }
+    return { render, pull };
+  }
+
   // app.js
   var CFG = window.MD_CONFIG || {};
   var $ = (s, el = document) => el.querySelector(s);
@@ -5247,6 +5736,7 @@ ${text}`;
     await pullFurn();
     await pullMeets();
     await EQ.pull();
+    await BD.pull();
     const { data, error } = await sb.from("hb_plans").select("id,name,data,updated_at,deleted");
     if (error) {
       setSync("\u540C\u671F\u3067\u304D\u307E\u305B\u3093");
@@ -5968,6 +6458,7 @@ ${text}`;
     if (v === "land") renderLand();
     if (v === "meet") renderMeets();
     if (v === "equip") EQ.render();
+    if (v === "board") BD.render();
   }
   $$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v === "check" ? lastCheck : b.dataset.v));
   $$(".subseg [data-sub]").forEach((b) => b.onclick = () => setView(b.dataset.sub));
@@ -6055,6 +6546,25 @@ ${text}`;
     setSync,
     DB,
     P: () => P,
+    view: () => view,
+    sb: () => sb,
+    session: () => session,
+    member: () => member
+  });
+  var BD = initBoard({
+    $,
+    $$,
+    esc,
+    toast,
+    busy,
+    busyMsg,
+    unbusy,
+    modal,
+    ensureMember,
+    uid,
+    saveDB,
+    setSync,
+    DB,
     view: () => view,
     sb: () => sb,
     session: () => session,

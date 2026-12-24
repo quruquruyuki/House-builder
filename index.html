@@ -318,6 +318,24 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
 .rg.done .rgs{background:#e6f4ea;color:#2f7d4f}.rg.na .rgs{background:#efeef5;color:#8a8a96}.rg.done b,.rg.na b{color:var(--mu)}
 .rgi{display:block;font-size:12.5px;margin-top:4px;color:#3a3a44;text-align:left;border:0;background:#f4f3f8;border-radius:10px;padding:6px 9px;width:100%}
 .rgm{cursor:pointer}
+/* 好きな部屋ボード */
+.bdgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.bdtile{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(40,40,70,.06);cursor:pointer}
+.bdimg{position:relative;aspect-ratio:4/3;background:#efeef5}.bdimg img{width:100%;height:100%;object-fit:cover;display:block}
+.bdun{position:absolute;left:6px;top:6px}
+.bdmeta{padding:6px 8px 8px}.bdmeta small{display:block;font-size:11.5px;color:#55555f;line-height:1.4;margin-bottom:4px}
+.bdlikes{display:flex;gap:4px;flex-wrap:wrap}.bdlikes button{border:0;background:#f4f3f8;color:var(--mu);border-radius:999px;padding:3px 8px;font-size:11.5px;font-weight:700}
+.bdlikes button.on{background:#fde8ee;color:#c8325a}.bdlikes.big button{font-size:14px;padding:8px 14px}
+.bdchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.bdchip{font-size:12.5px;background:var(--acc2);color:#5a3c00;border-radius:12px;padding:4px 9px;line-height:1.35}.bdchip i{font-style:normal;color:#a07a2c;margin-right:4px;font-size:11px}.bdchip small{display:block;font-size:10.5px;color:#a07a2c}
+.bdwho{font-size:12.5px;font-weight:700;color:var(--mu);margin:10px 0 2px}
+.bdsum{border-top:1px solid #f0eff5;margin-top:8px;padding-top:6px}
+.bdpitch{font-size:14.5px;line-height:1.8;margin:6px 0}
+.bdsws{display:flex;flex-wrap:wrap;gap:8px}.bdsw{display:flex;align-items:center;gap:5px;font-size:12px}.bdsw b{width:22px;height:22px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.bdbig{background:#111;border-radius:16px;overflow:auto;margin-bottom:12px;max-height:75vh;-webkit-overflow-scrolling:touch}.bdbig img{display:block;width:100%;height:auto}
+.bdbig.zoom img{width:auto;max-width:none}
+.bdt td{text-align:left!important;white-space:normal!important}.bdt th{width:72px}
+.bdshow figure{margin:0 0 14px;background:#fff;border-radius:16px;overflow:hidden;cursor:pointer}.bdshow img{display:block;width:100%;height:auto}.bdshow figcaption{padding:8px 12px;font-size:13px;line-height:1.6}
 /* equipment（設備くらべ） */
 @media (max-width:460px){.tabbar{max-width:calc(100vw - 12px)}.tabbar button{min-width:0;padding-left:6px;padding-right:6px;font-size:10px}}
 .eqcard{padding:12px}
@@ -422,6 +440,7 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
   <section class="view" id="v-chk"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="num">数字</button><button data-sub="chk">チェック</button></div></div><div id="checks"></div></div></div></section>
   <section class="view" id="v-meet"><div class="scroll"><div class="wrap" id="meets"></div></div></section>
   <section class="view" id="v-equip"><div class="scroll"><div class="wrap" id="equips"></div></div></section>
+  <section class="view" id="v-board"><div class="scroll"><div class="wrap" id="boards"></div></div></section>
   <section class="view" id="v-ai"><div class="scroll"><div class="wrap form" id="ai"></div></div></section>
   <section class="view" id="v-set"><div class="scroll"><div class="wrap form" id="settings"></div></div></section>
 </main>
@@ -432,6 +451,7 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
   <button data-v="check"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg>確認<span class="dot hidden" id="ckDot"></span></button>
   <button data-v="meet"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg>打合せ</button>
   <button data-v="equip"><svg viewBox="0 0 24 24"><path d="M3 10h10a4 4 0 0 1 4 4v1"/><path d="M8 10V6h5"/><path d="M10.5 6V3.5M8.5 3.5h4"/><path d="M17 18.5v.5M17 21.5v.5"/></svg>設備</button>
+  <button data-v="board"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>好み</button>
   <button data-v="ai"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg>AI</button>
 </nav>
 <input type="file" id="jsonIn" accept="application/json,.json" class="hidden">
@@ -439,6 +459,6 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous"></script>
 <script src="config.js"></script>
-<script src="app.bundle.js?v=12" defer></script>
+<script src="app.bundle.js?v=13" defer></script>
 </body>
 </html>

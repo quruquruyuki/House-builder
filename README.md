@@ -32,19 +32,23 @@
   - 「カタログから足す」：カタログのPDF（ページを指定、8ページまで）・写真・見積のスクショ・商品ページのURL・貼り付けた文から、AIがメーカー・シリーズ・品番・サイズ・主な機能・仕様・値段を読み取る。値段は資料に書いてある数字だけ（なければ空）。元のファイルは Storage に置き、「出典」から開ける
   - 値段は「カタログの値段」と「ハウスメーカーの見積（自分で入力）」を分けて持ち、見積を入れたらそちらを使う。どこから来た値段かを表示する
   - 「これに決める」と、間取りの部屋（今の案の部屋）とのひも付け。部屋ごとに決めた設備の一覧が出る
+- **好み（好きな部屋ボード）**：インスタやネットで見た部屋の写真・スクショ・写真のURLを入れると、AIが床・壁・天井の色と素材、照明、素材、色、雰囲気を読み取る。写真ごとに「だれが気に入ったか（♥）」を付けると、二人の共通点・それぞれの好みが出る。「AIで文章にまとめる」で、打ち合わせでそのまま伝えられる言葉・色・聞くことにまとめる。「打ち合わせで見せる」で、まとめと♥の写真を大きく並べる
+  - 写真は Storage の `board/<id>.jpg`（長辺2400pxまで・高画質。元が小さいJPEGならそのまま）と一覧用の `board/<id>_t.jpg`。データは `hb_board`（まとめは id `meta_summary`）
+  - ♥を付ける人は「家具」の持ち主（「共有」以外）
 - **下絵**：図面を敷いて、2点で縮尺を合わせ、なぞって部屋を置く（AIなし）
 - **案の比べっこ**、間取り図の画像書き出し、JSONの保存・読み込み
 
 ## しくみ
 
-- **公開前に `./build.sh` を実行する**：`app.js`・`consts.js`・`view3d.js`・`equip.js` を1つの `app.bundle.js` にまとめ、古いSafari（iPadOS 13以降）でも動く形に変換する。画面が読むのは `app.bundle.js` だけ
+- **公開前に `./build.sh` を実行する**：`app.js`・`consts.js`・`view3d.js`・`equip.js`・`board.js` を1つの `app.bundle.js` にまとめ、古いSafari（iPadOS 13以降）でも動く形に変換する。画面が読むのは `app.bundle.js` だけ
 - 動かないときは、画面の上に赤い枠でエラーと端末の情報が出る
 
 - 画面：GitHub Pages（`index.html` / `app.js` / `consts.js` / `view3d.js`）。3Dは three.js r128、PDFは PDF.js（どちらもCDN）
 - データ：Supabase「quruquruyuki's Project」
-  - `hb_plans`（案）・`hb_furn`（わが家の家具）・`hb_meetings`（打ち合わせの記録）・`hb_equip`（設備の候補）… 家族（`hb_members`）なら誰でも読み書きできる
+  - `hb_plans`（案）・`hb_furn`（わが家の家具）・`hb_meetings`（打ち合わせの記録）・`hb_equip`（設備の候補）・`hb_board`（好きな部屋ボード）… 家族（`hb_members`）なら誰でも読み書きできる
   - 録音：Storage の `house-builder` バケット（非公開・家族だけ）の `meetings/<記録のid>/`、設備のカタログは `equip/<id>/`
   - ログインしていないときは端末の中（localStorage）だけに保存
+- 好きな部屋ボードの読み取り・まとめ：Edge Function `house-builder-board`（`boardRead`・`boardSummary`、`read_model` を使う）
 - 設備の読み取り：Edge Function `house-builder-equip`（`equipRead`、`read_model` を使う。house-builder とは別の関数）
 - AI：Edge Function `house-builder`（`supabase/functions/`）
   - Claude：読み取り・反映・提案（`read_model`）、チェック・家具（`review_model`）
