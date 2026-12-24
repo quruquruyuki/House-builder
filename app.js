@@ -5,6 +5,7 @@ import {
 } from "./consts.js";
 import { create3D, southVec, furnPreview } from "./view3d.js";
 import { initEquip } from "./equip.js";
+import { initEstimate } from "./estimate.js";
 import { initLandCheck } from "./landcheck.js";
 import { initBoard } from "./board.js";
 import { initPaint } from "./paint.js";
@@ -2258,6 +2259,7 @@ async function pullAllInner() {
   await pullFurn();
   await pullMeets();
   await EQ.pull();
+  await ES.pull();
   await BD.pull();
   await PT.pull();
   const { data, error } = await sb.from("hb_plans").select("id,name,data,updated_at,deleted");
@@ -2706,6 +2708,7 @@ function setView(v) {
   if (v === "land") renderLand();
   if (v === "meet") renderMeets();
   if (v === "equip") EQ.render();
+  if (v === "est") ES.render();
   if (v === "board") BD.render();
   if (v === "paint") PT.render();
   if (v === "lay") LY.render();
@@ -2738,6 +2741,9 @@ setInterval(() => { if (session && member && document.visibilityState === "visib
 // 設備くらべ（equip.js）。打合せとは別のファイルに分けている
 const EQ = initEquip({ $, $$, esc, toast, busy, busyMsg, unbusy, modal, ensureMember, uid, saveDB, imgToJpeg, loadPdfJs, setSync, DB,
   P: () => P, view: () => view, sb: () => sb, session: () => session, member: () => member });
+// 見積もり（estimate.js）。見積書を読み取って、会社どうし・版どうしを比べる
+const ES = initEstimate({ $, $$, esc, toast, busy, busyMsg, unbusy, modal, ensureMember, uid, saveDB, imgToJpeg, loadPdfJs, setSync, DB,
+  view: () => view, sb: () => sb, session: () => session, member: () => member });
 // 土地まるごとチェック（landcheck.js）。土地タブの中に出す
 const LC = initLandCheck({ $, $$, esc, toast, busy, unbusy, modal, touch, changed, ZONES, sb: () => sb });
 // 好きな部屋ボード（board.js）。設備・打合せとは別のファイル

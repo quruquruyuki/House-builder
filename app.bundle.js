@@ -1694,6 +1694,816 @@ ${text}`;
     return { render, pull, cats: EQ_CATS };
   }
 
+  // estimate.js
+  var ES_GROUPS = ["\u672C\u4F53\u5DE5\u4E8B", "\u4ED8\u5E2F\u5DE5\u4E8B", "\u8A2D\u5099", "\u30AA\u30D7\u30B7\u30E7\u30F3\u30FB\u8FFD\u52A0", "\u8AF8\u8CBB\u7528", "\u5225\u9014\u30FB\u898B\u7A4D\u5916", "\u5024\u5F15\u304D", "\u305D\u306E\u4ED6"];
+  var ES_SPECS = [
+    "\u69CB\u9020\u30FB\u5DE5\u6CD5",
+    "\u57FA\u790E",
+    "\u8010\u9707\u7B49\u7D1A",
+    "\u65AD\u71B1\uFF08\u58C1\uFF09",
+    "\u65AD\u71B1\uFF08\u5929\u4E95\u30FB\u5C4B\u6839\uFF09",
+    "\u65AD\u71B1\uFF08\u5E8A\u30FB\u57FA\u790E\uFF09",
+    "\u65AD\u71B1\u6027\u80FD\uFF08UA\u5024\u306A\u3069\uFF09",
+    "\u6C17\u5BC6\uFF08C\u5024\uFF09",
+    "\u7A93\u30FB\u30B5\u30C3\u30B7",
+    "\u30AC\u30E9\u30B9",
+    "\u7384\u95A2\u30C9\u30A2",
+    "\u5916\u58C1",
+    "\u5C4B\u6839",
+    "\u63DB\u6C17",
+    "\u7D66\u6E6F",
+    "\u592A\u967D\u5149",
+    "\u30AD\u30C3\u30C1\u30F3",
+    "\u6D74\u5BA4",
+    "\u30C8\u30A4\u30EC",
+    "\u6D17\u9762",
+    "\u5E8A\u6750",
+    "\u5EFA\u5177\u30FB\u53CE\u7D0D",
+    "\u5730\u76E4\u6539\u826F",
+    "\u4FDD\u8A3C\u30FB\u30A2\u30D5\u30BF\u30FC"
+  ];
+  var MAKERS = ["\u30A6\u30C3\u30C9\u30E9\u30F3\u30C9", "\u30B1\u30FC\u30CA\u30A4\u30F3", "\u30D5\u30A9\u30FC\u30E9\u30A4\u30D5", "\u30E4\u30B6\u30EF\u30E9\u30F3\u30D0\u30FC"];
+  var PAGES_PER_CALL = 3;
+  var MAX_PAGES = 40;
+  var CONCURRENCY = 2;
+  function initEstimate(X) {
+    const { $: $2, $$: $$2, esc: esc2, toast: toast2, busy: busy2, busyMsg: busyMsg2, unbusy: unbusy2, modal: modal2, ensureMember: ensureMember2, uid: uid2, saveDB: saveDB2, imgToJpeg: imgToJpeg2, loadPdfJs: loadPdfJs2 } = X;
+    const FN = "house-builder-estimate";
+    async function callAI2(body) {
+      const sb2 = X.sb();
+      if (!sb2) throw new Error("\u901A\u4FE1\u306E\u6E96\u5099\u304C\u3067\u304D\u3066\u3044\u307E\u305B\u3093\u3002\u30CD\u30C3\u30C8\u306B\u3064\u306A\u304C\u3063\u3066\u3044\u308B\u304B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044");
+      const { data } = await sb2.auth.getSession();
+      const ses = data.session;
+      if (!ses) throw new Error("AI\u3092\u4F7F\u3046\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044\uFF08\u53F3\u4E0A\u306E\u2699\uFE0E\uFF09");
+      const C = window.MD_CONFIG || {};
+      const r = await fetch(`${C.url}/functions/v1/${FN}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${ses.access_token}`, apikey: C.key }, body: JSON.stringify(body) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || `\u30A8\u30E9\u30FC\uFF08${r.status}\uFF09`);
+      return d;
+    }
+    const DB2 = X.DB;
+    DB2.est || (DB2.est = {});
+    const ET = () => DB2.est;
+    const ests = () => Object.values(ET()).filter((e) => e.kind !== "cmp");
+    let mode = "list", open = null, edit = false, cmpMode = "companies", diffOnly = false;
+    let pick = null;
+    let verCo = "", verA = "", verB = "";
+    function touch2(e) {
+      e.updated = Date.now();
+      ET()[e.id] = e;
+      saveDB2();
+      push(e.id);
+    }
+    async function push(id) {
+      const sb2 = X.sb(), ses = X.session();
+      if (!sb2 || !ses || !X.member()) return;
+      const e = ET()[id];
+      const row = e ? { id, user_id: ses.user.id, data: e, deleted: false, updated_at: new Date(e.updated || Date.now()).toISOString() } : { id, user_id: ses.user.id, data: {}, deleted: true, updated_at: (/* @__PURE__ */ new Date()).toISOString() };
+      const { error } = await sb2.from("hb_estimates").upsert(row);
+      if (error) {
+        console.warn(error);
+        X.setSync("\u898B\u7A4D\u3082\u308A\u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F");
+      }
+    }
+    async function pull() {
+      const sb2 = X.sb();
+      if (!sb2 || !X.session() || !X.member()) return;
+      const { data, error } = await sb2.from("hb_estimates").select("id,data,updated_at,deleted");
+      if (error) return console.warn(error);
+      const remote = /* @__PURE__ */ new Set();
+      for (const r of data || []) {
+        remote.add(r.id);
+        if (r.deleted) {
+          delete ET()[r.id];
+          continue;
+        }
+        const l = ET()[r.id];
+        if (!l || (l.updated || 0) < Date.parse(r.updated_at)) ET()[r.id] = r.data;
+      }
+      for (const id of Object.keys(ET())) if (!remote.has(id)) push(id);
+      saveDB2();
+      if (X.view() === "est" && !document.querySelector(".modal")) render();
+    }
+    const yen = (n) => n == null || n === "" || !isFinite(n) ? "" : `${Math.round(+n).toLocaleString("ja-JP")}\u5186`;
+    const man = (n) => n == null || !isFinite(n) ? "\u2014" : `${(Math.round(n / 1e3) / 10).toLocaleString("ja-JP")}\u4E07\u5186`;
+    const sgn = (n) => n > 0 ? `\uFF0B${man(n)}` : n < 0 ? `\u2212${man(-n)}` : "\xB10";
+    const norm = (v) => String(v != null ? v : "").replace(/[\s　・･\-－ー（）()「」【】\[\]]/g, "").replace(/[Ａ-Ｚａ-ｚ０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248)).toLowerCase();
+    const nm = (e) => `${e.company || "\u4F1A\u793E\u540D\u306A\u3057"}${e.label ? `\u30FB${e.label}` : ""}`;
+    const fdate2 = (d) => d ? String(d).replace(/^(\d{4})-(\d{1,2})-(\d{1,2}).*$/, (_, y, m, dd) => `${+y}/${+m}/${+dd}`) : "";
+    const when = (e) => e.date || (e.created ? new Date(e.created).toISOString().slice(0, 10) : "");
+    const byWhen = (a, b) => String(when(a)).localeCompare(String(when(b))) || (a.created || 0) - (b.created || 0);
+    const groupSum = (e, g) => {
+      const ls = (e.lines || []).filter((l) => l.g === g && l.amount != null);
+      return ls.length ? ls.reduce((s, l) => s + l.amount, 0) : null;
+    };
+    const lineSum = (e) => (e.lines || []).filter((l) => l.amount != null && l.g !== "\u5225\u9014\u30FB\u898B\u7A4D\u5916").reduce((s, l) => s + l.amount, 0);
+    const companies = () => [.../* @__PURE__ */ new Set([...MAKERS, ...ests().map((e) => e.company).filter(Boolean)])];
+    const copy = async (t) => {
+      try {
+        await navigator.clipboard.writeText(t);
+        toast2("\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F");
+      } catch {
+        modal2("\u30B3\u30D4\u30FC", `<textarea rows="12" style="width:100%">${esc2(t)}</textarea>`, [["ok", "\u9589\u3058\u308B", ""]]);
+      }
+    };
+    let PRICE = null;
+    async function loadPrice() {
+      if (PRICE || !X.session()) return PRICE;
+      try {
+        PRICE = await callAI2({ action: "price" });
+      } catch {
+        PRICE = null;
+      }
+      return PRICE;
+    }
+    const costYen = (p, tin, tout) => (p == null ? void 0 : p.price) ? Math.max(1, Math.round((tin * p.price.in + tout * p.price.out) / 1e6 * p.price.usdJpy)) : null;
+    const readYen = (pages) => costYen(PRICE == null ? void 0 : PRICE.read, pages * 3300 + Math.ceil(pages / PAGES_PER_CALL) * 1500, pages * 1300);
+    const cmpYen = (list) => costYen(PRICE == null ? void 0 : PRICE.review, list.reduce((n, e) => n + JSON.stringify(e.lines || []).length / 2.2 + 800, 2e3), 5e3);
+    const spent = () => Math.round(Object.values(ET()).reduce((n, e) => {
+      var _a;
+      return n + (((_a = e.cost) == null ? void 0 : _a.yen) || 0);
+    }, 0));
+    function render() {
+      const box = $2("#ests");
+      if (!box) return;
+      if (open && ET()[open]) return edit ? renderEdit(ET()[open]) : renderOne(ET()[open]);
+      open = null;
+      edit = false;
+      if (mode === "cmp") return renderCmp(box);
+      const all = ests();
+      const cos = [...new Set(all.map((e) => e.company || "\u4F1A\u793E\u540D\u306A\u3057"))].sort((a, b) => {
+        const ia = MAKERS.indexOf(a), ib = MAKERS.indexOf(b);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
+      });
+      box.innerHTML = `
+      <h1 class="pg">\u898B\u7A4D\u3082\u308A<small>${all.length}</small></h1>
+      <div class="btns" style="margin:0 0 12px"><button class="btn pri" id="esAdd">\uFF0B \u898B\u7A4D\u66F8\u3092\u8AAD\u307F\u53D6\u308B</button><button class="btn" id="esHand">\uFF0B \u624B\u3067\u5165\u308C\u308B</button>${all.length >= 2 ? `<button class="btn" id="esCmp">\u304F\u3089\u3079\u308B \u203A</button>` : ""}</div>
+      ${all.length ? cos.map((c) => {
+        const list = all.filter((e) => (e.company || "\u4F1A\u793E\u540D\u306A\u3057") === c).sort(byWhen);
+        return `<div class="card"><h3>${esc2(c)}<small class="hint"> ${list.length}\u4EF6</small></h3>${list.map((e, i) => {
+          const prev = i ? list[i - 1] : null;
+          const d = prev && e.total != null && prev.total != null ? e.total - prev.total : null;
+          return `<button class="li" data-eo="${esc2(e.id)}"><span class="lic">\u{1F4C4}</span><span style="min-width:0"><small>${esc2(fdate2(when(e)))}</small><b>${esc2(e.label || "\uFF08\u7248\u306E\u540D\u524D\u306A\u3057\uFF09")}</b><small>${e.total != null ? `\u7DCF\u984D ${esc2(man(e.total))}${e.total_tax && e.total_tax !== "\u4E0D\u660E" ? `\uFF08${esc2(e.total_tax)}\uFF09` : ""}` : "\u7DCF\u984D \u672A\u5165\u529B"}${d != null ? `\u30FB\u524D\u306E\u7248\u304B\u3089 ${esc2(sgn(d))}` : ""}\u30FB\u660E\u7D30${(e.lines || []).length}\u884C\u30FB\u4ED5\u69D8${Object.keys(e.specs || {}).length}\u9805\u76EE</small></span><span class="chev">\u203A</span></button>`;
+        }).join("")}${list.length >= 2 ? `<div class="btns"><button class="btn" data-ever="${esc2(c)}">\u3053\u306E\u4F1A\u793E\u306E\u7248\u3069\u3046\u3057\u3092\u304F\u3089\u3079\u308B</button></div>` : ""}</div>`;
+      }).join("") : `<div class="card"><p>\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306E\u898B\u7A4D\u66F8\u3084\u4ED5\u69D8\u66F8\u306EPDF\u30FB\u5199\u771F\u3092\u5165\u308C\u308B\u3068\u3001AI\u304C\u660E\u7D30\u30FB\u4ED5\u69D8\uFF08\u65AD\u71B1\u6750\u30FB\u7A93\u30FB\u5916\u58C1\u306A\u3069\uFF09\u30FB\u5225\u9014\u306E\u9805\u76EE\u3092\u8AAD\u307F\u53D6\u308A\u307E\u3059\u3002</p>
+        <p class="hint">\u8AAD\u307F\u53D6\u3063\u305F\u3042\u3068\u3001<b>\u4F1A\u793E\u3069\u3046\u3057</b>\uFF08\u540C\u3058\u9593\u53D6\u308A\u306E\u6761\u4EF6\u306E\u898B\u7A4D\u3082\u308A\uFF09\u3068\u3001<b>\u540C\u3058\u4F1A\u793E\u306E\u7248\u3069\u3046\u3057</b>\uFF08\u5909\u66F4\u306E\u305F\u3073\u306E\u898B\u7A4D\u3082\u308A\uFF09\u3092\u4E26\u3079\u3066\u3001\u9055\u3046\u6240\u30FB\u66F8\u3044\u3066\u3044\u306A\u3044\u6240\u30FB\u6253\u3061\u5408\u308F\u305B\u3067\u805E\u304F\u3053\u3068\u3092\u307E\u3068\u3081\u3089\u308C\u307E\u3059\u3002\u91D1\u984D\u306F\u898B\u7A4D\u66F8\u306B\u66F8\u3044\u3066\u3042\u308B\u6570\u5B57\u3060\u3051\u3092\u4F7F\u3044\u307E\u3059\u3002</p></div>`}
+      <p class="hint" style="margin-top:12px">AI\u3067\u306E\u8AAD\u307F\u53D6\u308A\u3068\u307E\u3068\u3081\u306F\u3001\u62BC\u3059\u305F\u3073\u306BAI\u306E\u6599\u91D1\uFF08Anthropic\uFF09\u304C\u304B\u304B\u308A\u307E\u3059\u3002${spent() ? `\u3053\u308C\u307E\u3067\u7D04${spent()}\u5186\u3002` : ""}\u898B\u7A4D\u3082\u308A\u306F\u5BB6\u65CF\u306E\u30A2\u30AB\u30A6\u30F3\u30C8\u3068\u3082\u5171\u6709\u3055\u308C\u307E\u3059\u3002${X.session() ? "" : "\u8AAD\u307F\u53D6\u308A\u3068\u5171\u6709\u306B\u306F\u3001\u53F3\u4E0A\u306E\u2699\uFE0E\uFF08\u8A2D\u5B9A\uFF09\u3067\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044\u3002"}</p>`;
+      $2("#esAdd").onclick = addFlow;
+      $2("#esHand").onclick = () => {
+        const e = { id: uid2(), kind: "est", company: "", label: "", lines: [], specs: {}, excluded: [], src: [], created: Date.now(), updated: Date.now() };
+        ET()[e.id] = e;
+        open = e.id;
+        edit = true;
+        render();
+      };
+      const cb = $2("#esCmp");
+      if (cb) cb.onclick = () => {
+        mode = "cmp";
+        cmpMode = "companies";
+        render();
+        top();
+      };
+      $$2("[data-ever]", box).forEach((b) => b.onclick = () => {
+        mode = "cmp";
+        cmpMode = "versions";
+        verCo = b.dataset.ever;
+        verA = verB = "";
+        render();
+        top();
+      });
+      $$2("[data-eo]", box).forEach((b) => b.onclick = () => {
+        open = b.dataset.eo;
+        edit = false;
+        render();
+        top();
+      });
+    }
+    const top = () => {
+      const s = $2("#v-est .scroll");
+      if (s) s.scrollTop = 0;
+    };
+    function renderOne(e) {
+      var _a;
+      const box = $2("#ests");
+      const sum = lineSum(e);
+      const gap = e.total != null && sum ? e.total - sum : null;
+      const specKeys = [...ES_SPECS, ...Object.keys(e.specs || {}).filter((k) => !ES_SPECS.includes(k))];
+      const groups = ES_GROUPS.filter((g) => (e.lines || []).some((l) => l.g === g));
+      box.innerHTML = `
+      <div class="btns" style="margin:0 0 10px"><button class="btn" id="esBack">\u2039 \u898B\u7A4D\u3082\u308A</button><button class="btn" id="esEdit" style="margin-left:auto">\u76F4\u3059</button></div>
+      <div class="card"><small class="hint">${esc2(fdate2(when(e)))}</small>
+        <h2 style="margin:2px 0 6px;font-size:19px">${esc2(e.company || "\u4F1A\u793E\u540D\u306A\u3057")}</h2><div class="hint">${esc2(e.label || "\uFF08\u7248\u306E\u540D\u524D\u306A\u3057\uFF09")}</div>
+        <p style="margin:8px 0 0"><b style="font-size:20px">${e.total != null ? esc2(yen(e.total)) : "\u7DCF\u984D \u672A\u5165\u529B"}</b> ${e.total_tax && e.total_tax !== "\u4E0D\u660E" ? `<span class="hint">${esc2(e.total_tax)}</span>` : ""}</p>
+        ${gap != null && Math.abs(gap) >= 1e4 ? `<p class="hint">\u660E\u7D30\u306E\u91D1\u984D\u3092\u8DB3\u3059\u3068 ${esc2(yen(sum))} \u3067\u3001\u7DCF\u984D\u3068 ${esc2(yen(Math.abs(gap)))} \u9055\u3044\u307E\u3059\uFF08\u6D88\u8CBB\u7A0E\u30FB\u5024\u5F15\u304D\u30FB\u8AAD\u307F\u843D\u3068\u3057\u306E\u3069\u308C\u304B\u3067\u3059\u3002\u5143\u306E\u898B\u7A4D\u66F8\u3067\u78BA\u304B\u3081\u3066\u304F\u3060\u3055\u3044\uFF09\u3002</p>` : ""}
+      </div>
+      <div class="card"><h3>\u533A\u5206\u3054\u3068\u306E\u91D1\u984D</h3><table class="eqt one">${ES_GROUPS.map((g) => {
+        const s = groupSum(e, g);
+        const n = (e.lines || []).filter((l) => l.g === g).length;
+        return n ? `<tr><th>${esc2(g)}</th><td>${s != null ? esc2(yen(s)) : "\u91D1\u984D\u306A\u3057"} <small class="hint">${n}\u884C</small></td></tr>` : "";
+      }).join("") || `<tr><td class="hint">\u660E\u7D30\u306F\u307E\u3060\u3042\u308A\u307E\u305B\u3093</td></tr>`}</table></div>
+      <div class="card"><h3>\u4ED5\u69D8\uFF08\u898B\u3048\u306B\u304F\u3044\u6240\u306E\u30B0\u30EC\u30FC\u30C9\uFF09</h3><table class="eqt one">${specKeys.map((k) => {
+        var _a2;
+        return `<tr><th>${esc2(k)}</th><td>${((_a2 = e.specs) == null ? void 0 : _a2[k]) ? esc2(e.specs[k]) : `<span class="tag sell">\u66F8\u3044\u3066\u3044\u306A\u3044</span>`}</td></tr>`;
+      }).join("")}</table>
+        <p class="hint">\u300C\u66F8\u3044\u3066\u3044\u306A\u3044\u300D\u6240\u306F\u3001\u6253\u3061\u5408\u308F\u305B\u3067\u4ED5\u69D8\uFF08\u30E1\u30FC\u30AB\u30FC\u30FB\u54C1\u756A\u30FB\u539A\u307F\u30FB\u6027\u80FD\u5024\uFF09\u3092\u805E\u3044\u3066\u304A\u304F\u3068\u5B89\u5FC3\u3067\u3059\u3002</p></div>
+      <div class="card"><h3>\u5225\u9014\u30FB\u898B\u7A4D\u3082\u308A\u306B\u5165\u3063\u3066\u3044\u306A\u3044\u3082\u306E</h3>${(e.excluded || []).length ? `<ul class="mtul">${e.excluded.map((x) => `<li>${esc2(x)}</li>`).join("")}</ul>` : `<p class="hint" style="margin:0">\u898B\u7A4D\u66F8\u306B\u66F8\u3044\u3066\u3044\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u5730\u76E4\u6539\u826F\u30FB\u5916\u69CB\u30FB\u7167\u660E\u30FB\u30AB\u30FC\u30C6\u30F3\u30FB\u30A8\u30A2\u30B3\u30F3\u30FB\u7533\u8ACB\u8CBB\u306A\u3069\u304C\u5165\u3063\u3066\u3044\u308B\u304B\u78BA\u304B\u3081\u3066\u304F\u3060\u3055\u3044\u3002</p>`}</div>
+      <div class="card"><h3>\u660E\u7D30</h3>${groups.length ? groups.map((g) => {
+        const ls = e.lines.filter((l) => l.g === g);
+        return `<details ${groups.length <= 2 ? "open" : ""}><summary><b>${esc2(g)}</b> <span class="hint">${ls.length}\u884C${groupSum(e, g) != null ? `\u30FB${esc2(yen(groupSum(e, g)))}` : ""}</span></summary><table class="eqt one">${ls.map((l) => `<tr><th>${esc2(l.name)}${l.spec ? `<small>${esc2(l.spec)}</small>` : ""}</th><td>${l.amount != null ? esc2(yen(l.amount)) : `<span class="hint">\u91D1\u984D\u306A\u3057</span>`}${l.qty != null ? `<small>${esc2(String(l.qty))}${esc2(l.unit || "")}</small>` : ""}${l.note ? `<small>${esc2(l.note)}</small>` : ""}</td></tr>`).join("")}</table></details>`;
+      }).join("") : `<p class="hint" style="margin:0">\u660E\u7D30\u306F\u307E\u3060\u3042\u308A\u307E\u305B\u3093\u3002</p>`}</div>
+      ${e.notes ? `<div class="card"><h3>\u8AAD\u307F\u53D6\u308A\u306E\u6CE8\u610F</h3><p class="hint" style="white-space:pre-wrap;margin:0">${esc2(e.notes)}</p></div>` : ""}
+      ${e.memo ? `<div class="card"><h3>\u30E1\u30E2</h3><p style="white-space:pre-wrap;margin:0">${esc2(e.memo)}</p></div>` : ""}
+      <div class="card"><h3>\u5143\u306E\u8CC7\u6599</h3>${(e.src || []).length ? `<div class="btns">${e.src.map((s, i) => s.path ? `<button class="btn" data-esrc="${i}">${esc2(s.name || "\u30D5\u30A1\u30A4\u30EB")}${s.pages ? `\uFF08${esc2(s.pages)}\u30DA\u30FC\u30B8\uFF09` : ""}\u3092\u958B\u304F</button>` : `<span class="hint">${esc2(s.name || "\u8CBC\u308A\u4ED8\u3051\u305F\u6587")}</span>`).join("")}</div>` : `<p class="hint" style="margin:0">\u624B\u3067\u5165\u308C\u305F\u898B\u7A4D\u3082\u308A</p>`}
+        <p class="hint">\u8AAD\u307F\u53D6\u308A\u306FAI\u306A\u306E\u3067\u3001\u6C7A\u3081\u308B\u524D\u306B\u91D1\u984D\u3068\u4ED5\u69D8\u3092\u5143\u306E\u898B\u7A4D\u66F8\u3067\u78BA\u304B\u3081\u3066\u304F\u3060\u3055\u3044\u3002${((_a = e.cost) == null ? void 0 : _a.yen) ? `\u8AAD\u307F\u53D6\u308A\u306E\u6599\u91D1 \u7D04${Math.round(e.cost.yen)}\u5186\u3002` : ""}</p></div>
+      <div class="btns"><button class="btn danger" id="esDel">\u3053\u306E\u898B\u7A4D\u3082\u308A\u3092\u6D88\u3059</button></div>`;
+      $2("#esBack").onclick = () => {
+        open = null;
+        render();
+      };
+      $2("#esEdit").onclick = () => {
+        edit = true;
+        render();
+        top();
+      };
+      $$2("[data-esrc]", box).forEach((b) => b.onclick = async () => {
+        const s = e.src[+b.dataset.esrc];
+        const w = window.open("", "_blank");
+        const { data, error } = await X.sb().storage.from("house-builder").createSignedUrl(s.path, 3600);
+        if (error) {
+          w == null ? void 0 : w.close();
+          return toast2("\u30D5\u30A1\u30A4\u30EB\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + error.message, "ng");
+        }
+        if (w) w.location = data.signedUrl;
+        else location.href = data.signedUrl;
+      });
+      $2("#esDel").onclick = () => modal2("\u3053\u306E\u898B\u7A4D\u3082\u308A\u3092\u6D88\u3057\u307E\u3059\u304B\uFF1F", `<p>\u300C${esc2(nm(e))}\u300D\u3092\u6D88\u3057\u307E\u3059\u3002\u5BB6\u65CF\u306E\u7AEF\u672B\u304B\u3089\u3082\u6D88\u3048\u307E\u3059\u3002${(e.src || []).some((s) => s.path) ? "\u5165\u308C\u305F\u898B\u7A4D\u66F8\u306E\u30D5\u30A1\u30A4\u30EB\u3082\u6D88\u3048\u307E\u3059\u3002" : ""}</p>`, [["no", "\u3084\u3081\u308B", ""], ["del", "\u6D88\u3059", "danger"]], async (a) => {
+        if (a !== "del") return;
+        const paths = (e.src || []).map((s) => s.path).filter(Boolean);
+        if (paths.length && X.sb() && X.session()) await X.sb().storage.from("house-builder").remove(paths).catch(() => {
+        });
+        delete ET()[e.id];
+        saveDB2();
+        push(e.id);
+        open = null;
+        render();
+        toast2("\u6D88\u3057\u307E\u3057\u305F");
+      });
+    }
+    function renderEdit(e) {
+      var _a;
+      const box = $2("#ests");
+      const lineTxt = (e.lines || []).map((l) => {
+        var _a2;
+        return [l.g, l.name, l.spec || "", (_a2 = l.amount) != null ? _a2 : "", l.note || ""].join("\uFF5C");
+      }).join("\n");
+      box.innerHTML = `
+      <div class="btns" style="margin:0 0 10px"><button class="btn" id="esBack">\u2039 \u3082\u3069\u308B</button></div>
+      <div class="card form">
+        <div class="row2"><div><label>\u4F1A\u793E</label><input id="eeCo" list="eeCoL" value="${esc2(e.company || "")}" placeholder="\u4F8B\uFF1A\u30E4\u30B6\u30EF\u30E9\u30F3\u30D0\u30FC"><datalist id="eeCoL">${companies().map((c) => `<option value="${esc2(c)}">`).join("")}</datalist></div>
+          <div><label>\u7248\u306E\u540D\u524D</label><input id="eeLb" value="${esc2(e.label || "")}" placeholder="\u4F8B\uFF1A\u7B2C2\u56DE\u898B\u7A4D\uFF08\u7A93\u306E\u5909\u66F4\u5F8C\uFF09"></div></div>
+        <div class="row2"><div><label>\u898B\u7A4D\u306E\u65E5\u4ED8</label><input id="eeDt" type="date" value="${esc2(/^\d{4}-\d{2}-\d{2}$/.test(e.date || "") ? e.date : "")}"></div>
+          <div><label>\u7DCF\u984D\uFF08\u5186\uFF09</label><input id="eeTt" inputmode="numeric" value="${esc2((_a = e.total) != null ? _a : "")}"></div></div>
+        <div class="row"><label>\u7A0E</label><select id="eeTx">${["\u4E0D\u660E", "\u7A0E\u8FBC", "\u7A0E\u629C"].map((k) => `<option ${(e.total_tax || "\u4E0D\u660E") === k ? "selected" : ""}>${k}</option>`).join("")}</select></div>
+        <div class="row"><label>\u4ED5\u69D8\uFF081\u884C\u306B\u300C\u9805\u76EE\uFF1A\u4E2D\u8EAB\u300D\u3002\u9805\u76EE\u540D\u306F ${esc2(ES_SPECS.slice(0, 4).join("\u30FB"))} \u306A\u3069\uFF09</label><textarea id="eeSp" rows="8">${esc2(Object.entries(e.specs || {}).map(([k, v]) => `${k}\uFF1A${v}`).join("\n"))}</textarea></div>
+        <div class="row"><label>\u5225\u9014\u30FB\u898B\u7A4D\u3082\u308A\u306B\u5165\u3063\u3066\u3044\u306A\u3044\u3082\u306E\uFF081\u884C\u306B1\u3064\uFF09</label><textarea id="eeEx" rows="4">${esc2((e.excluded || []).join("\n"))}</textarea></div>
+        <div class="row"><label>\u660E\u7D30\uFF081\u884C\u306B\u300C\u533A\u5206\uFF5C\u9805\u76EE\uFF5C\u4ED5\u69D8\uFF5C\u91D1\u984D\uFF5C\u5099\u8003\u300D\u3002\u533A\u5206\u306F ${esc2(ES_GROUPS.join("\u30FB"))}\uFF09</label><textarea id="eeLn" rows="10" style="font-size:12.5px">${esc2(lineTxt)}</textarea></div>
+        <div class="row"><label>\u30E1\u30E2</label><textarea id="eeMm" rows="3">${esc2(e.memo || "")}</textarea></div>
+        <button class="btn pri big" id="eeSave">\u4FDD\u5B58</button>
+      </div>`;
+      $2("#esBack").onclick = () => {
+        if (!e.company && !e.label && !(e.lines || []).length && !e.saved) {
+          delete ET()[e.id];
+          open = null;
+        }
+        edit = false;
+        render();
+      };
+      const num = (v) => {
+        v = String(v).replace(/[,，円\s¥￥]/g, "").replace(/^[▲△]/, "-");
+        return v === "" || !isFinite(+v) ? null : Math.round(+v);
+      };
+      $2("#eeSave").onclick = () => {
+        var _a2, _b;
+        const specs = {};
+        for (const x of $2("#eeSp").value.split("\n")) {
+          const m = x.match(/^\s*([^：:]+)[：:]\s*(.+)$/);
+          if (m) specs[m[1].trim()] = m[2].trim();
+        }
+        const lines2 = $2("#eeLn").value.split("\n").map((x) => x.split(/[｜|]/).map((s) => s.trim())).filter((p) => p.length >= 2 && p[1]).map((p) => ({
+          g: ES_GROUPS.includes(p[0]) ? p[0] : "\u305D\u306E\u4ED6",
+          name: p[1],
+          spec: p[2] || "",
+          amount: num(p[3] || ""),
+          note: p[4] || "",
+          qty: null,
+          unit: "",
+          page: null
+        }));
+        for (const l of lines2) {
+          const o = (e.lines || []).find((x) => x.g === l.g && x.name === l.name);
+          if (o) {
+            l.qty = (_a2 = o.qty) != null ? _a2 : null;
+            l.unit = o.unit || "";
+            l.page = (_b = o.page) != null ? _b : null;
+          }
+        }
+        Object.assign(e, {
+          company: $2("#eeCo").value.trim(),
+          label: $2("#eeLb").value.trim(),
+          date: $2("#eeDt").value || e.date || "",
+          total: num($2("#eeTt").value),
+          total_tax: $2("#eeTx").value,
+          specs,
+          excluded: $2("#eeEx").value.split("\n").map((x) => x.replace(/^[・\-•\s]+/, "").trim()).filter(Boolean),
+          lines: lines2,
+          memo: $2("#eeMm").value.trim(),
+          saved: true
+        });
+        edit = false;
+        touch2(e);
+        toast2("\u4FDD\u5B58\u3057\u307E\u3057\u305F");
+        render();
+      };
+    }
+    function parsePages(s, n) {
+      const out = /* @__PURE__ */ new Set();
+      for (const part of String(s || "").replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248)).split(/[,、\s]+/)) {
+        const m = part.match(/^(\d+)(?:[-~〜ー－](\d+))?$/);
+        if (!m) continue;
+        const a = +m[1], b = m[2] ? +m[2] : a;
+        for (let i = Math.max(1, a); i <= Math.min(n, b); i++) out.add(i);
+      }
+      return [...out].sort((x, y) => x - y);
+    }
+    const rangeTxt = (use) => use.length > 1 && use[use.length - 1] - use[0] === use.length - 1 ? `${use[0]}\u301C${use[use.length - 1]}` : use.join(",");
+    async function pdfPagesOf(file, want) {
+      const lib = await loadPdfJs2();
+      const doc = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+      const sel2 = parsePages(want, doc.numPages);
+      const use = (sel2.length ? sel2 : Array.from({ length: doc.numPages }, (_, i) => i + 1)).slice(0, MAX_PAGES);
+      return { doc, use, total: doc.numPages };
+    }
+    async function renderPdfPage(doc, i) {
+      const page = await doc.getPage(i);
+      const vp0 = page.getViewport({ scale: 1 });
+      const scale = Math.min(3, 1800 / Math.max(vp0.width, vp0.height));
+      const vp = page.getViewport({ scale });
+      const c = document.createElement("canvas");
+      c.width = vp.width;
+      c.height = vp.height;
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: vp }).promise;
+      const img = c.toDataURL("image/jpeg", 0.82).split(",")[1];
+      const tc = await page.getTextContent().catch(() => null);
+      const text = tc ? tc.items.map((x) => x.str).join(" ").replace(/\s+/g, " ").trim() : "";
+      c.width = c.height = 0;
+      return { img, text: text.slice(0, 12e3) };
+    }
+    async function addFlow() {
+      if (!X.session()) return toast2("\u8AAD\u307F\u53D6\u308B\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u304C\u5FC5\u8981\u3067\u3059\uFF08\u53F3\u4E0A\u306E\u2699\uFE0E\uFF09", "ng");
+      if (!await ensureMember2()) return;
+      busy2("\u6E96\u5099\u3057\u3066\u3044\u307E\u3059\u2026");
+      await loadPrice();
+      unbusy2();
+      const per = readYen(1), last = ests().sort(byWhen).slice(-1)[0];
+      const m = modal2(
+        "\u898B\u7A4D\u66F8\u3092\u8AAD\u307F\u53D6\u308B",
+        `
+      <div class="form">
+        <div class="row2"><div><label>\u4F1A\u793E</label><input id="eaCo" list="eaCoL" value="${esc2((last == null ? void 0 : last.company) || "")}" placeholder="\u4F8B\uFF1A\u30E4\u30B6\u30EF\u30E9\u30F3\u30D0\u30FC"><datalist id="eaCoL">${companies().map((c) => `<option value="${esc2(c)}">`).join("")}</datalist></div>
+          <div><label>\u7248\u306E\u540D\u524D</label><input id="eaLb" placeholder="\u4F8B\uFF1A\u7B2C2\u56DE\u898B\u7A4D\u30FB\u7A93\u306E\u5909\u66F4\u5F8C"></div></div>
+        <div class="row"><label>\u898B\u7A4D\u66F8\u30FB\u4ED5\u69D8\u66F8\u306EPDF\u3084\u5199\u771F\uFF08\u3044\u304F\u3064\u3067\u3082\uFF09</label><input type="file" id="eaFile" accept="application/pdf,image/*" multiple></div>
+        <div class="row"><label>PDF\u306E\u30DA\u30FC\u30B8\uFF08\u4F8B\uFF1A1-12, 20\u3002\u7A7A\u306A\u3089\u305C\u3093\u3076\u30FB${MAX_PAGES}\u30DA\u30FC\u30B8\u307E\u3067\uFF09</label><input id="eaPg" placeholder="\u7D04\u6B3E\u3084\u4F1A\u793E\u6848\u5185\u306E\u30DA\u30FC\u30B8\u306F\u5916\u3059\u3068\u5B89\u304F\u306A\u308A\u307E\u3059"></div>
+        <div class="row"><label>\u307E\u305F\u306F\u6587\u3092\u8CBC\u308A\u4ED8\u3051</label><textarea id="eaTxt" rows="3" placeholder="\u898B\u7A4D\u66F8\u306E\u660E\u7D30\u3084\u4ED5\u69D8\u306E\u6587"></textarea></div>
+        <p class="hint" id="eaInfo"></p>
+      </div>
+      <p class="hint"><b>\u6599\u91D1\u304C\u304B\u304B\u308A\u307E\u3059</b>\uFF1AAI\u306E\u6599\u91D1\u304C${per ? `1\u30DA\u30FC\u30B8 \u7D04${per}\u5186` : "\u30DA\u30FC\u30B8\u6570\u306B\u5FDC\u3058\u3066"}\u304B\u304B\u308A\u307E\u3059\uFF08${PAGES_PER_CALL}\u30DA\u30FC\u30B8\u305A\u3064\u8AAD\u307F\u307E\u3059\uFF09\u3002\u91D1\u984D\u306F\u898B\u7A4D\u66F8\u306B\u66F8\u3044\u3066\u3042\u308B\u6570\u5B57\u3060\u3051\u3092\u8AAD\u307F\u3001\u66F8\u3044\u3066\u3044\u306A\u3051\u308C\u3070\u7A7A\u306E\u307E\u307E\u306B\u3057\u307E\u3059\u3002</p>`,
+        [["no", "\u3084\u3081\u308B", ""], ["go", "\u8AAD\u307F\u53D6\u308B", "pri"]],
+        (a) => {
+          if (a === "go") runRead(form);
+        }
+      );
+      const form = {};
+      const sync = () => Object.assign(form, { company: $2("#eaCo", m).value.trim(), label: $2("#eaLb", m).value.trim(), files: [...$2("#eaFile", m).files], pg: $2("#eaPg", m).value, text: $2("#eaTxt", m).value.trim() });
+      const info = async () => {
+        sync();
+        let n = 0, names = [];
+        try {
+          for (const f of form.files) {
+            if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+              const { use, total } = await pdfPagesOf(f, form.pg);
+              n += use.length;
+              names.push(`${f.name}\uFF1A${use.length}\u30DA\u30FC\u30B8${total > use.length ? `\uFF08\u5168${total}\u30DA\u30FC\u30B8\u4E2D\uFF09` : ""}`);
+            } else {
+              n += 1;
+              names.push(f.name);
+            }
+          }
+        } catch {
+          names.push("PDF\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F");
+        }
+        if (form.text.length >= 20) n += Math.ceil(form.text.length / 12e3);
+        const y = readYen(n);
+        $2("#eaInfo", m).innerHTML = n ? `${esc2(names.join("\u3001"))}${names.length ? "<br>" : ""}\u8AAD\u3080\u306E\u306F <b>${n}\u30DA\u30FC\u30B8\u5206</b>\uFF08AI\u3092${Math.ceil(n / PAGES_PER_CALL)}\u56DE\uFF09${y ? `\u30FB\u6599\u91D1 <b>\u7D04${y}\u5186</b>` : ""}` : "";
+      };
+      ["#eaFile", "#eaPg", "#eaTxt"].forEach((s) => $2(s, m).addEventListener("change", info));
+      $2("#eaPg", m).addEventListener("input", () => {
+        clearTimeout(info.t);
+        info.t = setTimeout(info, 500);
+      });
+      $$2("input,textarea", m).forEach((i) => i.addEventListener("input", sync));
+      $$2("[data-act]", m).forEach((b) => b.addEventListener("pointerdown", sync, true));
+      sync();
+    }
+    async function runRead(form) {
+      var _a;
+      if (!form.files.length && form.text.length < 20) return toast2("\u30D5\u30A1\u30A4\u30EB\u304B\u6587\u3092\u5165\u308C\u3066\u304F\u3060\u3055\u3044", "ng");
+      busy2("\u898B\u7A4D\u66F8\u3092\u958B\u3044\u3066\u3044\u307E\u3059\u2026");
+      try {
+        const units = [];
+        const srcs = [];
+        for (let k = 0; k < form.files.length; k++) {
+          const f = form.files[k];
+          if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+            const { doc, use } = await pdfPagesOf(f, form.pg);
+            for (let j = 0; j < use.length; j++) {
+              busyMsg2(`${f.name} \u306E\u30DA\u30FC\u30B8\u3092\u7528\u610F\u3057\u3066\u3044\u307E\u3059\u2026\uFF08${j + 1}/${use.length}\uFF09`);
+              const r = await renderPdfPage(doc, use[j]);
+              units.push({ img: r.img, text: r.text, page: use[j], file: f.name });
+            }
+            srcs.push({ kind: "pdf", name: f.name, pages: rangeTxt(use), file: f });
+          } else {
+            busyMsg2(`${f.name} \u3092\u7528\u610F\u3057\u3066\u3044\u307E\u3059\u2026`);
+            units.push({ img: await imgToJpeg2(f, 1800, 0.85), text: "", page: null, file: f.name });
+            srcs.push({ kind: "image", name: f.name, file: f });
+          }
+        }
+        for (let i = 0; i < form.text.length; i += 12e3) units.push({ img: null, text: form.text.slice(i, i + 12e3), page: null, file: "\u8CBC\u308A\u4ED8\u3051\u305F\u6587" });
+        if (form.text) srcs.push({ kind: "text", name: "\u8CBC\u308A\u4ED8\u3051\u305F\u6587" });
+        if (units.length > MAX_PAGES + 4) throw new Error(`\u4E00\u5EA6\u306B\u8AAD\u3081\u308B\u306E\u306F${MAX_PAGES}\u30DA\u30FC\u30B8\u307E\u3067\u3067\u3059\u3002\u30DA\u30FC\u30B8\u3092\u6307\u5B9A\u3057\u3066\u5206\u3051\u3066\u304F\u3060\u3055\u3044`);
+        const batches = [];
+        for (let i = 0; i < units.length; i += PAGES_PER_CALL) batches.push(units.slice(i, i + PAGES_PER_CALL));
+        const results = new Array(batches.length);
+        let done = 0;
+        const one = async (bi) => {
+          const b = batches[bi];
+          const pages = b.map((u) => u.page).filter(Boolean);
+          const body = {
+            action: "estimateRead",
+            company: form.company,
+            part: `\u5168${units.length}\u30DA\u30FC\u30B8\u5206\u306E\u3046\u3061${bi * PAGES_PER_CALL + 1}\u301C${bi * PAGES_PER_CALL + b.length}`,
+            images: b.filter((u) => u.img).map((u) => u.img),
+            pages: b.filter((u) => u.img).map((u) => u.page || 0),
+            text: b.map((u) => u.text ? `\uFF3B${u.file}${u.page ? ` ${u.page}\u30DA\u30FC\u30B8` : ""}\uFF3D${u.text}` : "").filter(Boolean).join("\n")
+          };
+          for (let t = 0; t < 2; t++) {
+            try {
+              results[bi] = await callAI2(body);
+              break;
+            } catch (e) {
+              if (t) results[bi] = { failed: true, err: e.message, label: `${b[0].file}${pages.length ? ` ${rangeTxt(pages)}\u30DA\u30FC\u30B8` : ""}` };
+            }
+          }
+          done++;
+          busyMsg2(`AI\u304C\u660E\u7D30\u3068\u4ED5\u69D8\u3092\u8AAD\u307F\u53D6\u3063\u3066\u3044\u307E\u3059\u2026\uFF08${done}/${batches.length}\uFF09`);
+        };
+        busyMsg2(`AI\u304C\u660E\u7D30\u3068\u4ED5\u69D8\u3092\u8AAD\u307F\u53D6\u3063\u3066\u3044\u307E\u3059\u2026\uFF080/${batches.length}\uFF09`);
+        let next = 0;
+        await Promise.all(Array.from({ length: Math.min(CONCURRENCY, batches.length) }, async () => {
+          while (next < batches.length) await one(next++);
+        }));
+        const ok = results.filter((r) => r && !r.failed);
+        if (!ok.length) throw new Error(((_a = results[0]) == null ? void 0 : _a.err) || "\u8AAD\u307F\u53D6\u308C\u307E\u305B\u3093\u3067\u3057\u305F");
+        const merged = merge(ok);
+        merged.failed = results.filter((r) => r == null ? void 0 : r.failed).map((r) => `${r.label}\uFF08${r.err}\uFF09`);
+        const id = uid2();
+        const saved = [];
+        for (const s of srcs) {
+          if (!s.file || s.file.size > 30 * 1024 * 1024) {
+            saved.push({ kind: s.kind, name: s.name, pages: s.pages });
+            continue;
+          }
+          busyMsg2("\u898B\u7A4D\u66F8\u3092\u4FDD\u5B58\u3057\u3066\u3044\u307E\u3059\u2026");
+          const ext = (s.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+          const path = `estimate/${id}/${saved.length}.${ext}`;
+          const { error } = await X.sb().storage.from("house-builder").upload(path, s.file, { contentType: s.file.type || "application/octet-stream", upsert: false });
+          saved.push({ kind: s.kind, name: s.name, pages: s.pages, ...error ? {} : { path } });
+        }
+        unbusy2();
+        confirmFlow(id, form, merged, saved);
+      } catch (e) {
+        unbusy2();
+        toast2("\u8AAD\u307F\u53D6\u308C\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + (e.message || e), "ng");
+      }
+    }
+    function merge(list) {
+      var _a;
+      const out = { company: "", title: "", date: "", totals: [], lines: [], specs: {}, excluded: [], notes: [], cost: 0, model: "" };
+      const seen = /* @__PURE__ */ new Set();
+      for (const r of list) {
+        out.company || (out.company = r.company || "");
+        out.title || (out.title = r.title || "");
+        out.date || (out.date = r.date || "");
+        out.model || (out.model = r.model || "");
+        out.totals.push(...r.totals || []);
+        for (const l of r.lines || []) {
+          const k = `${l.g}|${norm(l.name)}|${l.amount}|${norm(l.spec)}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          out.lines.push(l);
+        }
+        for (const s of r.specs || []) {
+          const key = ES_SPECS.find((k) => norm(k) === norm(s.key)) || s.key;
+          const cur2 = out.specs[key];
+          if (!cur2) out.specs[key] = s.value;
+          else if (!norm(cur2).includes(norm(s.value))) out.specs[key] = `${cur2} / ${s.value}`;
+        }
+        for (const x of r.excluded || []) if (!out.excluded.some((y) => norm(y) === norm(x))) out.excluded.push(x);
+        if (r.notes) out.notes.push(r.notes);
+        out.cost += ((_a = r.cost) == null ? void 0 : _a.yen) || 0;
+      }
+      const tot = out.totals.filter((t) => /総額|総合計|合計|御?見積金額|お見積金額|請負金額|工事価格/.test(t.label) && !/小計|本体|付帯|別途/.test(t.label)).sort((a, b) => b.amount - a.amount)[0];
+      out.total = tot ? tot.amount : null;
+      out.total_tax = tot ? tot.tax || (/税込/.test(tot.label) ? "\u7A0E\u8FBC" : /税抜/.test(tot.label) ? "\u7A0E\u629C" : "\u4E0D\u660E") : "\u4E0D\u660E";
+      return out;
+    }
+    function confirmFlow(id, form, r, src) {
+      var _a;
+      const m = modal2(
+        "\u8AAD\u307F\u53D6\u3063\u305F\u898B\u7A4D\u3082\u308A",
+        `
+      <div class="form">
+        <div class="row2"><div><label>\u4F1A\u793E</label><input id="ecCo" list="ecCoL" value="${esc2(form.company || r.company)}"><datalist id="ecCoL">${companies().map((c) => `<option value="${esc2(c)}">`).join("")}</datalist></div>
+          <div><label>\u7248\u306E\u540D\u524D</label><input id="ecLb" value="${esc2(form.label || r.title)}"></div></div>
+        <div class="row2"><div><label>\u898B\u7A4D\u306E\u65E5\u4ED8</label><input id="ecDt" type="date" value="${esc2(/^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : "")}"></div>
+          <div><label>\u7DCF\u984D\uFF08\u5186\uFF09</label><input id="ecTt" inputmode="numeric" value="${esc2((_a = r.total) != null ? _a : "")}"></div></div>
+      </div>
+      <p>\u660E\u7D30 <b>${r.lines.length}\u884C</b>\u30FB\u4ED5\u69D8 <b>${Object.keys(r.specs).length}\u9805\u76EE</b>\u30FB\u5225\u9014 <b>${r.excluded.length}\u4EF6</b>\u3092\u8AAD\u307F\u53D6\u308A\u307E\u3057\u305F\u3002${r.cost ? `<span class="hint">\uFF08\u6599\u91D1 \u7D04${Math.round(r.cost)}\u5186\uFF09</span>` : ""}</p>
+      ${r.totals.length ? `<p class="hint">\u898B\u7A4D\u66F8\u306B\u3042\u3063\u305F\u5408\u8A08\uFF1A${r.totals.slice(0, 6).map((t) => `${esc2(t.label)} ${esc2(yen(t.amount))}`).join("\u3001")}</p>` : `<p class="hint">\u7DCF\u984D\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u308F\u304B\u308C\u3070\u5165\u308C\u3066\u304F\u3060\u3055\u3044\u3002</p>`}
+      ${r.failed.length ? `<p class="hint" style="color:var(--ng)">\u8AAD\u3081\u306A\u304B\u3063\u305F\u6240\uFF1A${esc2(r.failed.join("\u3001"))}\u3002\u3042\u3068\u3067\u300C\u76F4\u3059\u300D\u3067\u8DB3\u305B\u307E\u3059\u3002</p>` : ""}
+      ${r.notes.length ? `<p class="hint">${esc2(r.notes.join(" "))}</p>` : ""}`,
+        [["no", "\u4FDD\u5B58\u3057\u306A\u3044", ""], ["go", "\u4FDD\u5B58\u3059\u308B", "pri"]],
+        (a) => {
+          if (a !== "go") {
+            const paths = src.map((s) => s.path).filter(Boolean);
+            if (paths.length) X.sb().storage.from("house-builder").remove(paths).catch(() => {
+            });
+            return;
+          }
+          const num = (v) => {
+            v = String(v).replace(/[,，円\s]/g, "");
+            return v === "" || !isFinite(+v) ? null : Math.round(+v);
+          };
+          const e = {
+            id,
+            kind: "est",
+            company: vals.co,
+            label: vals.lb,
+            date: vals.dt || "",
+            total: num(vals.tt),
+            total_tax: r.total_tax || "\u4E0D\u660E",
+            lines: r.lines,
+            specs: r.specs,
+            excluded: r.excluded,
+            totals: r.totals,
+            notes: [...r.notes, ...r.failed.length ? [`\u8AAD\u3081\u306A\u304B\u3063\u305F\u6240\uFF1A${r.failed.join("\u3001")}`] : []].join("\n"),
+            src,
+            cost: r.cost ? { yen: Math.round(r.cost * 10) / 10 } : null,
+            model: r.model,
+            saved: true,
+            created: Date.now()
+          };
+          touch2(e);
+          open = e.id;
+          edit = false;
+          mode = "list";
+          render();
+          top();
+          toast2("\u4FDD\u5B58\u3057\u307E\u3057\u305F");
+        }
+      );
+      const vals = {};
+      const sync = () => Object.assign(vals, { co: $2("#ecCo", m).value.trim(), lb: $2("#ecLb", m).value.trim(), dt: $2("#ecDt", m).value, tt: $2("#ecTt", m).value });
+      sync();
+      $$2("input", m).forEach((i) => i.addEventListener("input", sync));
+    }
+    function renderCmp(box) {
+      var _a, _b;
+      const all = ests().sort(byWhen);
+      const cos = [...new Set(all.map((e) => e.company || "\u4F1A\u793E\u540D\u306A\u3057"))];
+      let body = "";
+      if (cmpMode === "companies") {
+        if (!pick || !pick.every((id) => ET()[id])) pick = cos.map((c) => {
+          var _a2;
+          return (_a2 = all.filter((e) => (e.company || "\u4F1A\u793E\u540D\u306A\u3057") === c).slice(-1)[0]) == null ? void 0 : _a2.id;
+        }).filter(Boolean).slice(0, 5);
+        const list = pick.map((id) => ET()[id]).filter(Boolean);
+        body = `<div class="card"><h3>\u304F\u3089\u3079\u308B\u898B\u7A4D\u3082\u308A<small class="hint">\uFF085\u3064\u307E\u3067\uFF09</small></h3><div class="mtpick">${all.map((e) => `<label><input type="checkbox" data-epk="${esc2(e.id)}" ${pick.includes(e.id) ? "checked" : ""}><span><b>${esc2(e.company || "\u4F1A\u793E\u540D\u306A\u3057")}</b><small>${esc2(e.label || "")}${e.label && when(e) ? "\u30FB" : ""}${esc2(fdate2(when(e)))}${e.total != null ? `\u30FB${esc2(man(e.total))}` : ""}</small></span></label>`).join("")}</div></div>
+        ${list.length >= 2 ? cmpTable(list) + aiCard("companies", list) : `<div class="card"><p class="hint" style="margin:0">2\u3064\u4EE5\u4E0A\u9078\u3076\u3068\u4E26\u3079\u3066\u6BD4\u3079\u307E\u3059\u3002</p></div>`}`;
+      } else {
+        const vc = cos.includes(verCo) ? verCo : cos.find((c) => all.filter((e) => (e.company || "\u4F1A\u793E\u540D\u306A\u3057") === c).length >= 2) || cos[0];
+        verCo = vc;
+        const vs = all.filter((e) => (e.company || "\u4F1A\u793E\u540D\u306A\u3057") === vc);
+        if (!vs.some((e) => e.id === verA) || !vs.some((e) => e.id === verB) || verA === verB) {
+          verA = ((_a = vs[vs.length - 2]) == null ? void 0 : _a.id) || "";
+          verB = ((_b = vs[vs.length - 1]) == null ? void 0 : _b.id) || "";
+        }
+        const a = ET()[verA], b = ET()[verB];
+        const opt = (sel2) => vs.map((e) => `<option value="${esc2(e.id)}" ${e.id === sel2 ? "selected" : ""}>${esc2(e.label || "\uFF08\u7248\u306E\u540D\u524D\u306A\u3057\uFF09")}${when(e) ? `\uFF08${esc2(fdate2(when(e)))}\uFF09` : ""}</option>`).join("");
+        body = `<div class="card form"><div class="row"><label>\u4F1A\u793E</label><select id="evCo">${cos.map((c) => `<option ${c === vc ? "selected" : ""}>${esc2(c)}</option>`).join("")}</select></div>
+        ${vs.length >= 2 ? `<div class="row2"><div><label>\u524D\u306E\u7248</label><select id="evA">${opt(verA)}</select></div><div><label>\u3042\u3068\u306E\u7248</label><select id="evB">${opt(verB)}</select></div></div>` : `<p class="hint">\u3053\u306E\u4F1A\u793E\u306E\u898B\u7A4D\u3082\u308A\u306F1\u3064\u3060\u3051\u3067\u3059\u3002\u5909\u66F4\u5F8C\u306E\u898B\u7A4D\u3082\u308A\u3092\u8AAD\u307F\u53D6\u308B\u3068\u3001\u3053\u3053\u3067\u5DEE\u5206\u304C\u898B\u3089\u308C\u307E\u3059\u3002</p>`}</div>
+        ${a && b && a.id !== b.id ? verDiff(a, b) + aiCard("versions", [a, b]) : ""}`;
+      }
+      box.innerHTML = `
+      <div class="btns" style="margin:0 0 10px"><button class="btn" id="esBack">\u2039 \u898B\u7A4D\u3082\u308A</button></div>
+      <h1 class="pg">\u304F\u3089\u3079\u308B</h1>
+      <div class="subseg" style="margin:0 0 12px"><div class="seg"><button data-cm="companies" class="${cmpMode === "companies" ? "on" : ""}">\u4F1A\u793E\u3069\u3046\u3057</button><button data-cm="versions" class="${cmpMode === "versions" ? "on" : ""}">\u7248\u3069\u3046\u3057\uFF08\u5909\u66F4\u306E\u305F\u3073\uFF09</button></div></div>
+      ${body}`;
+      $2("#esBack").onclick = () => {
+        mode = "list";
+        render();
+        top();
+      };
+      $$2("[data-cm]", box).forEach((b) => b.onclick = () => {
+        cmpMode = b.dataset.cm;
+        render();
+      });
+      $$2("[data-epk]", box).forEach((c) => c.onchange = () => {
+        const id = c.dataset.epk;
+        pick = pick.filter((x) => x !== id);
+        if (c.checked) pick.push(id);
+        if (pick.length > 5) {
+          pick.shift();
+        }
+        render();
+      });
+      const dt = $2("#esDiff", box);
+      if (dt) dt.onchange = () => {
+        diffOnly = dt.checked;
+        render();
+      };
+      const co = $2("#evCo", box);
+      if (co) co.onchange = () => {
+        verCo = co.value;
+        verA = verB = "";
+        render();
+      };
+      const sa = $2("#evA", box);
+      if (sa) sa.onchange = () => {
+        verA = sa.value;
+        render();
+      };
+      const sb2 = $2("#evB", box);
+      if (sb2) sb2.onchange = () => {
+        verB = sb2.value;
+        render();
+      };
+      const go = $2("#esAi", box);
+      if (go) go.onclick = () => runCmp(go.dataset.mode, go.dataset.ids.split(","));
+      const cq = $2("#esCopyQ", box);
+      if (cq) cq.onclick = () => copy(cq.dataset.txt);
+      $$2("[data-eo]", box).forEach((b) => b.onclick = () => {
+        open = b.dataset.eo;
+        edit = false;
+        render();
+        top();
+      });
+    }
+    function cmpTable(list) {
+      const n = list.length;
+      const totals = list.map((e) => e.total), have = totals.filter((t) => t != null), min = have.length ? Math.min(...have) : null;
+      const specKeys = [...ES_SPECS];
+      for (const e of list) for (const k of Object.keys(e.specs || {})) if (!specKeys.includes(k)) specKeys.push(k);
+      const row = (h, vals, { html, diff = true, miss = false, cls = "" } = {}) => {
+        const filled = vals.filter((v) => v !== "" && v != null);
+        if (!filled.length) return "";
+        const differ = diff && n > 1 && new Set(vals.map(norm)).size > 1;
+        if (diffOnly && !differ && !cls) return "";
+        return `<tr class="${cls}"><th>${esc2(h)}</th>${vals.map((v, i) => `<td class="${differ && v !== "" && v != null ? "df" : ""}${v === "" || v == null ? " nd" : ""}">${v === "" || v == null ? miss ? `<span class="tag sell">\u66F8\u3044\u3066\u3044\u306A\u3044</span>` : `<span class="hint">\u2014</span>` : html ? html(v, i) : esc2(v)}</td>`).join("")}</tr>`;
+      };
+      const rows = [
+        row("\u7DCF\u984D", totals, { html: (v, i) => `<b>${esc2(man(v))}</b>${n > 1 && have.length > 1 && v === min ? ` <span class="tag keep">\u3044\u3061\u3070\u3093\u5B89\u3044</span>` : ""}${min != null && v !== min ? `<small>${esc2(sgn(v - min))}</small>` : ""}${list[i].total_tax && list[i].total_tax !== "\u4E0D\u660E" ? `<small>${esc2(list[i].total_tax)}</small>` : ""}`, diff: false, cls: "tot" }),
+        `<tr><th colspan="${n + 1}" class="esh">\u533A\u5206\u3054\u3068\u306E\u91D1\u984D</th></tr>`,
+        ...ES_GROUPS.map((g) => row(g, list.map((e) => groupSum(e, g)), { html: (v) => esc2(man(v)), diff: false })),
+        `<tr><th colspan="${n + 1}" class="esh">\u4ED5\u69D8\uFF08\u898B\u3048\u306B\u304F\u3044\u6240\u306E\u30B0\u30EC\u30FC\u30C9\uFF09</th></tr>`,
+        ...specKeys.map((k) => row(k, list.map((e) => {
+          var _a;
+          return ((_a = e.specs) == null ? void 0 : _a[k]) || "";
+        }), { miss: true })),
+        `<tr><th colspan="${n + 1}" class="esh">\u5225\u9014\u30FB\u5165\u3063\u3066\u3044\u306A\u3044\u3082\u306E</th></tr>`,
+        `<tr><th>\u66F8\u3044\u3066\u3042\u308B\u3082\u306E</th>${list.map((e) => `<td>${(e.excluded || []).length ? `<ul class="mtul">${e.excluded.map((x) => `<li>${esc2(x)}</li>`).join("")}</ul>` : `<span class="tag sell">\u66F8\u3044\u3066\u3044\u306A\u3044</span>`}</td>`).join("")}</tr>`
+      ].join("");
+      return `<div class="card eqcard">
+      <label class="eqsw"><input type="checkbox" id="esDiff" ${diffOnly ? "checked" : ""}>\u9055\u3046\u3068\u3053\u308D\u3060\u3051\u8868\u793A</label>
+      <div class="eqwrap"><table class="eqt"><thead><tr><th></th>${list.map((e) => `<th><button data-eo="${esc2(e.id)}"><b>${esc2(e.company || "\u4F1A\u793E\u540D\u306A\u3057")}</b><small>${esc2(e.label || "")}</small><small class="eqopen">\u304F\u308F\u3057\u304F \u203A</small></button></th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="hint">\u9EC4\u8272\u306F\u307B\u304B\u306E\u898B\u7A4D\u3082\u308A\u3068\u9055\u3046\u6240\u3001<span class="tag sell">\u66F8\u3044\u3066\u3044\u306A\u3044</span>\u306F\u898B\u7A4D\u66F8\u306B\u66F8\u3044\u3066\u3044\u306A\u304B\u3063\u305F\u6240\u3067\u3059\u3002\u4F1A\u793E\u306B\u3088\u3063\u3066\u533A\u5206\u306E\u5206\u3051\u65B9\u304C\u9055\u3046\u306E\u3067\u3001\u533A\u5206\u3054\u3068\u306E\u91D1\u984D\u306F\u76EE\u5B89\u3067\u3059\u3002</p>
+    </div>`;
+    }
+    function verDiff(a, b) {
+      const key = (l) => norm(l.name);
+      const used = /* @__PURE__ */ new Set();
+      const pairs = [];
+      for (const l of b.lines || []) {
+        let j = (a.lines || []).findIndex((x, i) => !used.has(i) && x.g === l.g && key(x) === key(l));
+        if (j < 0) j = (a.lines || []).findIndex((x, i) => !used.has(i) && key(x) === key(l));
+        if (j >= 0) {
+          used.add(j);
+          pairs.push([a.lines[j], l]);
+        } else pairs.push([null, l]);
+      }
+      (a.lines || []).forEach((x, i) => {
+        if (!used.has(i)) pairs.push([x, null]);
+      });
+      const added = pairs.filter(([x, y]) => !x && y), removed = pairs.filter(([x, y]) => x && !y);
+      const money = pairs.filter(([x, y]) => {
+        var _a, _b;
+        return x && y && ((_a = x.amount) != null ? _a : null) !== ((_b = y.amount) != null ? _b : null);
+      });
+      const spec = pairs.filter(([x, y]) => x && y && norm(x.spec) !== norm(y.spec) && (x.spec || y.spec));
+      const specD = [.../* @__PURE__ */ new Set([...Object.keys(a.specs || {}), ...Object.keys(b.specs || {})])].filter((k) => {
+        var _a, _b;
+        return norm((_a = a.specs) == null ? void 0 : _a[k]) !== norm((_b = b.specs) == null ? void 0 : _b[k]);
+      });
+      const exAdd = (b.excluded || []).filter((x) => !(a.excluded || []).some((y) => norm(y) === norm(x)));
+      const exGone = (a.excluded || []).filter((x) => !(b.excluded || []).some((y) => norm(y) === norm(x)));
+      const d = a.total != null && b.total != null ? b.total - a.total : null;
+      const amt = (l) => (l == null ? void 0 : l.amount) != null ? yen(l.amount) : "\u91D1\u984D\u306A\u3057";
+      const li = (h, arr, f) => arr.length ? `<div class="card"><h3>${h}<small class="hint"> ${arr.length}</small></h3><table class="eqt one">${arr.map(f).join("")}</table></div>` : "";
+      const gsum = ES_GROUPS.map((g) => [g, groupSum(a, g), groupSum(b, g)]).filter(([, x, y]) => x != null || y != null);
+      return `
+      <div class="card"><h3>\u7DCF\u984D</h3><p style="margin:0"><b style="font-size:18px">${esc2(man(a.total))} \u2192 ${esc2(man(b.total))}</b> ${d != null ? `<span class="tag ${d > 0 ? "toss" : d < 0 ? "keep" : ""}">${esc2(sgn(d))}</span>` : ""}</p>
+        ${gsum.length ? `<table class="eqt one" style="margin-top:8px">${gsum.map(([g, x, y]) => `<tr><th>${esc2(g)}</th><td>${esc2(man(x))} \u2192 ${esc2(man(y))}${x != null && y != null && x !== y ? ` <small>${esc2(sgn(y - x))}</small>` : ""}</td></tr>`).join("")}</table>` : ""}</div>
+      ${li("\u91D1\u984D\u304C\u5909\u308F\u3063\u305F", money, ([x, y]) => `<tr><th>${esc2(y.name)}<small>${esc2(y.g)}</small></th><td>${esc2(amt(x))} \u2192 <b>${esc2(amt(y))}</b>${x.amount != null && y.amount != null ? `<small>${esc2(sgn(y.amount - x.amount))}</small>` : ""}</td></tr>`)}
+      ${li("\u5897\u3048\u305F\u9805\u76EE", added, ([, y]) => `<tr><th>${esc2(y.name)}<small>${esc2(y.g)}${y.spec ? `\u30FB${esc2(y.spec)}` : ""}</small></th><td>${esc2(amt(y))}${y.note ? `<small>${esc2(y.note)}</small>` : ""}</td></tr>`)}
+      ${li("\u306A\u304F\u306A\u3063\u305F\u9805\u76EE", removed, ([x]) => `<tr><th>${esc2(x.name)}<small>${esc2(x.g)}${x.spec ? `\u30FB${esc2(x.spec)}` : ""}</small></th><td>${esc2(amt(x))}</td></tr>`)}
+      ${li("\u4ED5\u69D8\u304C\u5909\u308F\u3063\u305F\u660E\u7D30", spec, ([x, y]) => `<tr><th>${esc2(y.name)}</th><td>${esc2(x.spec || "\uFF08\u306A\u3057\uFF09")} \u2192 <b>${esc2(y.spec || "\uFF08\u306A\u3057\uFF09")}</b></td></tr>`)}
+      ${li("\u4ED5\u69D8\uFF08\u30B0\u30EC\u30FC\u30C9\uFF09\u306E\u5909\u5316", specD, (k) => {
+        var _a, _b;
+        return `<tr><th>${esc2(k)}</th><td>${esc2(((_a = a.specs) == null ? void 0 : _a[k]) || "\u66F8\u3044\u3066\u3044\u306A\u3044")} \u2192 <b>${esc2(((_b = b.specs) == null ? void 0 : _b[k]) || "\u66F8\u3044\u3066\u3044\u306A\u3044")}</b></td></tr>`;
+      })}
+      ${exAdd.length || exGone.length ? `<div class="card"><h3>\u5225\u9014\u30FB\u5165\u3063\u3066\u3044\u306A\u3044\u3082\u306E</h3>${exAdd.length ? `<p style="margin:0 0 4px"><b>\u65B0\u3057\u304F\u5225\u9014\u306B\u306A\u3063\u305F</b></p><ul class="mtul">${exAdd.map((x) => `<li>${esc2(x)}</li>`).join("")}</ul>` : ""}${exGone.length ? `<p style="margin:6px 0 4px"><b>\u5225\u9014\u3067\u306F\u306A\u304F\u306A\u3063\u305F</b></p><ul class="mtul">${exGone.map((x) => `<li>${esc2(x)}</li>`).join("")}</ul>` : ""}</div>` : ""}
+      ${!money.length && !added.length && !removed.length && !spec.length && !specD.length && !exAdd.length && !exGone.length ? `<div class="card"><p class="hint" style="margin:0">\u660E\u7D30\u3068\u4ED5\u69D8\u306B\u9055\u3044\u306F\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F\u3002</p></div>` : `<p class="hint">\u9805\u76EE\u540D\u304C\u540C\u3058\u3082\u306E\u3069\u3046\u3057\u3092\u3064\u306A\u3044\u3067\u3044\u307E\u3059\u3002\u540D\u524D\u304C\u5909\u308F\u3063\u305F\u9805\u76EE\u306F\u300C\u306A\u304F\u306A\u3063\u305F\u300D\u3068\u300C\u5897\u3048\u305F\u300D\u306E\u4E21\u65B9\u306B\u51FA\u307E\u3059\u3002</p>`}`;
+    }
+    const cmpId = (m, list) => `cmp_${m}_${list.map((e) => e.id).sort().join("_")}`.slice(0, 200);
+    function aiCard(m, list) {
+      var _a, _b;
+      const c = ET()[cmpId(m, list)];
+      const stale = c && list.some((e) => (e.updated || 0) > (c.at || 0));
+      const y = cmpYen(list);
+      if (!PRICE && X.session()) loadPrice().then(() => {
+        const b = $2("#esAi");
+        if (b && cmpYen(list)) b.textContent = `${c ? "\u3082\u3046\u4E00\u5EA6\u307E\u3068\u3081\u308B" : "AI\u3067\u9055\u3044\u3068\u805E\u304F\u3053\u3068\u3092\u307E\u3068\u3081\u308B"}\uFF08\u7D04${cmpYen(list)}\u5186\uFF09`;
+      });
+      const btn = `<button class="btn ${c ? "" : "pri"}" id="esAi" data-mode="${m}" data-ids="${esc2(list.map((e) => e.id).join(","))}">${c ? "\u3082\u3046\u4E00\u5EA6\u307E\u3068\u3081\u308B" : "AI\u3067\u9055\u3044\u3068\u805E\u304F\u3053\u3068\u3092\u307E\u3068\u3081\u308B"}${y ? `\uFF08\u7D04${y}\u5186\uFF09` : ""}</button>`;
+      if (!c) return `<div class="card"><h3>AI\u306E\u307E\u3068\u3081</h3><p class="hint">\u4F1A\u793E\u306B\u3088\u3063\u3066\u540D\u524D\u3084\u5206\u3051\u65B9\u304C\u9055\u3046\u9805\u76EE\u3092\u4E2D\u8EAB\u3067\u305D\u308D\u3048\u3066\u3001\u30B0\u30EC\u30FC\u30C9\u306E\u9055\u3044\u30FB\u629C\u3051\u3066\u3044\u308B\u9805\u76EE\u30FB${m === "versions" ? "\u983C\u3093\u3067\u3044\u306A\u3044\u306E\u306B\u5909\u308F\u3063\u305F\u6240\u30FB" : ""}\u6253\u3061\u5408\u308F\u305B\u3067\u805E\u304F\u3053\u3068\u3092\u307E\u3068\u3081\u307E\u3059\u3002\u62BC\u3059\u3068AI\u306E\u6599\u91D1\u304C\u304B\u304B\u308A\u307E\u3059\u3002</p><div class="btns">${btn}</div></div>`;
+      const r = c.result || {};
+      const L = (i) => {
+        var _a2;
+        const e = list[i - 1] || ET()[(_a2 = c.ids) == null ? void 0 : _a2[i - 1]];
+        return e ? e.company || "\u4F1A\u793E\u540D\u306A\u3057" : `\u898B\u7A4D\u3082\u308A${i}`;
+      };
+      const qs = r.questions || [];
+      const byCo = {};
+      for (const q of qs) (byCo[_a = L(q.est)] || (byCo[_a] = [])).push(q);
+      const qtxt = Object.entries(byCo).map(([co, arr]) => `\u3010${co}\u306B\u805E\u304F\u3053\u3068\u3011
+${arr.map((q, i) => `${i + 1}. ${q.q}`).join("\n")}`).join("\n\n");
+      return `<div class="card"><h3>AI\u306E\u307E\u3068\u3081${stale ? ` <span class="tag sell">\u898B\u7A4D\u3082\u308A\u3092\u76F4\u3057\u305F\u306E\u3067\u53E4\u3044\u307E\u3068\u3081</span>` : ""}</h3>
+        ${r.summary ? `<p style="white-space:pre-wrap">${esc2(r.summary)}</p>` : ""}
+        <p class="hint">${esc2(new Date(c.at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }))}${((_b = c.cost) == null ? void 0 : _b.yen) ? `\u30FB\u6599\u91D1 \u7D04${Math.round(c.cost.yen)}\u5186` : ""}\u30FBAI\u306E\u307E\u3068\u3081\u306A\u306E\u3067\u3001\u6C7A\u3081\u308B\u524D\u306B\u898B\u7A4D\u66F8\u3068\u62C5\u5F53\u306E\u65B9\u306E\u8A71\u3067\u78BA\u304B\u3081\u3066\u304F\u3060\u3055\u3044\u3002</p><div class="btns">${btn}</div></div>
+      ${(r.changes || []).length ? `<div class="card"><h3>\u5909\u308F\u3063\u305F\u6240\uFF08AI\uFF09</h3><table class="eqt one">${r.changes.map((x) => `<tr><th>${esc2(x.item)}<small>${esc2(x.kind)}</small></th><td>${esc2(x.before || "\u2014")} \u2192 <b>${esc2(x.after || "\u2014")}</b>${x.note ? `<small>${esc2(x.note)}</small>` : ""}</td></tr>`).join("")}</table></div>` : ""}
+      ${(r.grades || []).length ? `<div class="card"><h3>\u30B0\u30EC\u30FC\u30C9\u30FB\u4ED5\u69D8\u306E\u9055\u3044</h3>${r.grades.map((g) => `<div class="esg"><b>${esc2(g.topic)}</b> <span class="tag ${g.level === "\u5927" ? "toss" : g.level === "\u4E2D" ? "sell" : ""}">\u5F71\u97FF${esc2(g.level || "")}</span>${(g.values || []).length ? `<ul class="mtul">${g.values.map((v, i) => `<li><small class="hint">${esc2(L(i + 1))}\uFF1A</small>${esc2(v)}</li>`).join("")}</ul>` : ""}<p class="hint" style="margin:2px 0 0">${esc2(g.note || "")}</p></div>`).join("")}</div>` : ""}
+      ${(r.missing || []).length ? `<div class="card"><h3>\u629C\u3051\u3066\u3044\u308B\u30FB\u5225\u9014\u306E\u9805\u76EE</h3><table class="eqt one">${r.missing.map((x) => `<tr><th>${esc2(x.item)}<small>${esc2(L(x.est))}</small></th><td>${esc2(x.why)}</td></tr>`).join("")}</table></div>` : ""}
+      ${qs.length ? `<div class="card"><h3>\u6253\u3061\u5408\u308F\u305B\u3067\u805E\u304F\u3053\u3068</h3>${Object.entries(byCo).map(([co, arr]) => `<p style="margin:8px 0 4px"><b>${esc2(co)}</b></p><ol class="mtul">${arr.map((q) => `<li>${esc2(q.q)}<small class="hint" style="display:block">${esc2(q.why || "")}</small></li>`).join("")}</ol>`).join("")}
+        <div class="btns"><button class="btn" id="esCopyQ" data-txt="${esc2(qtxt)}">\u805E\u304F\u3053\u3068\u3092\u30B3\u30D4\u30FC</button></div></div>` : ""}`;
+    }
+    async function runCmp(m, ids) {
+      if (!X.session()) return toast2("\u307E\u3068\u3081\u308B\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u304C\u5FC5\u8981\u3067\u3059\uFF08\u53F3\u4E0A\u306E\u2699\uFE0E\uFF09", "ng");
+      if (!await ensureMember2()) return;
+      const list = ids.map((id) => ET()[id]).filter(Boolean);
+      if (list.length < 2) return;
+      const y = cmpYen(list);
+      modal2("AI\u3067\u307E\u3068\u3081\u307E\u3059\u304B\uFF1F", `<p>${list.map((e) => esc2(nm(e))).join(" \u3068 ")} \u3092\u6BD4\u3079\u3066\u3001\u9055\u3044\u30FB\u629C\u3051\u30FB\u805E\u304F\u3053\u3068\u3092\u307E\u3068\u3081\u307E\u3059\u3002</p><p class="hint">AI\u306E\u6599\u91D1\u304C${y ? `\u7D04${y}\u5186` : "\u5C11\u3057"}\u304B\u304B\u308A\u307E\u3059\u3002</p>`, [["no", "\u3084\u3081\u308B", ""], ["go", `\u307E\u3068\u3081\u308B${y ? `\uFF08\u7D04${y}\u5186\uFF09` : ""}`, "pri"]], async (a) => {
+        if (a !== "go") return;
+        busy2("AI\u304C\u898B\u7A4D\u3082\u308A\u3092\u898B\u6BD4\u3079\u3066\u3044\u307E\u3059\u2026\uFF081\u5206\u307B\u3069\uFF09");
+        try {
+          const slim = list.map((e) => ({ company: e.company, label: e.label, date: when(e), total: e.total, total_tax: e.total_tax, lines: e.lines, specs: e.specs, excluded: e.excluded, memo: e.memo }));
+          const r = await callAI2({ action: "estimateCompare", mode: m, estimates: slim });
+          const id = cmpId(m, list);
+          touch2({ id, kind: "cmp", mode: m, ids: list.map((e) => e.id), at: Date.now(), result: { summary: r.summary, grades: r.grades, missing: r.missing, changes: r.changes, questions: r.questions }, model: r.model, cost: r.cost });
+          unbusy2();
+          render();
+          toast2("\u307E\u3068\u3081\u307E\u3057\u305F");
+        } catch (e) {
+          unbusy2();
+          toast2("\u307E\u3068\u3081\u3089\u308C\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + (e.message || e), "ng");
+        }
+      });
+    }
+    return { render, pull };
+  }
+
   // landcheck.js
   var LV = { ng: ["\u2715", "\u6C17\u3092\u3064\u3051\u308B"], warn: ["\u25B3", "\u78BA\u304B\u3081\u308B"], ok: ["\u25CB", "\u554F\u984C\u306A\u3055\u305D\u3046"], info: ["i", "\u53C2\u8003"], fail: ["?", "\u53D6\u308C\u306A\u304B\u3063\u305F"] };
   var LEAFLET = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/";
@@ -7492,6 +8302,7 @@ ${lines2.join("\n")}
     await pullFurn();
     await pullMeets();
     await EQ.pull();
+    await ES.pull();
     await BD.pull();
     await PT.pull();
     const { data, error } = await sb.from("hb_plans").select("id,name,data,updated_at,deleted");
@@ -8217,6 +9028,7 @@ ${lines2.join("\n")}
     if (v === "land") renderLand();
     if (v === "meet") renderMeets();
     if (v === "equip") EQ.render();
+    if (v === "est") ES.render();
     if (v === "board") BD.render();
     if (v === "paint") PT.render();
     if (v === "lay") LY.render();
@@ -8307,6 +9119,27 @@ ${lines2.join("\n")}
     setSync,
     DB,
     P: () => P,
+    view: () => view,
+    sb: () => sb,
+    session: () => session,
+    member: () => member
+  });
+  var ES = initEstimate({
+    $,
+    $$,
+    esc,
+    toast,
+    busy,
+    busyMsg,
+    unbusy,
+    modal,
+    ensureMember,
+    uid,
+    saveDB,
+    imgToJpeg,
+    loadPdfJs,
+    setSync,
+    DB,
     view: () => view,
     sb: () => sb,
     session: () => session,

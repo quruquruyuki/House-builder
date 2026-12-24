@@ -374,6 +374,11 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
 .eqt.one th{min-width:90px;position:static}.eqt.one td{min-width:0;max-width:none}
 .eqrooms>div{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid #f0eff5}.eqrooms>div:last-child{border-bottom:0}
 .eqrooms span{display:flex;flex-wrap:wrap;gap:6px}
+/* estimate（見積もり） */
+.eqt tr.tot td{background:#fbfaf6}.eqt th.esh{position:static;background:#f6f5fa;color:var(--ink);font-size:12px;padding:6px 8px}
+.esg{padding:8px 0;border-bottom:1px solid #f0eff5}.esg:last-child{border-bottom:0}
+#ests details{border-bottom:1px solid #f0eff5;padding:6px 0}#ests details:last-child{border-bottom:0}#ests summary{cursor:pointer;padding:4px 0}
+#ests .eqt.one th small{display:block;color:var(--mu);font-weight:400}#ests .eqt.one td small{display:block;color:var(--mu)}
 </style>
 </head>
 <body>
@@ -462,6 +467,7 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
   <section class="view" id="v-chk"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="num">数字</button><button data-sub="chk">チェック</button><button data-sub="lay">家具配置</button></div></div><div id="checks"></div></div></div></section>
   <section class="view" id="v-lay"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="num">数字</button><button data-sub="chk">チェック</button><button data-sub="lay">家具配置</button></div></div><div id="lays"></div></div></div></section>
   <section class="view" id="v-meet"><div class="scroll"><div class="wrap" id="meets"></div></div></section>
+  <section class="view" id="v-est"><div class="scroll"><div class="wrap" id="ests"></div></div></section>
   <section class="view" id="v-equip"><div class="scroll"><div class="wrap" id="equips"></div></div></section>
   <section class="view" id="v-board"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="board">好きな部屋</button><button data-sub="paint">塗り替え</button></div></div><div id="boards"></div></div></div></section>
   <section class="view" id="v-paint"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="board">好きな部屋</button><button data-sub="paint">塗り替え</button></div></div><div id="paints"></div></div></div></section>
@@ -474,6 +480,7 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
   <button data-v="items"><svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>家具</button>
   <button data-v="check"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg>確認<span class="dot hidden" id="ckDot"></span></button>
   <button data-v="meet"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg>打合せ</button>
+  <button data-v="est"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12h5M10 15.5h5M10 19h3"/></svg>見積もり</button>
   <button data-v="equip"><svg viewBox="0 0 24 24"><path d="M3 10h10a4 4 0 0 1 4 4v1"/><path d="M8 10V6h5"/><path d="M10.5 6V3.5M8.5 3.5h4"/><path d="M17 18.5v.5M17 21.5v.5"/></svg>設備</button>
   <button data-v="board"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>好み</button>
   <button data-v="ai"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg>AI</button>
@@ -483,6 +490,6 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous"></script>
 <script src="config.js"></script>
-<script src="app.bundle.js?v=17" defer></script>
+<script src="app.bundle.js?v=18" defer></script>
 </body>
 </html>
