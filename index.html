@@ -377,6 +377,7 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
 /* 9つのタブが細い画面でも1行に入るように（見積もりタブを足したとき） */
 @media (max-width:600px){.tabbar{left:6px;right:6px;transform:none;max-width:none;justify-content:space-between}.tabbar button{flex:1 1 0;min-width:0;padding:6px 1px 5px;font-size:9.5px;letter-spacing:-.03em}.tabbar button svg{width:21px;height:21px}.tabbar .dot{right:2px}}
 /* estimate（見積もり） */
+#ests .list button.li{padding:10px 0}#ests .list .li small{display:block}
 .eqt tr.tot td{background:#fbfaf6}.eqt th.esh{position:static;background:#f6f5fa;color:var(--ink);font-size:12px;padding:6px 8px}
 .esg{padding:8px 0;border-bottom:1px solid #f0eff5}.esg:last-child{border-bottom:0}
 #ests details{border-bottom:1px solid #f0eff5;padding:6px 0}#ests details:last-child{border-bottom:0}#ests summary{cursor:pointer;padding:4px 0}
@@ -492,6 +493,6 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous"></script>
 <script src="config.js"></script>
-<script src="app.bundle.js?v=19" defer></script>
+<script src="app.bundle.js?v=20" defer></script>
 </body>
 </html>

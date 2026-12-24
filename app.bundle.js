@@ -1840,11 +1840,11 @@ ${text}`;
       <div class="btns" style="margin:0 0 12px"><button class="btn pri" id="esAdd">\uFF0B \u898B\u7A4D\u66F8\u3092\u8AAD\u307F\u53D6\u308B</button><button class="btn" id="esHand">\uFF0B \u624B\u3067\u5165\u308C\u308B</button>${all.length >= 2 ? `<button class="btn" id="esCmp">\u304F\u3089\u3079\u308B \u203A</button>` : ""}</div>
       ${all.length ? cos.map((c) => {
         const list = all.filter((e) => (e.company || "\u4F1A\u793E\u540D\u306A\u3057") === c).sort(byWhen);
-        return `<div class="card"><h3>${esc2(c)}<small class="hint"> ${list.length}\u4EF6</small></h3>${list.map((e, i) => {
+        return `<div class="card"><h3>${esc2(c)}<small class="hint"> ${list.length}\u4EF6</small></h3><div class="list">${list.map((e, i) => {
           const prev = i ? list[i - 1] : null;
           const d = prev && e.total != null && prev.total != null ? e.total - prev.total : null;
           return `<button class="li" data-eo="${esc2(e.id)}"><span class="lic">\u{1F4C4}</span><span style="min-width:0"><small>${esc2(fdate2(when(e)))}</small><b>${esc2(e.label || "\uFF08\u7248\u306E\u540D\u524D\u306A\u3057\uFF09")}</b><small>${e.total != null ? `\u7DCF\u984D ${esc2(man(e.total))}${e.total_tax && e.total_tax !== "\u4E0D\u660E" ? `\uFF08${esc2(e.total_tax)}\uFF09` : ""}` : "\u7DCF\u984D \u672A\u5165\u529B"}${d != null ? `\u30FB\u524D\u306E\u7248\u304B\u3089 ${esc2(sgn(d))}` : ""}\u30FB\u660E\u7D30${(e.lines || []).length}\u884C\u30FB\u4ED5\u69D8${Object.keys(e.specs || {}).length}\u9805\u76EE</small></span><span class="chev">\u203A</span></button>`;
-        }).join("")}${list.length >= 2 ? `<div class="btns"><button class="btn" data-ever="${esc2(c)}">\u3053\u306E\u4F1A\u793E\u306E\u7248\u3069\u3046\u3057\u3092\u304F\u3089\u3079\u308B</button></div>` : ""}</div>`;
+        }).join("")}</div>${list.length >= 2 ? `<div class="btns"><button class="btn" data-ever="${esc2(c)}">\u3053\u306E\u4F1A\u793E\u306E\u7248\u3069\u3046\u3057\u3092\u304F\u3089\u3079\u308B</button></div>` : ""}</div>`;
       }).join("") : `<div class="card"><p>\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306E\u898B\u7A4D\u66F8\u3084\u4ED5\u69D8\u66F8\u306EPDF\u30FB\u5199\u771F\u3092\u5165\u308C\u308B\u3068\u3001AI\u304C\u660E\u7D30\u30FB\u4ED5\u69D8\uFF08\u65AD\u71B1\u6750\u30FB\u7A93\u30FB\u5916\u58C1\u306A\u3069\uFF09\u30FB\u5225\u9014\u306E\u9805\u76EE\u3092\u8AAD\u307F\u53D6\u308A\u307E\u3059\u3002</p>
         <p class="hint">\u8AAD\u307F\u53D6\u3063\u305F\u3042\u3068\u3001<b>\u4F1A\u793E\u3069\u3046\u3057</b>\uFF08\u540C\u3058\u9593\u53D6\u308A\u306E\u6761\u4EF6\u306E\u898B\u7A4D\u3082\u308A\uFF09\u3068\u3001<b>\u540C\u3058\u4F1A\u793E\u306E\u7248\u3069\u3046\u3057</b>\uFF08\u5909\u66F4\u306E\u305F\u3073\u306E\u898B\u7A4D\u3082\u308A\uFF09\u3092\u4E26\u3079\u3066\u3001\u9055\u3046\u6240\u30FB\u66F8\u3044\u3066\u3044\u306A\u3044\u6240\u30FB\u6253\u3061\u5408\u308F\u305B\u3067\u805E\u304F\u3053\u3068\u3092\u307E\u3068\u3081\u3089\u308C\u307E\u3059\u3002\u91D1\u984D\u306F\u898B\u7A4D\u66F8\u306B\u66F8\u3044\u3066\u3042\u308B\u6570\u5B57\u3060\u3051\u3092\u4F7F\u3044\u307E\u3059\u3002</p></div>`}
       <p class="hint" style="margin-top:12px">AI\u3067\u306E\u8AAD\u307F\u53D6\u308A\u3068\u307E\u3068\u3081\u306F\u3001\u62BC\u3059\u305F\u3073\u306BAI\u306E\u6599\u91D1\uFF08Anthropic\uFF09\u304C\u304B\u304B\u308A\u307E\u3059\u3002${spent() ? `\u3053\u308C\u307E\u3067\u7D04${spent()}\u5186\u3002` : ""}\u898B\u7A4D\u3082\u308A\u306F\u5BB6\u65CF\u306E\u30A2\u30AB\u30A6\u30F3\u30C8\u3068\u3082\u5171\u6709\u3055\u308C\u307E\u3059\u3002${X.session() ? "" : "\u8AAD\u307F\u53D6\u308A\u3068\u5171\u6709\u306B\u306F\u3001\u53F3\u4E0A\u306E\u2699\uFE0E\uFF08\u8A2D\u5B9A\uFF09\u3067\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044\u3002"}</p>`;
@@ -1901,11 +1901,21 @@ ${text}`;
         const n = (e.lines || []).filter((l) => l.g === g).length;
         return n ? `<tr><th>${esc2(g)}</th><td>${s != null ? esc2(yen(s)) : "\u91D1\u984D\u306A\u3057"} <small class="hint">${n}\u884C</small></td></tr>` : "";
       }).join("") || `<tr><td class="hint">\u660E\u7D30\u306F\u307E\u3060\u3042\u308A\u307E\u305B\u3093</td></tr>`}</table></div>
-      <div class="card"><h3>\u4ED5\u69D8\uFF08\u898B\u3048\u306B\u304F\u3044\u6240\u306E\u30B0\u30EC\u30FC\u30C9\uFF09</h3><table class="eqt one">${specKeys.map((k) => {
+      <div class="card"><h3>\u4ED5\u69D8\uFF08\u898B\u3048\u306B\u304F\u3044\u6240\u306E\u30B0\u30EC\u30FC\u30C9\uFF09</h3>${specKeys.some((k) => {
         var _a2;
-        return `<tr><th>${esc2(k)}</th><td>${((_a2 = e.specs) == null ? void 0 : _a2[k]) ? esc2(e.specs[k]) : `<span class="tag sell">\u66F8\u3044\u3066\u3044\u306A\u3044</span>`}</td></tr>`;
-      }).join("")}</table>
-        <p class="hint">\u300C\u66F8\u3044\u3066\u3044\u306A\u3044\u300D\u6240\u306F\u3001\u6253\u3061\u5408\u308F\u305B\u3067\u4ED5\u69D8\uFF08\u30E1\u30FC\u30AB\u30FC\u30FB\u54C1\u756A\u30FB\u539A\u307F\u30FB\u6027\u80FD\u5024\uFF09\u3092\u805E\u3044\u3066\u304A\u304F\u3068\u5B89\u5FC3\u3067\u3059\u3002</p></div>
+        return (_a2 = e.specs) == null ? void 0 : _a2[k];
+      }) ? `<table class="eqt one">${specKeys.filter((k) => {
+        var _a2;
+        return (_a2 = e.specs) == null ? void 0 : _a2[k];
+      }).map((k) => `<tr><th>${esc2(k)}</th><td>${esc2(e.specs[k])}</td></tr>`).join("")}</table>` : ""}
+        ${ES_SPECS.some((k) => {
+        var _a2;
+        return !((_a2 = e.specs) == null ? void 0 : _a2[k]);
+      }) ? `<p style="margin:10px 0 4px"><b>\u66F8\u3044\u3066\u3044\u306A\u304B\u3063\u305F\u9805\u76EE</b></p><div style="display:flex;flex-wrap:wrap;gap:6px">${ES_SPECS.filter((k) => {
+        var _a2;
+        return !((_a2 = e.specs) == null ? void 0 : _a2[k]);
+      }).map((k) => `<span class="tag sell">${esc2(k)}</span>`).join("")}</div>
+        <p class="hint">\u66F8\u3044\u3066\u3044\u306A\u3044\u6240\u306F\u3001\u6253\u3061\u5408\u308F\u305B\u3067\u4ED5\u69D8\uFF08\u30E1\u30FC\u30AB\u30FC\u30FB\u54C1\u756A\u30FB\u539A\u307F\u30FB\u6027\u80FD\u5024\uFF09\u3092\u805E\u3044\u3066\u304A\u304F\u3068\u5B89\u5FC3\u3067\u3059\u3002\u4ED5\u69D8\u66F8\u3092\u8AAD\u307F\u53D6\u308B\u3068\u57CB\u307E\u308A\u307E\u3059\u3002</p>` : ""}</div>
       <div class="card"><h3>\u5225\u9014\u30FB\u898B\u7A4D\u3082\u308A\u306B\u5165\u3063\u3066\u3044\u306A\u3044\u3082\u306E</h3>${(e.excluded || []).length ? `<ul class="mtul">${e.excluded.map((x) => `<li>${esc2(x)}</li>`).join("")}</ul>` : `<p class="hint" style="margin:0">\u898B\u7A4D\u66F8\u306B\u66F8\u3044\u3066\u3044\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u5730\u76E4\u6539\u826F\u30FB\u5916\u69CB\u30FB\u7167\u660E\u30FB\u30AB\u30FC\u30C6\u30F3\u30FB\u30A8\u30A2\u30B3\u30F3\u30FB\u7533\u8ACB\u8CBB\u306A\u3069\u304C\u5165\u3063\u3066\u3044\u308B\u304B\u78BA\u304B\u3081\u3066\u304F\u3060\u3055\u3044\u3002</p>`}</div>
       <div class="card"><h3>\u660E\u7D30</h3>${groups.length ? groups.map((g) => {
         const ls = e.lines.filter((l) => l.g === g);
@@ -1966,7 +1976,7 @@ ${text}`;
         <div class="row"><label>\u7A0E</label><select id="eeTx">${["\u4E0D\u660E", "\u7A0E\u8FBC", "\u7A0E\u629C"].map((k) => `<option ${(e.total_tax || "\u4E0D\u660E") === k ? "selected" : ""}>${k}</option>`).join("")}</select></div>
         <div class="row"><label>\u4ED5\u69D8\uFF081\u884C\u306B\u300C\u9805\u76EE\uFF1A\u4E2D\u8EAB\u300D\u3002\u9805\u76EE\u540D\u306F ${esc2(ES_SPECS.slice(0, 4).join("\u30FB"))} \u306A\u3069\uFF09</label><textarea id="eeSp" rows="8">${esc2(Object.entries(e.specs || {}).map(([k, v]) => `${k}\uFF1A${v}`).join("\n"))}</textarea></div>
         <div class="row"><label>\u5225\u9014\u30FB\u898B\u7A4D\u3082\u308A\u306B\u5165\u3063\u3066\u3044\u306A\u3044\u3082\u306E\uFF081\u884C\u306B1\u3064\uFF09</label><textarea id="eeEx" rows="4">${esc2((e.excluded || []).join("\n"))}</textarea></div>
-        <div class="row"><label>\u660E\u7D30\uFF081\u884C\u306B\u300C\u533A\u5206\uFF5C\u9805\u76EE\uFF5C\u4ED5\u69D8\uFF5C\u91D1\u984D\uFF5C\u5099\u8003\u300D\u3002\u533A\u5206\u306F ${esc2(ES_GROUPS.join("\u30FB"))}\uFF09</label><textarea id="eeLn" rows="10" style="font-size:12.5px">${esc2(lineTxt)}</textarea></div>
+        <div class="row"><label>\u660E\u7D30\uFF081\u884C\u306B\u300C\u533A\u5206\uFF5C\u9805\u76EE\uFF5C\u4ED5\u69D8\uFF5C\u91D1\u984D\uFF5C\u5099\u8003\u300D\u3002\u533A\u5206\u306F ${esc2(ES_GROUPS.join("\u3001"))}\uFF09</label><textarea id="eeLn" rows="10" style="font-size:12.5px">${esc2(lineTxt)}</textarea></div>
         <div class="row"><label>\u30E1\u30E2</label><textarea id="eeMm" rows="3">${esc2(e.memo || "")}</textarea></div>
         <button class="btn pri big" id="eeSave">\u4FDD\u5B58</button>
       </div>`;
@@ -2299,7 +2309,7 @@ ${text}`;
           var _a2;
           return (_a2 = all.filter((e) => (e.company || "\u4F1A\u793E\u540D\u306A\u3057") === c).slice(-1)[0]) == null ? void 0 : _a2.id;
         }).filter(Boolean).slice(0, 5);
-        const list = pick.map((id) => ET()[id]).filter(Boolean);
+        const list = pick.map((id) => ET()[id]).filter(Boolean).sort(byWhen);
         body = `<div class="card"><h3>\u304F\u3089\u3079\u308B\u898B\u7A4D\u3082\u308A<small class="hint">\uFF085\u3064\u307E\u3067\uFF09</small></h3><div class="mtpick">${all.map((e) => `<label><input type="checkbox" data-epk="${esc2(e.id)}" ${pick.includes(e.id) ? "checked" : ""}><span><b>${esc2(e.company || "\u4F1A\u793E\u540D\u306A\u3057")}</b><small>${esc2(e.label || "")}${e.label && when(e) ? "\u30FB" : ""}${esc2(fdate2(when(e)))}${e.total != null ? `\u30FB${esc2(man(e.total))}` : ""}</small></span></label>`).join("")}</div></div>
         ${list.length >= 2 ? cmpTable(list) + aiCard("companies", list) : `<div class="card"><p class="hint" style="margin:0">2\u3064\u4EE5\u4E0A\u9078\u3076\u3068\u4E26\u3079\u3066\u6BD4\u3079\u307E\u3059\u3002</p></div>`}`;
       } else {
@@ -2457,7 +2467,7 @@ ${text}`;
         if (b && cmpYen(list)) b.textContent = `${c ? "\u3082\u3046\u4E00\u5EA6\u307E\u3068\u3081\u308B" : "AI\u3067\u9055\u3044\u3068\u805E\u304F\u3053\u3068\u3092\u307E\u3068\u3081\u308B"}\uFF08\u7D04${cmpYen(list)}\u5186\uFF09`;
       });
       const btn = `<button class="btn ${c ? "" : "pri"}" id="esAi" data-mode="${m}" data-ids="${esc2(list.map((e) => e.id).join(","))}">${c ? "\u3082\u3046\u4E00\u5EA6\u307E\u3068\u3081\u308B" : "AI\u3067\u9055\u3044\u3068\u805E\u304F\u3053\u3068\u3092\u307E\u3068\u3081\u308B"}${y ? `\uFF08\u7D04${y}\u5186\uFF09` : ""}</button>`;
-      if (!c) return `<div class="card"><h3>AI\u306E\u307E\u3068\u3081</h3><p class="hint">\u4F1A\u793E\u306B\u3088\u3063\u3066\u540D\u524D\u3084\u5206\u3051\u65B9\u304C\u9055\u3046\u9805\u76EE\u3092\u4E2D\u8EAB\u3067\u305D\u308D\u3048\u3066\u3001\u30B0\u30EC\u30FC\u30C9\u306E\u9055\u3044\u30FB\u629C\u3051\u3066\u3044\u308B\u9805\u76EE\u30FB${m === "versions" ? "\u983C\u3093\u3067\u3044\u306A\u3044\u306E\u306B\u5909\u308F\u3063\u305F\u6240\u30FB" : ""}\u6253\u3061\u5408\u308F\u305B\u3067\u805E\u304F\u3053\u3068\u3092\u307E\u3068\u3081\u307E\u3059\u3002\u62BC\u3059\u3068AI\u306E\u6599\u91D1\u304C\u304B\u304B\u308A\u307E\u3059\u3002</p><div class="btns">${btn}</div></div>`;
+      if (!c) return `<div class="card"><h3>AI\u306E\u307E\u3068\u3081</h3><p class="hint">${m === "versions" ? "\u524D\u306E\u7248\u304B\u3089\u5909\u308F\u3063\u305F\u6240\u3092\u4E2D\u8EAB\u3067\u898B\u3066\u3001\u983C\u3093\u3067\u3044\u306A\u3044\u306E\u306B\u6E1B\u3063\u305F\u30FB\u30B0\u30EC\u30FC\u30C9\u304C\u4E0B\u304C\u3063\u305F\u3088\u3046\u306B\u898B\u3048\u308B\u6240\u3001\u65B0\u3057\u304F\u5225\u9014\u306B\u306A\u3063\u305F\u9805\u76EE\u3001" : "\u4F1A\u793E\u306B\u3088\u3063\u3066\u540D\u524D\u3084\u5206\u3051\u65B9\u304C\u9055\u3046\u9805\u76EE\u3092\u4E2D\u8EAB\u3067\u305D\u308D\u3048\u3066\u3001\u30B0\u30EC\u30FC\u30C9\u306E\u9055\u3044\u30FB\u629C\u3051\u3066\u3044\u308B\u9805\u76EE\u30FB"}\u6253\u3061\u5408\u308F\u305B\u3067\u805E\u304F\u3053\u3068\u3092\u307E\u3068\u3081\u307E\u3059\u3002\u62BC\u3059\u3068AI\u306E\u6599\u91D1\u304C\u304B\u304B\u308A\u307E\u3059\u3002</p><div class="btns">${btn}</div></div>`;
       const r = c.result || {};
       const L = (i) => {
         var _a2;

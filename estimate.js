@@ -103,10 +103,10 @@ export function initEstimate(X) {
       <div class="btns" style="margin:0 0 12px"><button class="btn pri" id="esAdd">＋ 見積書を読み取る</button><button class="btn" id="esHand">＋ 手で入れる</button>${all.length >= 2 ? `<button class="btn" id="esCmp">くらべる ›</button>` : ""}</div>
       ${all.length ? cos.map((c) => {
         const list = all.filter((e) => (e.company || "会社名なし") === c).sort(byWhen);
-        return `<div class="card"><h3>${esc(c)}<small class="hint"> ${list.length}件</small></h3>${list.map((e, i) => {
+        return `<div class="card"><h3>${esc(c)}<small class="hint"> ${list.length}件</small></h3><div class="list">${list.map((e, i) => {
           const prev = i ? list[i - 1] : null; const d = prev && e.total != null && prev.total != null ? e.total - prev.total : null;
           return `<button class="li" data-eo="${esc(e.id)}"><span class="lic">📄</span><span style="min-width:0"><small>${esc(fdate(when(e)))}</small><b>${esc(e.label || "（版の名前なし）")}</b><small>${e.total != null ? `総額 ${esc(man(e.total))}${e.total_tax && e.total_tax !== "不明" ? `（${esc(e.total_tax)}）` : ""}` : "総額 未入力"}${d != null ? `・前の版から ${esc(sgn(d))}` : ""}・明細${(e.lines || []).length}行・仕様${Object.keys(e.specs || {}).length}項目</small></span><span class="chev">›</span></button>`;
-        }).join("")}${list.length >= 2 ? `<div class="btns"><button class="btn" data-ever="${esc(c)}">この会社の版どうしをくらべる</button></div>` : ""}</div>`;
+        }).join("")}</div>${list.length >= 2 ? `<div class="btns"><button class="btn" data-ever="${esc(c)}">この会社の版どうしをくらべる</button></div>` : ""}</div>`;
       }).join("") : `<div class="card"><p>ハウスメーカーの見積書や仕様書のPDF・写真を入れると、AIが明細・仕様（断熱材・窓・外壁など）・別途の項目を読み取ります。</p>
         <p class="hint">読み取ったあと、<b>会社どうし</b>（同じ間取りの条件の見積もり）と、<b>同じ会社の版どうし</b>（変更のたびの見積もり）を並べて、違う所・書いていない所・打ち合わせで聞くことをまとめられます。金額は見積書に書いてある数字だけを使います。</p></div>`}
       <p class="hint" style="margin-top:12px">AIでの読み取りとまとめは、押すたびにAIの料金（Anthropic）がかかります。${spent() ? `これまで約${spent()}円。` : ""}見積もりは家族のアカウントとも共有されます。${X.session() ? "" : "読み取りと共有には、右上の⚙︎（設定）でログインしてください。"}</p>`;
@@ -132,8 +132,9 @@ export function initEstimate(X) {
         ${gap != null && Math.abs(gap) >= 10000 ? `<p class="hint">明細の金額を足すと ${esc(yen(sum))} で、総額と ${esc(yen(Math.abs(gap)))} 違います（消費税・値引き・読み落としのどれかです。元の見積書で確かめてください）。</p>` : ""}
       </div>
       <div class="card"><h3>区分ごとの金額</h3><table class="eqt one">${ES_GROUPS.map((g) => { const s = groupSum(e, g); const n = (e.lines || []).filter((l) => l.g === g).length; return n ? `<tr><th>${esc(g)}</th><td>${s != null ? esc(yen(s)) : "金額なし"} <small class="hint">${n}行</small></td></tr>` : ""; }).join("") || `<tr><td class="hint">明細はまだありません</td></tr>`}</table></div>
-      <div class="card"><h3>仕様（見えにくい所のグレード）</h3><table class="eqt one">${specKeys.map((k) => `<tr><th>${esc(k)}</th><td>${e.specs?.[k] ? esc(e.specs[k]) : `<span class="tag sell">書いていない</span>`}</td></tr>`).join("")}</table>
-        <p class="hint">「書いていない」所は、打ち合わせで仕様（メーカー・品番・厚み・性能値）を聞いておくと安心です。</p></div>
+      <div class="card"><h3>仕様（見えにくい所のグレード）</h3>${specKeys.some((k) => e.specs?.[k]) ? `<table class="eqt one">${specKeys.filter((k) => e.specs?.[k]).map((k) => `<tr><th>${esc(k)}</th><td>${esc(e.specs[k])}</td></tr>`).join("")}</table>` : ""}
+        ${ES_SPECS.some((k) => !e.specs?.[k]) ? `<p style="margin:10px 0 4px"><b>書いていなかった項目</b></p><div style="display:flex;flex-wrap:wrap;gap:6px">${ES_SPECS.filter((k) => !e.specs?.[k]).map((k) => `<span class="tag sell">${esc(k)}</span>`).join("")}</div>
+        <p class="hint">書いていない所は、打ち合わせで仕様（メーカー・品番・厚み・性能値）を聞いておくと安心です。仕様書を読み取ると埋まります。</p>` : ""}</div>
       <div class="card"><h3>別途・見積もりに入っていないもの</h3>${(e.excluded || []).length ? `<ul class="mtul">${e.excluded.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="hint" style="margin:0">見積書に書いていませんでした。地盤改良・外構・照明・カーテン・エアコン・申請費などが入っているか確かめてください。</p>`}</div>
       <div class="card"><h3>明細</h3>${groups.length ? groups.map((g) => { const ls = e.lines.filter((l) => l.g === g); return `<details ${groups.length <= 2 ? "open" : ""}><summary><b>${esc(g)}</b> <span class="hint">${ls.length}行${groupSum(e, g) != null ? `・${esc(yen(groupSum(e, g)))}` : ""}</span></summary><table class="eqt one">${ls.map((l) => `<tr><th>${esc(l.name)}${l.spec ? `<small>${esc(l.spec)}</small>` : ""}</th><td>${l.amount != null ? esc(yen(l.amount)) : `<span class="hint">金額なし</span>`}${l.qty != null ? `<small>${esc(String(l.qty))}${esc(l.unit || "")}</small>` : ""}${l.note ? `<small>${esc(l.note)}</small>` : ""}</td></tr>`).join("")}</table></details>`; }).join("") : `<p class="hint" style="margin:0">明細はまだありません。</p>`}</div>
       ${e.notes ? `<div class="card"><h3>読み取りの注意</h3><p class="hint" style="white-space:pre-wrap;margin:0">${esc(e.notes)}</p></div>` : ""}
@@ -171,7 +172,7 @@ export function initEstimate(X) {
         <div class="row"><label>税</label><select id="eeTx">${["不明", "税込", "税抜"].map((k) => `<option ${(e.total_tax || "不明") === k ? "selected" : ""}>${k}</option>`).join("")}</select></div>
         <div class="row"><label>仕様（1行に「項目：中身」。項目名は ${esc(ES_SPECS.slice(0, 4).join("・"))} など）</label><textarea id="eeSp" rows="8">${esc(Object.entries(e.specs || {}).map(([k, v]) => `${k}：${v}`).join("\n"))}</textarea></div>
         <div class="row"><label>別途・見積もりに入っていないもの（1行に1つ）</label><textarea id="eeEx" rows="4">${esc((e.excluded || []).join("\n"))}</textarea></div>
-        <div class="row"><label>明細（1行に「区分｜項目｜仕様｜金額｜備考」。区分は ${esc(ES_GROUPS.join("・"))}）</label><textarea id="eeLn" rows="10" style="font-size:12.5px">${esc(lineTxt)}</textarea></div>
+        <div class="row"><label>明細（1行に「区分｜項目｜仕様｜金額｜備考」。区分は ${esc(ES_GROUPS.join("、"))}）</label><textarea id="eeLn" rows="10" style="font-size:12.5px">${esc(lineTxt)}</textarea></div>
         <div class="row"><label>メモ</label><textarea id="eeMm" rows="3">${esc(e.memo || "")}</textarea></div>
         <button class="btn pri big" id="eeSave">保存</button>
       </div>`;
@@ -368,7 +369,7 @@ export function initEstimate(X) {
     if (cmpMode === "companies") {
       // はじめは会社ごとにいちばん新しい版
       if (!pick || !pick.every((id) => ET()[id])) pick = cos.map((c) => all.filter((e) => (e.company || "会社名なし") === c).slice(-1)[0]?.id).filter(Boolean).slice(0, 5);
-      const list = pick.map((id) => ET()[id]).filter(Boolean);
+      const list = pick.map((id) => ET()[id]).filter(Boolean).sort(byWhen);
       body = `<div class="card"><h3>くらべる見積もり<small class="hint">（5つまで）</small></h3><div class="mtpick">${all.map((e) => `<label><input type="checkbox" data-epk="${esc(e.id)}" ${pick.includes(e.id) ? "checked" : ""}><span><b>${esc(e.company || "会社名なし")}</b><small>${esc(e.label || "")}${e.label && when(e) ? "・" : ""}${esc(fdate(when(e)))}${e.total != null ? `・${esc(man(e.total))}` : ""}</small></span></label>`).join("")}</div></div>
         ${list.length >= 2 ? cmpTable(list) + aiCard("companies", list) : `<div class="card"><p class="hint" style="margin:0">2つ以上選ぶと並べて比べます。</p></div>`}`;
     } else {
@@ -466,7 +467,7 @@ export function initEstimate(X) {
     const stale = c && list.some((e) => (e.updated || 0) > (c.at || 0));
     const y = cmpYen(list); if (!PRICE && X.session()) loadPrice().then(() => { const b = $("#esAi"); if (b && cmpYen(list)) b.textContent = `${c ? "もう一度まとめる" : "AIで違いと聞くことをまとめる"}（約${cmpYen(list)}円）`; });
     const btn = `<button class="btn ${c ? "" : "pri"}" id="esAi" data-mode="${m}" data-ids="${esc(list.map((e) => e.id).join(","))}">${c ? "もう一度まとめる" : "AIで違いと聞くことをまとめる"}${y ? `（約${y}円）` : ""}</button>`;
-    if (!c) return `<div class="card"><h3>AIのまとめ</h3><p class="hint">会社によって名前や分け方が違う項目を中身でそろえて、グレードの違い・抜けている項目・${m === "versions" ? "頼んでいないのに変わった所・" : ""}打ち合わせで聞くことをまとめます。押すとAIの料金がかかります。</p><div class="btns">${btn}</div></div>`;
+    if (!c) return `<div class="card"><h3>AIのまとめ</h3><p class="hint">${m === "versions" ? "前の版から変わった所を中身で見て、頼んでいないのに減った・グレードが下がったように見える所、新しく別途になった項目、" : "会社によって名前や分け方が違う項目を中身でそろえて、グレードの違い・抜けている項目・"}打ち合わせで聞くことをまとめます。押すとAIの料金がかかります。</p><div class="btns">${btn}</div></div>`;
     const r = c.result || {}; const L = (i) => { const e = list[i - 1] || ET()[c.ids?.[i - 1]]; return e ? e.company || "会社名なし" : `見積もり${i}`; };
     const qs = r.questions || []; const byCo = {}; for (const q of qs) (byCo[L(q.est)] ||= []).push(q);
     const qtxt = Object.entries(byCo).map(([co, arr]) => `【${co}に聞くこと】\n${arr.map((q, i) => `${i + 1}. ${q.q}`).join("\n")}`).join("\n\n");
