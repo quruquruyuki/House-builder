@@ -5,6 +5,7 @@ import {
 } from "./consts.js";
 import { create3D, southVec, furnPreview } from "./view3d.js";
 import { initEquip } from "./equip.js";
+import { initLandCheck } from "./landcheck.js";
 import { initBoard } from "./board.js";
 
 const CFG = window.MD_CONFIG || {};
@@ -1862,6 +1863,7 @@ function renderLand() {
     <p class="hint">販売図面・重要事項説明書・測量図・公図などを撮ると、AIが数字を読み取って下に入れます。</p>
     <div id="lCalc"></div>
     <div id="lAI">${ai ? landAIHtml(ai) : ""}</div>
+    <div id="lCheck">${LC.html(st)}</div>
     <div class="form">
     <h4>基本</h4>
     <div class="row2">${txt("landName", "名前（呼び方）", "例：○○町の土地")}${num("price", "土地の価格（万円）", "例：2480", "1")}</div>
@@ -1908,6 +1910,7 @@ function renderLand() {
     const a = $("#lMap", m); if (st.address) { a.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.address)}`; a.classList.remove("dis"); } else { a.removeAttribute("href"); a.classList.add("dis"); }
   };
   calc();
+  LC.bind($("#lCheck", m), st, renderLand);
   const NUMS = ["w", "d", "kenpei", "youseki", "road", "coef", "setback", "cornerCut", "price", "diff", "frontage", "absH", "groundCost", "landFeePct", "infraCost", "extCost"];
   $$("[data-l]", m).forEach((inp) => inp.onchange = () => {
     const k = inp.dataset.l; let v = inp.type === "checkbox" ? inp.checked : inp.value;
@@ -1945,6 +1948,7 @@ function renderLand() {
 }
 function landBrief(st) {
   const o = {}; for (const k of ["landName", "address", "price", "area", "w", "d", "chimoku", "shape", "zone", "kenpei", "youseki", "fire", "koudo", "absH", "road", "roadDir", "frontage", "roadType", "setback", "corner", "cornerCut", "cornerCutMode", "fireproof", "diff", "water", "sewer", "gas", "ground", "hazard", "memo", "nbN", "nbE", "nbW"]) if (st[k] !== "" && st[k] != null) o[k] = st[k];
+  if (st.landCheck) o.landCheck = LC.brief(st.landCheck); // 土地まるごとチェックの結果（公的データ）
   return o;
 }
 function landAIHtml(ai) {
@@ -2726,6 +2730,8 @@ setInterval(() => { if (session && member && document.visibilityState === "visib
 // 設備くらべ（equip.js）。打合せとは別のファイルに分けている
 const EQ = initEquip({ $, $$, esc, toast, busy, busyMsg, unbusy, modal, ensureMember, uid, saveDB, imgToJpeg, loadPdfJs, setSync, DB,
   P: () => P, view: () => view, sb: () => sb, session: () => session, member: () => member });
+// 土地まるごとチェック（landcheck.js）。土地タブの中に出す
+const LC = initLandCheck({ $, $$, esc, toast, busy, unbusy, modal, touch, changed, ZONES, sb: () => sb });
 // 好きな部屋ボード（board.js）。設備・打合せとは別のファイル
 const BD = initBoard({ $, $$, esc, toast, busy, busyMsg, unbusy, modal, ensureMember, uid, saveDB, setSync, DB,
   view: () => view, sb: () => sb, session: () => session, member: () => member });

@@ -1694,6 +1694,197 @@ ${text}`;
     return { render, pull, cats: EQ_CATS };
   }
 
+  // landcheck.js
+  var LV = { ng: ["\u2715", "\u6C17\u3092\u3064\u3051\u308B"], warn: ["\u25B3", "\u78BA\u304B\u3081\u308B"], ok: ["\u25CB", "\u554F\u984C\u306A\u3055\u305D\u3046"], info: ["i", "\u53C2\u8003"], fail: ["?", "\u53D6\u308C\u306A\u304B\u3063\u305F"] };
+  var LEAFLET = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/";
+  function initLandCheck(X) {
+    const { $: $2, $$: $$2, esc: esc2, toast: toast2, busy: busy2, unbusy: unbusy2, modal: modal2 } = X;
+    if (!document.getElementById("lcStyle")) {
+      const s = document.createElement("style");
+      s.id = "lcStyle";
+      s.textContent = `.lc h3{margin:0 0 4px;font-size:16px}.lc .lch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.lc .lch .sub{flex:1}
+.lc .lcs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.lc .lcs span{padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:700;background:#f1f1f5}
+.lc .lcs .ng{background:var(--ng-bg);color:var(--ng)}.lc .lcs .warn{background:var(--warn-bg);color:#a46d00}
+.lc h4{margin:14px 0 6px;font-size:13.5px;color:#55595f}.lc .ck{padding:9px 12px;margin-bottom:6px;align-items:flex-start}.lc .ck.ok,.lc .ck.info,.lc .ck.fail{background:#f6f6f9}
+.lc .ck.fail .ic{background:#b0b3ba}.lc .ck .v{font-weight:600}.lc .ck p{font-size:12px}
+.lc .lcl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.lc .lcl a{font-size:12.5px;padding:6px 10px;border-radius:999px;background:#f1f1f5;color:inherit;text-decoration:none}
+.lc .ai-row{margin-top:10px}.lcmap{height:min(62dvh,460px);border-radius:16px;overflow:hidden;background:#e8e8ee}`;
+      document.head.appendChild(s);
+    }
+    async function call(body) {
+      const sb2 = X.sb();
+      if (!sb2) throw new Error("\u901A\u4FE1\u306E\u6E96\u5099\u304C\u3067\u304D\u3066\u3044\u307E\u305B\u3093\u3002\u30CD\u30C3\u30C8\u306B\u3064\u306A\u304C\u3063\u3066\u3044\u308B\u304B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044");
+      const { data } = await sb2.auth.getSession();
+      const ses = data.session;
+      if (!ses) throw new Error("\u8ABF\u3079\u308B\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044\uFF08\u53F3\u4E0A\u306E\u2699\uFE0E\uFF09");
+      const C = window.MD_CONFIG || {};
+      const r = await fetch(`${C.url}/functions/v1/house-builder-land`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${ses.access_token}`, apikey: C.key }, body: JSON.stringify(body) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || `\u30A8\u30E9\u30FC\uFF08${r.status}\uFF09`);
+      return d;
+    }
+    const muni = (res, st) => {
+      const t = (res == null ? void 0 : res.title) || st.address || "";
+      const m = t.replace(/^(東京都|北海道|(?:京都|大阪)府|.{2,3}県)/, "").match(/^(.+?[市区町村])/);
+      return m ? m[1] : "";
+    };
+    const g = (q) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+    function links(res, st) {
+      const { lat, lon } = res, mu = muni(res, st);
+      return [
+        ["\u91CD\u306D\u308B\u30CF\u30B6\u30FC\u30C9\u30DE\u30C3\u30D7", `https://disaportal.gsi.go.jp/maps/?ll=${lat},${lon}&z=16&base=pale`],
+        ["\u308F\u304C\u307E\u3061\u30CF\u30B6\u30FC\u30C9\u30DE\u30C3\u30D7\uFF08\u5E02\u533A\u753A\u6751\uFF09", "https://disaportal.gsi.go.jp/hazardmap/"],
+        ["\u5730\u7406\u9662\u5730\u56F3\uFF08\u571F\u5730\u306E\u6210\u308A\u7ACB\u3061\uFF09", `https://maps.gsi.go.jp/#16/${lat}/${lon}/&base=pale&ls=pale%7Clandformclassification1&disp=11`],
+        ["\u5730\u9707\u30CF\u30B6\u30FC\u30C9\uFF08J-SHIS\uFF09", "https://www.j-shis.bosai.go.jp/map/"],
+        ["\u4E0D\u52D5\u7523\u60C5\u5831\u30E9\u30A4\u30D6\u30E9\u30EA", "https://www.reinfolib.mlit.go.jp/"],
+        ...mu ? [[`${mu}\u306E\u90FD\u5E02\u8A08\u753B\uFF08\u7528\u9014\u5730\u57DF\uFF09`, g(`${mu} \u90FD\u5E02\u8A08\u753B\u60C5\u5831 \u7528\u9014\u5730\u57DF \u5730\u56F3`)], [`${mu}\u306E\u901A\u5B66\u533A\u57DF\uFF08\u5B66\u533A\uFF09`, g(`${mu} \u901A\u5B66\u533A\u57DF \u5C0F\u5B66\u6821`)], [`${mu}\u306E\u6DB2\u72B6\u5316\u30DE\u30C3\u30D7`, g(`${mu} \u6DB2\u72B6\u5316 \u30DE\u30C3\u30D7`)]] : []
+      ];
+    }
+    function counts(res) {
+      const c = { ng: 0, warn: 0, fail: 0 };
+      for (const gr of res.groups || []) for (const it of gr.items) if (c[it.level] != null) c[it.level]++;
+      return c;
+    }
+    function html(st) {
+      const res = st.landCheck;
+      const head = `<div class="lch"><h3>\u{1F5FA} \u571F\u5730\u307E\u308B\u3054\u3068\u30C1\u30A7\u30C3\u30AF</h3><span class="sub">${res ? `${esc2(res.title || res.address || "")}\u30FB${new Date(res.at).toLocaleDateString("ja-JP")} \u306B\u8ABF\u3079\u305F\u7D50\u679C` : "\u4F4F\u6240\u304B\u3089\u3001\u6C34\u5BB3\u30FB\u571F\u7802\u30FB\u5730\u76E4\u30FB\u5730\u9707\u30FB\u7528\u9014\u5730\u57DF\u30FB\u5B66\u533A\u30FB\u307E\u308F\u308A\u306E\u97F3\u30FB\u99C5\u3084\u5E97\u30921\u679A\u306B\u307E\u3068\u3081\u307E\u3059"}</span></div>`;
+      const btns = `<div class="ai-row"><button class="btn pri" data-lc="addr">\u{1F4CD} ${res ? "\u3053\u306E\u4F4F\u6240\u3067\u8ABF\u3079\u76F4\u3059" : "\u4F4F\u6240\u3067\u8ABF\u3079\u308B"}</button><button class="btn" data-lc="map">\u{1F5FA} \u5730\u56F3\u3067\u5834\u6240\u3092\u9078\u3076</button>${res ? `<button class="btn" data-lc="fill">\u270D\uFE0F \u571F\u5730\u306E\u6B04\u306B\u5165\u308C\u308B</button><button class="btn" data-lc="copy">\u{1F4CB} \u5165\u5C45\u8005\u5411\u3051\u306B\u30B3\u30D4\u30FC</button>` : ""}</div>`;
+      if (!res) return `<div class="card lc">${head}${btns}<p class="hint">\u4F4F\u6240\u306F\u4E0A\u306E\u300C\u6240\u5728\u5730\u30FB\u4F4F\u6240\u300D\u3092\u4F7F\u3044\u307E\u3059\u3002\u756A\u5730\u307E\u3067\u5165\u308C\u308B\u3068\u6B63\u78BA\u306B\u306A\u308A\u307E\u3059\u3002</p></div>`;
+      const c = counts(res);
+      const sum = `<div class="lcs">${c.ng ? `<span class="ng">\u2715 \u6C17\u3092\u3064\u3051\u308B ${c.ng}</span>` : ""}${c.warn ? `<span class="warn">\u25B3 \u78BA\u304B\u3081\u308B ${c.warn}</span>` : ""}${c.fail ? `<span>? \u53D6\u308C\u306A\u304B\u3063\u305F ${c.fail}</span>` : ""}${!c.ng && !c.warn ? `<span>\u5927\u304D\u306A\u6CE8\u610F\u70B9\u306F\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F</span>` : ""}</div>`;
+      const groups = (res.groups || []).map((gr) => `<h4>${esc2(gr.title)}</h4>${gr.items.map((it) => {
+        var _a;
+        return `<div class="ck ${it.level}"><span class="ic">${((_a = LV[it.level]) == null ? void 0 : _a[0]) || "i"}</span><div><b>${esc2(it.label)}</b><p><span class="v">${esc2(it.value)}</span>${it.note ? `\u3000${esc2(it.note)}` : ""}</p></div></div>`;
+      }).join("")}`).join("");
+      const keyNote = res.reinfolib ? "" : `<div class="ck info"><span class="ic">i</span><div><b>\u7528\u9014\u5730\u57DF\u30FB\u5B66\u533A\u30FB\u76DB\u571F\u306A\u3069\u306F\u3001\u307E\u3060\u53D6\u308C\u307E\u305B\u3093</b><p>\u56FD\u4EA4\u7701\u306E\u300C\u4E0D\u52D5\u7523\u60C5\u5831\u30E9\u30A4\u30D6\u30E9\u30EA\u300D\u306EAPI\u30AD\u30FC\uFF08\u7121\u6599\u30FB\u5229\u7528\u7533\u8ACB\u304C\u5FC5\u8981\uFF09\u3092\u5165\u308C\u308B\u3068\u3001\u3053\u3053\u306B\u51FA\u308B\u3088\u3046\u306B\u306A\u308A\u307E\u3059\u3002\u305D\u308C\u307E\u3067\u306F\u4E0B\u306E\u30EA\u30F3\u30AF\u306E\u5E02\u533A\u753A\u6751\u306E\u30DA\u30FC\u30B8\u3067\u78BA\u304B\u3081\u3066\u304F\u3060\u3055\u3044\u3002</p></div></div>`;
+      return `<div class="card lc">${head}${sum}${btns}${groups}${keyNote}
+      <h4>\u516C\u5F0F\u306E\u5730\u56F3\u30FB\u30DA\u30FC\u30B8\u3067\u78BA\u304B\u3081\u308B</h4><div class="lcl">${links(res, st).map(([n, u]) => `<a href="${esc2(u)}" target="_blank" rel="noopener">${esc2(n)} \u2197</a>`).join("")}</div>
+      <p class="hint">\u30C7\u30FC\u30BF\uFF1A\u56FD\u571F\u5730\u7406\u9662\uFF08\u91CD\u306D\u308B\u30CF\u30B6\u30FC\u30C9\u30DE\u30C3\u30D7\u30FB\u6A19\u9AD8\u30FB\u4F4F\u6240\u691C\u7D22\uFF09\u3001\u9632\u707D\u79D1\u7814 J-SHIS\u3001${res.reinfolib ? "\u56FD\u4EA4\u7701 \u4E0D\u52D5\u7523\u60C5\u5831\u30E9\u30A4\u30D6\u30E9\u30EA\u3001" : ""}\xA9 OpenStreetMap contributors\u3002\u30CF\u30B6\u30FC\u30C9\u306F\u516C\u958B\u5730\u56F3\u306E\u8272\u3092\u305D\u306E\u5730\u70B9\u3067\u8AAD\u3093\u3060\u3082\u306E\u3067\u3001\u5883\u76EE\u306F\u5C11\u3057\u305A\u308C\u308B\u3053\u3068\u304C\u3042\u308A\u307E\u3059\u3002\u6700\u5F8C\u306F\u5E02\u533A\u753A\u6751\u30FB\u4E0D\u52D5\u7523\u4F1A\u793E\u30FB\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306B\u78BA\u304B\u3081\u3066\u304F\u3060\u3055\u3044\u3002</p></div>`;
+    }
+    async function run(st, body, rerender) {
+      busy2("\u571F\u5730\u306E\u30C7\u30FC\u30BF\u3092\u96C6\u3081\u3066\u3044\u307E\u3059\u2026\uFF0820\u79D2\u307B\u3069\uFF09");
+      try {
+        const res = await call({ action: "landCheck", ...body });
+        unbusy2();
+        st.landCheck = { ...res, address: body.address || st.address || "" };
+        if (!st.address && res.title) st.address = res.title;
+        X.touch();
+        rerender();
+        if (res.candidates > 1 && body.address) toast2("\u540C\u3058\u540D\u524D\u306E\u5834\u6240\u304C\u3044\u304F\u3064\u304B\u3042\u308A\u307E\u3057\u305F\u3002\u9055\u3063\u3066\u3044\u305F\u3089\u300C\u5730\u56F3\u3067\u5834\u6240\u3092\u9078\u3076\u300D\u3067\u76F4\u3057\u3066\u304F\u3060\u3055\u3044");
+      } catch (e) {
+        unbusy2();
+        toast2(e.message, "ng");
+      }
+    }
+    function loadLeaflet() {
+      if (window.L) return Promise.resolve(window.L);
+      return new Promise((ok, ng) => {
+        const css = document.createElement("link");
+        css.rel = "stylesheet";
+        css.href = LEAFLET + "leaflet.min.css";
+        document.head.appendChild(css);
+        const s = document.createElement("script");
+        s.src = LEAFLET + "leaflet.min.js";
+        s.crossOrigin = "anonymous";
+        s.onload = () => ok(window.L);
+        s.onerror = () => ng(new Error("\u5730\u56F3\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F"));
+        document.head.appendChild(s);
+      });
+    }
+    async function pickOnMap(st, rerender) {
+      let L;
+      try {
+        L = await loadLeaflet();
+      } catch (e) {
+        return toast2(e.message, "ng");
+      }
+      const m = modal2("\u5730\u56F3\u3067\u5834\u6240\u3092\u9078\u3076", `<p class="hint" style="margin-top:0">\u571F\u5730\u306E\u5834\u6240\u3092\u30BF\u30C3\u30D7\u3059\u308B\u3068\u3001\u30D4\u30F3\u304C\u52D5\u304D\u307E\u3059\u3002</p><div class="lcmap" id="lcMap"></div>`, [["cancel", "\u3084\u3081\u308B", ""], ["go", "\u3053\u3053\u3067\u8ABF\u3079\u308B", "pri"]], (a) => {
+        if (a === "go" && pos) run(st, { lat: pos.lat, lon: pos.lng }, rerender);
+      });
+      const c = st.landCheck;
+      let pos = c ? L.latLng(c.lat, c.lon) : null;
+      const map = L.map($2("#lcMap", m), { zoomControl: true, attributionControl: true }).setView(pos || [35.68, 139.76], pos ? 17 : 10);
+      L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", { maxZoom: 18, attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">\u5730\u7406\u9662\u30BF\u30A4\u30EB</a>' }).addTo(map);
+      let mk = pos ? L.marker(pos).addTo(map) : null;
+      map.on("click", (e) => {
+        pos = e.latlng;
+        if (mk) mk.setLatLng(pos);
+        else mk = L.marker(pos).addTo(map);
+      });
+      setTimeout(() => map.invalidateSize(), 200);
+    }
+    function fill(st, rerender) {
+      const res = st.landCheck;
+      if (!res) return;
+      const all = (res.groups || []).flatMap((gr) => gr.items);
+      const hz = all.filter((it) => /^(flood|naisui|takashio|tsunami|doseki|kyukei|jisuberi|hanran|kagan)$/.test(it.key) && (it.level === "ng" || it.level === "warn")).map((it) => `${it.label.replace(/（.*$/, "")} ${it.value}`);
+      const done = [];
+      const hzText = hz.length ? hz.join("\u3001") : all.some((it) => it.level === "fail" && /^(flood|tsunami|doseki)$/.test(it.key)) ? "" : "\u6D2A\u6C34\u30FB\u571F\u7802\u30FB\u6D25\u6CE2\u306E\u533A\u57DF\u5916\uFF08\u91CD\u306D\u308B\u30CF\u30B6\u30FC\u30C9\u30DE\u30C3\u30D7\uFF09";
+      if (hzText) {
+        st.hazard = hzText;
+        done.push("\u30CF\u30B6\u30FC\u30C9");
+      }
+      const f = res.fill || {};
+      if (f.zone && X.ZONES && X.ZONES[f.zone] !== void 0) {
+        st.zone = f.zone;
+        done.push("\u7528\u9014\u5730\u57DF");
+      }
+      if (f.kenpei) {
+        st.kenpei = +f.kenpei;
+        done.push("\u5EFA\u853D\u7387");
+      }
+      if (f.youseki) {
+        st.youseki = +f.youseki;
+        done.push("\u5BB9\u7A4D\u7387");
+      }
+      if (!done.length) return toast2("\u5165\u308C\u3089\u308C\u308B\u5024\u304C\u3042\u308A\u307E\u305B\u3093\u3067\u3057\u305F");
+      X.changed();
+      rerender();
+      toast2(`${done.join("\u30FB")}\u3092\u571F\u5730\u306E\u6B04\u306B\u5165\u308C\u307E\u3057\u305F`);
+    }
+    async function copyTenant(st) {
+      const res = st.landCheck;
+      if (!res) return;
+      const all = Object.fromEntries((res.groups || []).flatMap((gr) => gr.items).map((it) => [it.key, it]));
+      const ok = (k) => all[k] && all[k].level !== "fail";
+      const lines2 = [];
+      if (ok("station")) lines2.push(`\u6700\u5BC4\u308A\u99C5\uFF1A${all.station.value}`);
+      for (const k of ["shop", "med", "kids", "park"]) if (ok(k)) lines2.push(`${all[k].label.replace(/（.*$/, "")}\uFF1A${all[k].value}`);
+      if (ok("es") || ok("js")) lines2.push(`\u5B66\u533A\uFF1A${[ok("es") && all.es.value, ok("js") && all.js.value].filter(Boolean).join("\u30FB")}`);
+      const hz = ["flood", "naisui", "takashio", "tsunami", "doseki", "kyukei", "jisuberi"].filter((k) => all[k] && all[k].level !== "fail");
+      if (hz.length) lines2.push(`\u30CF\u30B6\u30FC\u30C9\u30DE\u30C3\u30D7\uFF1A${hz.map((k) => `${all[k].label.replace(/（.*$/, "")} ${all[k].value}`).join("\u3001")}`);
+      const text = `\u3010\u5468\u8FBA\u306E\u60C5\u5831\u3011
+${lines2.join("\n")}
+\u203B\u5F92\u6B69\u5206\u6570\u30FB\u8DDD\u96E2\u306F\u5730\u56F3\u304B\u3089\u306E\u76EE\u5B89\u3067\u3059\u3002\u30CF\u30B6\u30FC\u30C9\u306F\u56FD\u571F\u5730\u7406\u9662\u300C\u91CD\u306D\u308B\u30CF\u30B6\u30FC\u30C9\u30DE\u30C3\u30D7\u300D\u3088\u308A\uFF08${new Date(res.at).toLocaleDateString("ja-JP")}\u6642\u70B9\uFF09\u3002`;
+      try {
+        await navigator.clipboard.writeText(text);
+        toast2("\u5165\u5C45\u8005\u5411\u3051\u306E\u307E\u3068\u3081\u3092\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F");
+      } catch {
+        modal2("\u5165\u5C45\u8005\u5411\u3051\u306E\u307E\u3068\u3081", `<textarea style="width:100%;height:240px">${esc2(text)}</textarea>`);
+      }
+    }
+    return {
+      html,
+      bind(m, st, rerender) {
+        $$2("[data-lc]", m).forEach((b) => b.onclick = () => {
+          const a = b.dataset.lc;
+          if (a === "addr") {
+            if (!st.address) return toast2("\u5148\u306B\u300C\u6240\u5728\u5730\u30FB\u4F4F\u6240\u300D\u3092\u5165\u308C\u3066\u304F\u3060\u3055\u3044", "ng");
+            run(st, { address: st.address }, rerender);
+          }
+          if (a === "map") pickOnMap(st, rerender);
+          if (a === "fill") fill(st, rerender);
+          if (a === "copy") copyTenant(st);
+        });
+      },
+      // AI の「注意点を聞く」に渡す短いまとめ
+      brief(res) {
+        if (!res) return null;
+        return (res.groups || []).flatMap((gr) => gr.items.filter((it) => it.level !== "fail").map((it) => `${gr.title}\uFF5C${it.label}\uFF1A${it.value}`));
+      }
+    };
+  }
+
   // board.js
   function initBoard(X) {
     const { $: $2, $$: $$2, esc: esc2, toast: toast2, busy: busy2, busyMsg: busyMsg2, unbusy: unbusy2, modal: modal2, ensureMember: ensureMember2, uid: uid2, saveDB: saveDB2 } = X;
@@ -5028,6 +5219,7 @@ ${text}`;
     <p class="hint">\u8CA9\u58F2\u56F3\u9762\u30FB\u91CD\u8981\u4E8B\u9805\u8AAC\u660E\u66F8\u30FB\u6E2C\u91CF\u56F3\u30FB\u516C\u56F3\u306A\u3069\u3092\u64AE\u308B\u3068\u3001AI\u304C\u6570\u5B57\u3092\u8AAD\u307F\u53D6\u3063\u3066\u4E0B\u306B\u5165\u308C\u307E\u3059\u3002</p>
     <div id="lCalc"></div>
     <div id="lAI">${ai ? landAIHtml(ai) : ""}</div>
+    <div id="lCheck">${LC.html(st)}</div>
     <div class="form">
     <h4>\u57FA\u672C</h4>
     <div class="row2">${txt("landName", "\u540D\u524D\uFF08\u547C\u3073\u65B9\uFF09", "\u4F8B\uFF1A\u25CB\u25CB\u753A\u306E\u571F\u5730")}${num("price", "\u571F\u5730\u306E\u4FA1\u683C\uFF08\u4E07\u5186\uFF09", "\u4F8B\uFF1A2480", "1")}</div>
@@ -5082,6 +5274,7 @@ ${text}`;
       }
     };
     calc();
+    LC.bind($("#lCheck", m), st, renderLand);
     const NUMS = ["w", "d", "kenpei", "youseki", "road", "coef", "setback", "cornerCut", "price", "diff", "frontage", "absH", "groundCost", "landFeePct", "infraCost", "extCost"];
     $$("[data-l]", m).forEach((inp) => inp.onchange = () => {
       const k = inp.dataset.l;
@@ -5161,6 +5354,7 @@ ${text}`;
   function landBrief(st) {
     const o = {};
     for (const k of ["landName", "address", "price", "area", "w", "d", "chimoku", "shape", "zone", "kenpei", "youseki", "fire", "koudo", "absH", "road", "roadDir", "frontage", "roadType", "setback", "corner", "cornerCut", "cornerCutMode", "fireproof", "diff", "water", "sewer", "gas", "ground", "hazard", "memo", "nbN", "nbE", "nbW"]) if (st[k] !== "" && st[k] != null) o[k] = st[k];
+    if (st.landCheck) o.landCheck = LC.brief(st.landCheck);
     return o;
   }
   function landAIHtml(ai) {
@@ -6551,6 +6745,7 @@ ${text}`;
     session: () => session,
     member: () => member
   });
+  var LC = initLandCheck({ $, $$, esc, toast, busy, unbusy, modal, touch, changed, ZONES, sb: () => sb });
   var BD = initBoard({
     $,
     $$,
