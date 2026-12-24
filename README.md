@@ -28,19 +28,24 @@
   - 「Notionから取り込む」：議事録アプリのNotionデータベースから、家づくりの打ち合わせ（タイトルにメーカー名や「見積」「間取り」など）だけを出して取り込む。録音（「音声」のファイル）も Storage に写す。仕事の議事録は出さない。入れ直してもチェックした宿題・メモ・自分で足した録音は残る
   - 録音ファイル（iPhoneのボイスメモなど）を自分で足すこともできる（1本50MBまで）
   - 「後悔チェック」：家を建てた人がよく後悔する所（コンセント・収納・窓・動線・水まわり・音・外まわり・設備・お金と契約の39項目）を「決めた／関係なし／まだ」で追う。打ち合わせの記録と今の間取りから、話に出た所・間取りにあるものを自動で表示。まだ決めていない所を「次の打ち合わせで聞くこと」としてコピーできる（印とメモは hb_meetings の `meta_check`）
+- **設備**：キッチン・浴室・トイレ・洗面・給湯などの候補を、種類ごとに横に並べて比べる。ほかの候補と違うところは黄色、「違うところだけ表示」もできる
+  - 「カタログから足す」：カタログのPDF（ページを指定、8ページまで）・写真・見積のスクショ・商品ページのURL・貼り付けた文から、AIがメーカー・シリーズ・品番・サイズ・主な機能・仕様・値段を読み取る。値段は資料に書いてある数字だけ（なければ空）。元のファイルは Storage に置き、「出典」から開ける
+  - 値段は「カタログの値段」と「ハウスメーカーの見積（自分で入力）」を分けて持ち、見積を入れたらそちらを使う。どこから来た値段かを表示する
+  - 「これに決める」と、間取りの部屋（今の案の部屋）とのひも付け。部屋ごとに決めた設備の一覧が出る
 - **下絵**：図面を敷いて、2点で縮尺を合わせ、なぞって部屋を置く（AIなし）
 - **案の比べっこ**、間取り図の画像書き出し、JSONの保存・読み込み
 
 ## しくみ
 
-- **公開前に `./build.sh` を実行する**：`app.js`・`consts.js`・`view3d.js` を1つの `app.bundle.js` にまとめ、古いSafari（iPadOS 13以降）でも動く形に変換する。画面が読むのは `app.bundle.js` だけ
+- **公開前に `./build.sh` を実行する**：`app.js`・`consts.js`・`view3d.js`・`equip.js` を1つの `app.bundle.js` にまとめ、古いSafari（iPadOS 13以降）でも動く形に変換する。画面が読むのは `app.bundle.js` だけ
 - 動かないときは、画面の上に赤い枠でエラーと端末の情報が出る
 
 - 画面：GitHub Pages（`index.html` / `app.js` / `consts.js` / `view3d.js`）。3Dは three.js r128、PDFは PDF.js（どちらもCDN）
 - データ：Supabase「quruquruyuki's Project」
-  - `hb_plans`（案）・`hb_furn`（わが家の家具）・`hb_meetings`（打ち合わせの記録）… 家族（`hb_members`）なら誰でも読み書きできる
-  - 録音：Storage の `house-builder` バケット（非公開・家族だけ）の `meetings/<記録のid>/`
+  - `hb_plans`（案）・`hb_furn`（わが家の家具）・`hb_meetings`（打ち合わせの記録）・`hb_equip`（設備の候補）… 家族（`hb_members`）なら誰でも読み書きできる
+  - 録音：Storage の `house-builder` バケット（非公開・家族だけ）の `meetings/<記録のid>/`、設備のカタログは `equip/<id>/`
   - ログインしていないときは端末の中（localStorage）だけに保存
+- 設備の読み取り：Edge Function `house-builder-equip`（`equipRead`、`read_model` を使う。house-builder とは別の関数）
 - AI：Edge Function `house-builder`（`supabase/functions/`）
   - Claude：読み取り・反映・提案（`read_model`）、チェック・家具（`review_model`）
   - OpenAI：完成イメージ（`render_model`）

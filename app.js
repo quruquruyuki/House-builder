@@ -4,6 +4,7 @@ import {
   fdim, odim, fbox, unionInfo, unionArea, wallSegs, outerSegs, overlap, r3, snapTo, uid, samplePlan, emptyPlan, fixPlan, CUSTOM, fdef, INV, TYPES, iconSvg, iconOf,
 } from "./consts.js";
 import { create3D, southVec, furnPreview } from "./view3d.js";
+import { initEquip } from "./equip.js";
 
 const CFG = window.MD_CONFIG || {};
 const $ = (s, el = document) => el.querySelector(s);
@@ -2247,6 +2248,7 @@ async function pullAllInner() {
   if (!(await ensureMember())) return;
   await pullFurn();
   await pullMeets();
+  await EQ.pull();
   const { data, error } = await sb.from("hb_plans").select("id,name,data,updated_at,deleted");
   if (error) { setSync("同期できません"); console.warn(error); return; }
   let changedAny = false;
@@ -2691,6 +2693,7 @@ function setView(v) {
   if (v === "items") renderItems();
   if (v === "land") renderLand();
   if (v === "meet") renderMeets();
+  if (v === "equip") EQ.render();
 }
 $$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v === "check" ? lastCheck : b.dataset.v));
 $$(".subseg [data-sub]").forEach((b) => b.onclick = () => setView(b.dataset.sub));
@@ -2717,6 +2720,9 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 setInterval(() => { if (session && member && document.visibilityState === "visible" && !drag && !document.querySelector(".modal,.busy")) pullAll(); }, 60000);
 
 // ───────── 起動 ─────────
+// 設備くらべ（equip.js）。打合せとは別のファイルに分けている
+const EQ = initEquip({ $, $$, esc, toast, busy, busyMsg, unbusy, modal, ensureMember, uid, saveDB, imgToJpeg, loadPdfJs, setSync, DB,
+  P: () => P, view: () => view, sb: () => sb, session: () => session, member: () => member });
 renderPickers(); updUndo();
 $("#planName").textContent = P.name;
 ["ghostBtn", "snapBtn", "furnBtn"].forEach((id) => $("#" + id).classList.add("on"));

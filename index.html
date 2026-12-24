@@ -318,6 +318,23 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
 .rg.done .rgs{background:#e6f4ea;color:#2f7d4f}.rg.na .rgs{background:#efeef5;color:#8a8a96}.rg.done b,.rg.na b{color:var(--mu)}
 .rgi{display:block;font-size:12.5px;margin-top:4px;color:#3a3a44;text-align:left;border:0;background:#f4f3f8;border-radius:10px;padding:6px 9px;width:100%}
 .rgm{cursor:pointer}
+/* equipment（設備くらべ） */
+@media (max-width:460px){.tabbar{max-width:calc(100vw - 12px)}.tabbar button{min-width:0;padding-left:6px;padding-right:6px;font-size:10px}}
+.eqcard{padding:12px}
+.eqsw{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600;margin:0 0 8px}
+.eqwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -12px;padding:0 12px}
+.eqt{border-collapse:separate;border-spacing:0;font-size:13px;line-height:1.5;min-width:100%}
+.eqt th,.eqt td{padding:8px;vertical-align:top;border-bottom:1px solid #f0eff5;text-align:left}
+.eqt tbody th{position:sticky;left:0;background:#fff;color:var(--mu);font-size:12px;font-weight:700;min-width:74px;max-width:96px;z-index:1}
+.eqt thead th{min-width:150px;max-width:220px}.eqt thead th:first-child{min-width:74px;position:sticky;left:0;background:#fff;z-index:2}
+.eqt thead button{border:0;background:#f4f3f8;border-radius:14px;padding:8px 10px;text-align:left;width:100%;font:inherit}
+.eqt thead small,.eqt td small{display:block;color:var(--mu);font-size:11.5px}.eqt thead .eqopen{color:#7a5200;margin-top:2px}
+.eqt td{min-width:150px;max-width:220px;word-break:break-word}
+.eqt td.df{background:var(--acc2)}.eqt td.nd{background:#faf9fc}
+.eqt td .mtul{padding-left:1.1em}
+.eqt.one th{min-width:90px;position:static}.eqt.one td{min-width:0;max-width:none}
+.eqrooms>div{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid #f0eff5}.eqrooms>div:last-child{border-bottom:0}
+.eqrooms span{display:flex;flex-wrap:wrap;gap:6px}
 </style>
 </head>
 <body>
@@ -404,6 +421,7 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
   <section class="view" id="v-num"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="num">数字</button><button data-sub="chk">チェック</button></div></div><div id="nums"></div></div></div></section>
   <section class="view" id="v-chk"><div class="scroll"><div class="wrap"><div class="subseg"><div class="seg"><button data-sub="num">数字</button><button data-sub="chk">チェック</button></div></div><div id="checks"></div></div></div></section>
   <section class="view" id="v-meet"><div class="scroll"><div class="wrap" id="meets"></div></div></section>
+  <section class="view" id="v-equip"><div class="scroll"><div class="wrap" id="equips"></div></div></section>
   <section class="view" id="v-ai"><div class="scroll"><div class="wrap form" id="ai"></div></div></section>
   <section class="view" id="v-set"><div class="scroll"><div class="wrap form" id="settings"></div></div></section>
 </main>
@@ -413,6 +431,7 @@ body:not([data-view="plan"]):not([data-view="3d"]) #modeCtl{display:none}
   <button data-v="items"><svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>家具</button>
   <button data-v="check"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg>確認<span class="dot hidden" id="ckDot"></span></button>
   <button data-v="meet"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg>打合せ</button>
+  <button data-v="equip"><svg viewBox="0 0 24 24"><path d="M3 10h10a4 4 0 0 1 4 4v1"/><path d="M8 10V6h5"/><path d="M10.5 6V3.5M8.5 3.5h4"/><path d="M17 18.5v.5M17 21.5v.5"/></svg>設備</button>
   <button data-v="ai"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg>AI</button>
 </nav>
 <input type="file" id="jsonIn" accept="application/json,.json" class="hidden">

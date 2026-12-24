@@ -1199,6 +1199,501 @@
     };
   }
 
+  // equip.js
+  var EQ_CATS = ["\u30AD\u30C3\u30C1\u30F3", "\u6D74\u5BA4", "\u30C8\u30A4\u30EC", "\u6D17\u9762", "\u7D66\u6E6F", "\u305D\u306E\u4ED6"];
+  var LABELS = {
+    "\u30AD\u30C3\u30C1\u30F3": ["\u5F62\uFF08I\u578B\u30FBL\u578B\u30FB\u5BFE\u9762\u306A\u3069\uFF09", "\u9593\u53E3", "\u5965\u884C", "\u5929\u677F", "\u6249\u306E\u30B0\u30EC\u30FC\u30C9", "\u30B7\u30F3\u30AF", "\u6C34\u6813", "\u52A0\u71B1\u6A5F\u5668", "\u30EC\u30F3\u30B8\u30D5\u30FC\u30C9", "\u98DF\u6D17\u6A5F", "\u53CE\u7D0D", "\u304A\u624B\u5165\u308C"],
+    "\u6D74\u5BA4": ["\u30B5\u30A4\u30BA", "\u6D74\u69FD", "\u5E8A", "\u58C1", "\u65AD\u71B1\uFF08\u6D74\u69FD\u30FB\u5E8A\uFF09", "\u6C34\u6813\u30FB\u30B7\u30E3\u30EF\u30FC", "\u63DB\u6C17\u30FB\u4E7E\u71E5", "\u7A93", "\u7167\u660E", "\u304A\u624B\u5165\u308C"],
+    "\u30C8\u30A4\u30EC": ["\u30BF\u30F3\u30AF", "\u4FBF\u5668\u306E\u7D20\u6750", "\u6D17\u6D44\u65B9\u5F0F", "\u6D17\u6D44\u6C34\u91CF", "\u4FBF\u5EA7\u306E\u6A5F\u80FD", "\u81EA\u52D5\u958B\u9589\u30FB\u81EA\u52D5\u6D17\u6D44", "\u624B\u6D17\u3044", "\u304A\u624B\u5165\u308C"],
+    "\u6D17\u9762": ["\u9593\u53E3", "\u30DC\u30A6\u30EB", "\u6C34\u6813", "\u93E1\u30FB\u53CE\u7D0D", "\u7167\u660E", "\u304A\u624B\u5165\u308C"],
+    "\u7D66\u6E6F": ["\u7A2E\u985E", "\u53F7\u6570\u30FB\u30BF\u30F3\u30AF\u5BB9\u91CF", "\u8FFD\u3044\u3060\u304D", "\u5E8A\u6696\u623F", "\u505C\u96FB\u30FB\u65AD\u6C34\u6642", "\u8A2D\u7F6E\u5834\u6240"],
+    "\u305D\u306E\u4ED6": []
+  };
+  var ROOM_HINT = { "\u30AD\u30C3\u30C1\u30F3": ["\u30AD\u30C3\u30C1\u30F3", "LDK", "\u30C0\u30A4\u30CB\u30F3\u30B0"], "\u6D74\u5BA4": ["\u6D74\u5BA4"], "\u30C8\u30A4\u30EC": ["\u30C8\u30A4\u30EC"], "\u6D17\u9762": ["\u6D17\u9762\u6240", "\u30E9\u30F3\u30C9\u30EA\u30FC"], "\u7D66\u6E6F": [] };
+  function initEquip(X) {
+    const { $: $2, $$: $$2, esc: esc2, toast: toast2, busy: busy2, busyMsg: busyMsg2, unbusy: unbusy2, modal: modal2, ensureMember: ensureMember2, uid: uid2, saveDB: saveDB2, imgToJpeg: imgToJpeg2, loadPdfJs: loadPdfJs2 } = X;
+    async function callAI2(body) {
+      const sb2 = X.sb();
+      if (!sb2) throw new Error("\u901A\u4FE1\u306E\u6E96\u5099\u304C\u3067\u304D\u3066\u3044\u307E\u305B\u3093\u3002\u30CD\u30C3\u30C8\u306B\u3064\u306A\u304C\u3063\u3066\u3044\u308B\u304B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044");
+      const { data } = await sb2.auth.getSession();
+      const ses = data.session;
+      if (!ses) throw new Error("\u8AAD\u307F\u53D6\u308B\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044\uFF08\u53F3\u4E0A\u306E\u2699\uFE0E\uFF09");
+      const C = window.MD_CONFIG || {};
+      const r = await fetch(`${C.url}/functions/v1/house-builder-equip`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${ses.access_token}`, apikey: C.key }, body: JSON.stringify(body) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || `\u30A8\u30E9\u30FC\uFF08${r.status}\uFF09`);
+      return d;
+    }
+    const DB2 = X.DB;
+    DB2.equip || (DB2.equip = {});
+    const ET = () => DB2.equip;
+    let cat = "\u30AD\u30C3\u30C1\u30F3", open = null, edit = false, diffOnly = false;
+    function touch2(e) {
+      e.updated = Date.now();
+      ET()[e.id] = e;
+      saveDB2();
+      push(e.id);
+    }
+    async function push(id) {
+      const sb2 = X.sb(), ses = X.session();
+      if (!sb2 || !ses || !X.member()) return;
+      const e = ET()[id];
+      const row = e ? { id, user_id: ses.user.id, data: e, deleted: false, updated_at: new Date(e.updated || Date.now()).toISOString() } : { id, user_id: ses.user.id, data: {}, deleted: true, updated_at: (/* @__PURE__ */ new Date()).toISOString() };
+      const { error } = await sb2.from("hb_equip").upsert(row);
+      if (error) {
+        console.warn(error);
+        X.setSync("\u8A2D\u5099\u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F");
+      }
+    }
+    async function pull() {
+      const sb2 = X.sb();
+      if (!sb2 || !X.session() || !X.member()) return;
+      const { data, error } = await sb2.from("hb_equip").select("id,data,updated_at,deleted");
+      if (error) return console.warn(error);
+      const remote = /* @__PURE__ */ new Set();
+      for (const r of data || []) {
+        remote.add(r.id);
+        if (r.deleted) {
+          delete ET()[r.id];
+          continue;
+        }
+        const l = ET()[r.id];
+        if (!l || (l.updated || 0) < Date.parse(r.updated_at)) ET()[r.id] = r.data;
+      }
+      for (const id of Object.keys(ET())) if (!remote.has(id)) push(id);
+      saveDB2();
+      if (X.view() === "equip") render();
+    }
+    const yen = (n) => n == null || n === "" || !isFinite(n) ? "" : `${Math.round(+n).toLocaleString("ja-JP")}\u5186`;
+    const size = (e) => [e.w, e.d, e.h].some((v) => v) ? `${["\u5E45", "\u5965\u884C", "\u9AD8\u3055"].map((k, i) => [e.w, e.d, e.h][i] ? `${k}${Math.round([e.w, e.d, e.h][i]).toLocaleString("ja-JP")}` : "").filter(Boolean).join("\xD7")}mm` : "";
+    const sizeTxt = (e) => [size(e), e.size_note].filter(Boolean).join("\u30FB");
+    const nm = (e) => [e.maker, e.series].filter(Boolean).join(" ") || e.model_no || "\uFF08\u540D\u524D\u306A\u3057\uFF09";
+    const priceOf = (e) => e.quote != null && e.quote !== "" ? +e.quote : e.price != null && e.price !== "" ? +e.price : null;
+    const priceLbl = (e) => e.quote != null && e.quote !== "" ? `\u898B\u7A4D\uFF08\u81EA\u5206\u3067\u5165\u529B\uFF09${e.quote_note ? `\u30FB${e.quote_note}` : ""}` : e.price != null && e.price !== "" ? `\u30AB\u30BF\u30ED\u30B0\u306E${e.price_kind || "\u5024\u6BB5"}${e.price_tax && e.price_tax !== "\u4E0D\u660E" ? `\u30FB${e.price_tax}` : ""}` : "";
+    const srcTxt = (s) => !s ? "" : s.kind === "url" ? "\u5546\u54C1\u30DA\u30FC\u30B8" : s.kind === "text" ? "\u8CBC\u308A\u4ED8\u3051\u305F\u6587" : `${s.name || "\u30D5\u30A1\u30A4\u30EB"}${s.pages ? `\uFF08${s.pages}\u30DA\u30FC\u30B8\uFF09` : ""}`;
+    const norm = (v) => String(v != null ? v : "").replace(/[\s　]/g, "").replace(/[Ａ-Ｚａ-ｚ０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248)).toLowerCase();
+    const rooms = () => {
+      const P2 = X.P(), out = [];
+      (P2.floors || []).forEach((f, fi) => (f.rooms || []).forEach((r) => out.push({ rid: r.id, name: `${fi + 1}F ${r.name || r.type}`, type: r.type })));
+      return out;
+    };
+    const roomName = (e) => {
+      var _a;
+      if (!((_a = e.room) == null ? void 0 : _a.rid)) return "";
+      const P2 = X.P();
+      if (e.room.plan && e.room.plan !== P2.id) return `${e.room.name}\uFF08\u5225\u306E\u6848\uFF09`;
+      const r = rooms().find((x) => x.rid === e.room.rid);
+      return r ? r.name : `${e.room.name}\uFF08\u4ECA\u306E\u9593\u53D6\u308A\u306B\u306A\u3044\u90E8\u5C4B\uFF09`;
+    };
+    function render() {
+      const box = $2("#equips");
+      if (!box) return;
+      if (open && ET()[open]) return renderOne(ET()[open]);
+      open = null;
+      const all = Object.values(ET());
+      const cnt = (k) => all.filter((e) => e.cat === k).length;
+      const list = all.filter((e) => e.cat === cat).sort((a, b) => (b.chosen ? 1 : 0) - (a.chosen ? 1 : 0) || (a.created || a.updated || 0) - (b.created || b.updated || 0));
+      box.innerHTML = `
+      <h1 class="pg">\u8A2D\u5099\u304F\u3089\u3079<small>${all.length}</small></h1>
+      <div class="filt">${EQ_CATS.map((k) => `<button class="tb ${cat === k ? "on" : ""}" data-ec="${esc2(k)}">${esc2(k)}${cnt(k) ? ` ${cnt(k)}` : ""}</button>`).join("")}</div>
+      <div class="btns" style="margin:0 0 12px"><button class="btn pri" id="eqAdd">\uFF0B \u30AB\u30BF\u30ED\u30B0\u304B\u3089\u8DB3\u3059</button><button class="btn" id="eqHand">\uFF0B \u624B\u3067\u8DB3\u3059</button></div>
+      ${list.length ? table(list) : `<div class="card"><p class="hint">${esc2(cat)}\u306E\u30AB\u30BF\u30ED\u30B0\u306EPDF\u30FB\u5199\u771F\u30FB\u5546\u54C1\u30DA\u30FC\u30B8\u306EURL\u3092\u5165\u308C\u308B\u3068\u3001\u30E1\u30FC\u30AB\u30FC\u3054\u3068\u306E\u30B5\u30A4\u30BA\u30FB\u6A5F\u80FD\u30FB\u5024\u6BB5\u3092\u8AAD\u307F\u53D6\u3063\u3066\u6A2A\u306B\u4E26\u3079\u3001\u9055\u3046\u3068\u3053\u308D\u3092\u9EC4\u8272\u306B\u3057\u307E\u3059\u3002\u5024\u6BB5\u306F\u30AB\u30BF\u30ED\u30B0\u306B\u66F8\u3044\u3066\u3042\u308B\u6570\u5B57\u304B\u3001\u81EA\u5206\u3067\u5165\u308C\u305F\u898B\u7A4D\u3060\u3051\u3092\u4F7F\u3044\u307E\u3059\u3002</p></div>`}
+      ${roomCard(all)}
+      <p class="hint" style="margin-top:12px">\u8A2D\u5099\u306E\u5019\u88DC\u306F\u5BB6\u65CF\u306E\u30A2\u30AB\u30A6\u30F3\u30C8\u3068\u3082\u5171\u6709\u3055\u308C\u307E\u3059\u3002${X.session() ? "" : "\u8AAD\u307F\u53D6\u308A\u3068\u5171\u6709\u306B\u306F\u3001\u53F3\u4E0A\u306E\u2699\uFE0E\uFF08\u8A2D\u5B9A\uFF09\u3067\u30ED\u30B0\u30A4\u30F3\u3057\u3066\u304F\u3060\u3055\u3044\u3002"}</p>`;
+      $$2("[data-ec]", box).forEach((b) => b.onclick = () => {
+        cat = b.dataset.ec;
+        render();
+      });
+      $2("#eqAdd").onclick = addFlow;
+      $2("#eqHand").onclick = () => {
+        const e = { id: uid2(), cat, features: [], specs: [], created: Date.now(), updated: Date.now() };
+        ET()[e.id] = e;
+        open = e.id;
+        edit = true;
+        render();
+      };
+      const dt = $2("#eqDiff");
+      if (dt) dt.onchange = () => {
+        diffOnly = dt.checked;
+        render();
+      };
+      $$2("[data-eo]", box).forEach((b) => b.onclick = () => {
+        open = b.dataset.eo;
+        edit = false;
+        render();
+        $2("#v-equip .scroll").scrollTop = 0;
+      });
+    }
+    function table(list) {
+      const n = list.length;
+      const order = [...LABELS[cat] || []];
+      for (const e of list) for (const s of e.specs || []) if (!order.includes(s.label)) order.push(s.label);
+      const spec = (e, l) => {
+        var _a;
+        return ((_a = (e.specs || []).find((s) => s.label === l)) == null ? void 0 : _a.value) || "";
+      };
+      const prices = list.map(priceOf), min = Math.min(...prices.filter((p) => p != null));
+      const rows = [
+        { h: "\u54C1\u756A", v: (e) => e.model_no || "" },
+        { h: "\u30B0\u30EC\u30FC\u30C9", v: (e) => e.grade || "" },
+        { h: "\u30B5\u30A4\u30BA", v: sizeTxt },
+        { h: "\u5024\u6BB5", v: (e) => yen(priceOf(e)), html: (e, i) => prices[i] == null ? "" : `<b>${yen(prices[i])}</b>${n > 1 && prices.filter((p) => p != null).length > 1 && prices[i] === min ? ` <span class="tag keep">\u3044\u3061\u3070\u3093\u5B89\u3044</span>` : ""}<small>${esc2(priceLbl(e))}</small>${e.price_note && e.quote == null ? `<small>${esc2(e.price_note)}</small>` : ""}` },
+        ...order.map((l) => ({ h: l, v: (e) => spec(e, l) })),
+        { h: "\u4E3B\u306A\u6A5F\u80FD", v: (e) => (e.features || []).join("\u3001"), html: (e) => (e.features || []).length ? `<ul class="mtul">${e.features.map((x) => `<li>${esc2(x)}</li>`).join("")}</ul>` : "" },
+        { h: "\u90E8\u5C4B", v: roomName },
+        { h: "\u51FA\u5178", v: () => "", same: true, html: (e) => esc2(srcTxt(e.src)) }
+      ];
+      const body = rows.map((r) => {
+        const vals = list.map(r.v), filled = vals.filter((v) => v !== "");
+        if (!filled.length && r.h !== "\u5024\u6BB5") return "";
+        const differ = !r.same && n > 1 && new Set(vals.map(norm)).size > 1;
+        if (diffOnly && !differ && r.h !== "\u5024\u6BB5") return "";
+        return `<tr><th>${esc2(r.h)}</th>${list.map((e, i) => `<td class="${differ && vals[i] !== "" ? "df" : ""}${differ && vals[i] === "" ? " nd" : ""}">${r.html ? r.html(e, i) : esc2(vals[i]) || `<span class="hint">\u2014</span>`}</td>`).join("")}</tr>`;
+      }).join("");
+      return `<div class="card eqcard">
+      ${n > 1 ? `<label class="eqsw"><input type="checkbox" id="eqDiff" ${diffOnly ? "checked" : ""}>\u9055\u3046\u3068\u3053\u308D\u3060\u3051\u8868\u793A</label>` : ""}
+      <div class="eqwrap"><table class="eqt"><thead><tr><th></th>${list.map((e) => `<th><button data-eo="${esc2(e.id)}">${e.chosen ? `<span class="tag placed">\u6C7A\u3081\u305F</span><br>` : ""}<b>${esc2(nm(e))}</b>${e.grade ? `<small>${esc2(e.grade)}</small>` : ""}<small class="eqopen">\u304F\u308F\u3057\u304F \u203A</small></button></th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>
+      ${n > 1 ? `<p class="hint">\u9EC4\u8272\u306F\u307B\u304B\u306E\u5019\u88DC\u3068\u9055\u3046\u3068\u3053\u308D\u3067\u3059\u3002\u300C\u2014\u300D\u306F\u305D\u306E\u8CC7\u6599\u306B\u66F8\u3044\u3066\u3044\u306A\u304B\u3063\u305F\u9805\u76EE\u3067\u3059\u3002</p>` : `<p class="hint">\u5019\u88DC\u30922\u3064\u4EE5\u4E0A\u5165\u308C\u308B\u3068\u3001\u9055\u3046\u3068\u3053\u308D\u304C\u9EC4\u8272\u306B\u306A\u308A\u307E\u3059\u3002</p>`}
+    </div>`;
+    }
+    function roomCard(all) {
+      const rs = rooms(), P2 = X.P();
+      const linked = all.filter((e) => {
+        var _a;
+        return ((_a = e.room) == null ? void 0 : _a.rid) && (!e.room.plan || e.room.plan === P2.id);
+      });
+      const need = rs.filter((r) => EQ_CATS.some((k) => (ROOM_HINT[k] || []).includes(r.type)));
+      if (!linked.length && !need.length) return "";
+      const ids = [.../* @__PURE__ */ new Set([...need.map((r) => r.rid), ...linked.map((e) => e.room.rid)])];
+      return `<div class="card"><h3>\u9593\u53D6\u308A\u306E\u90E8\u5C4B\u3068\u8A2D\u5099<small class="hint">\uFF08\u6848\u300C${esc2(P2.name)}\u300D\uFF09</small></h3><div class="eqrooms">${ids.map((rid) => {
+        const r = rs.find((x) => x.rid === rid);
+        const es = linked.filter((e) => e.room.rid === rid);
+        const ch = es.filter((e) => e.chosen);
+        return `<div><b>${esc2(r ? r.name : "\uFF08\u4ECA\u306E\u9593\u53D6\u308A\u306B\u306A\u3044\u90E8\u5C4B\uFF09")}</b><span>${es.length ? (ch.length ? ch : es).map((e) => `<button class="tb ${e.chosen ? "on" : ""}" data-eo="${esc2(e.id)}">${esc2(e.cat)}\uFF1A${esc2(nm(e))}${e.chosen ? "" : "\uFF08\u5019\u88DC\uFF09"}</button>`).join(" ") : `<span class="hint">\u307E\u3060\u3064\u306A\u304C\u3063\u3066\u3044\u307E\u305B\u3093</span>`}</span></div>`;
+      }).join("")}</div><p class="hint">\u5019\u88DC\u306E\u300C\u304F\u308F\u3057\u304F\u300D\u304B\u3089\u90E8\u5C4B\u3092\u9078\u3076\u3068\u3001\u3053\u3053\u306B\u51FA\u307E\u3059\u3002</p></div>`;
+    }
+    function renderOne(e) {
+      var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+      const box = $2("#equips");
+      if (edit) {
+        const rs = rooms(), P2 = X.P();
+        box.innerHTML = `
+        <div class="btns" style="margin:0 0 10px"><button class="btn" id="eqBack">\u2039 \u3082\u3069\u308B</button></div>
+        <div class="card form">
+          <div class="row2"><div><label>\u7A2E\u985E</label><select id="ecCat">${EQ_CATS.map((k) => `<option ${e.cat === k ? "selected" : ""}>${k}</option>`).join("")}</select></div>
+            <div><label>\u30E1\u30FC\u30AB\u30FC</label><input id="ecMk" value="${esc2(e.maker || "")}" placeholder="\u4F8B\uFF1ALIXIL"></div></div>
+          <div class="row2"><div><label>\u30B7\u30EA\u30FC\u30BA</label><input id="ecSr" value="${esc2(e.series || "")}"></div><div><label>\u30B0\u30EC\u30FC\u30C9\u30FB\u30D7\u30E9\u30F3</label><input id="ecGr" value="${esc2(e.grade || "")}"></div></div>
+          <div class="row"><label>\u54C1\u756A</label><input id="ecNo" value="${esc2(e.model_no || "")}"></div>
+          <div class="row3"><div><label>\u5E45\uFF08mm\uFF09</label><input id="ecW" inputmode="numeric" value="${esc2((_a = e.w) != null ? _a : "")}"></div><div><label>\u5965\u884C\uFF08mm\uFF09</label><input id="ecD" inputmode="numeric" value="${esc2((_b = e.d) != null ? _b : "")}"></div><div><label>\u9AD8\u3055\uFF08mm\uFF09</label><input id="ecH" inputmode="numeric" value="${esc2((_c = e.h) != null ? _c : "")}"></div></div>
+          <div class="row"><label>\u30B5\u30A4\u30BA\u306E\u88DC\u8DB3</label><input id="ecSz" value="${esc2(e.size_note || "")}" placeholder="\u4F8B\uFF1A1616\u30B5\u30A4\u30BA"></div>
+          <div class="row2"><div><label>\u30AB\u30BF\u30ED\u30B0\u306E\u5024\u6BB5\uFF08\u5186\uFF09</label><input id="ecPr" inputmode="numeric" value="${esc2((_d = e.price) != null ? _d : "")}"></div>
+            <div><label>\u5024\u6BB5\u306E\u7A2E\u985E</label><select id="ecPk">${["", "\u5B9A\u4FA1", "\u898B\u7A4D", "\u5272\u5F15\u5F8C"].map((k) => `<option value="${k}" ${(e.price_kind || "") === k ? "selected" : ""}>${k || "\uFF08\u306A\u3057\uFF09"}</option>`).join("")}</select></div></div>
+          <div class="row2"><div><label>\u7A0E</label><select id="ecTx">${["\u4E0D\u660E", "\u7A0E\u8FBC", "\u7A0E\u629C"].map((k) => `<option ${(e.price_tax || "\u4E0D\u660E") === k ? "selected" : ""}>${k}</option>`).join("")}</select></div>
+            <div><label>\u5024\u6BB5\u306B\u5165\u3063\u3066\u3044\u308B\u3082\u306E</label><input id="ecPn" value="${esc2(e.price_note || "")}" placeholder="\u4F8B\uFF1A\u57FA\u672C\u30D7\u30E9\u30F3\u30FB\u5DE5\u4E8B\u8CBB\u5225"></div></div>
+          <div class="row2"><div><label>\u30CF\u30A6\u30B9\u30E1\u30FC\u30AB\u30FC\u306E\u898B\u7A4D\uFF08\u5186\uFF09</label><input id="ecQ" inputmode="numeric" value="${esc2((_e = e.quote) != null ? _e : "")}" placeholder="\u5165\u308C\u308B\u3068\u3053\u3061\u3089\u3092\u4F7F\u3044\u307E\u3059"></div>
+            <div><label>\u898B\u7A4D\u306E\u30E1\u30E2</label><input id="ecQn" value="${esc2(e.quote_note || "")}" placeholder="\u4F8B\uFF1A\u30E4\u30B6\u30EF\u30E9\u30F3\u30D0\u30FC 12/19"></div></div>
+          <div class="row"><label>\u4E3B\u306A\u6A5F\u80FD\uFF081\u884C\u306B1\u3064\uFF09</label><textarea id="ecFt" rows="4">${esc2((e.features || []).join("\n"))}</textarea></div>
+          <div class="row"><label>\u4ED5\u69D8\uFF081\u884C\u306B\u300C\u9805\u76EE\uFF1A\u4E2D\u8EAB\u300D\uFF09</label><textarea id="ecSp" rows="6" placeholder="${esc2((LABELS[e.cat] || []).slice(0, 3).map((l) => `${l}\uFF1A`).join("\n"))}">${esc2((e.specs || []).map((s) => `${s.label}\uFF1A${s.value}`).join("\n"))}</textarea></div>
+          <div class="row"><label>\u3064\u306A\u3052\u308B\u90E8\u5C4B\uFF08\u6848\u300C${esc2(P2.name)}\u300D\uFF09</label><select id="ecRm"><option value="">\uFF08\u3064\u306A\u3052\u306A\u3044\uFF09</option>${rs.map((r) => {
+          var _a2;
+          return `<option value="${esc2(r.rid)}" ${((_a2 = e.room) == null ? void 0 : _a2.rid) === r.rid ? "selected" : ""}>${esc2(r.name)}</option>`;
+        }).join("")}${((_f = e.room) == null ? void 0 : _f.rid) && !rs.some((r) => r.rid === e.room.rid) ? `<option value="${esc2(e.room.rid)}" selected>${esc2(roomName(e))}</option>` : ""}</select></div>
+          <div class="row"><label>\u30E1\u30E2</label><textarea id="ecMm" rows="3">${esc2(e.memo || "")}</textarea></div>
+          <button class="btn pri big" id="ecSave">\u4FDD\u5B58</button>
+        </div>`;
+        $2("#eqBack").onclick = () => {
+          if (!e.maker && !e.series && !e.model_no && !e.src && !e.saved) {
+            delete ET()[e.id];
+            open = null;
+          }
+          edit = false;
+          render();
+        };
+        const num = (id) => {
+          const v = $2(id).value.replace(/[,，円\s]/g, "");
+          return v === "" || !isFinite(+v) ? null : +v;
+        };
+        $2("#ecSave").onclick = () => {
+          const rid = $2("#ecRm").value;
+          const r = rs.find((x) => x.rid === rid);
+          Object.assign(e, {
+            cat: $2("#ecCat").value,
+            maker: $2("#ecMk").value.trim(),
+            series: $2("#ecSr").value.trim(),
+            grade: $2("#ecGr").value.trim(),
+            model_no: $2("#ecNo").value.trim(),
+            w: num("#ecW"),
+            d: num("#ecD"),
+            h: num("#ecH"),
+            size_note: $2("#ecSz").value.trim(),
+            price: num("#ecPr"),
+            price_kind: $2("#ecPk").value,
+            price_tax: $2("#ecTx").value,
+            price_note: $2("#ecPn").value.trim(),
+            quote: num("#ecQ"),
+            quote_note: $2("#ecQn").value.trim(),
+            features: $2("#ecFt").value.split("\n").map((x) => x.replace(/^[・\-•\s]+/, "").trim()).filter(Boolean),
+            specs: $2("#ecSp").value.split("\n").map((x) => {
+              const m = x.match(/^\s*([^：:]+)[：:]\s*(.*)$/);
+              return m ? { label: m[1].trim(), value: m[2].trim() } : null;
+            }).filter((s) => s && s.value),
+            room: rid ? r ? { plan: P2.id, rid, name: r.name } : e.room : null,
+            memo: $2("#ecMm").value.trim(),
+            saved: true
+          });
+          cat = e.cat;
+          edit = false;
+          touch2(e);
+          toast2("\u4FDD\u5B58\u3057\u307E\u3057\u305F");
+          render();
+        };
+        return;
+      }
+      const sib = Object.values(ET()).filter((x) => x.cat === e.cat && x.id !== e.id);
+      box.innerHTML = `
+      <div class="btns" style="margin:0 0 10px"><button class="btn" id="eqBack">\u2039 \u6BD4\u3079\u308B\u8868</button><button class="btn" id="eqEdit" style="margin-left:auto">\u76F4\u3059</button></div>
+      <div class="card"><small class="hint">${esc2(e.cat)}${e.model_no ? `\u30FB${esc2(e.model_no)}` : ""}</small>
+        <h2 style="margin:2px 0 6px;font-size:19px">${esc2(nm(e))}</h2>
+        ${e.grade ? `<div class="hint">${esc2(e.grade)}</div>` : ""}
+        ${sizeTxt(e) ? `<p style="margin:8px 0 0">${esc2(sizeTxt(e))}</p>` : ""}
+        ${priceOf(e) != null ? `<p style="margin:8px 0 0"><b style="font-size:18px">${yen(priceOf(e))}</b> <span class="hint">${esc2(priceLbl(e))}</span></p>${e.quote != null && e.price != null ? `<p class="hint">\u30AB\u30BF\u30ED\u30B0\u306E${esc2(e.price_kind || "\u5024\u6BB5")}\uFF1A${yen(e.price)}</p>` : ""}${e.price_note ? `<p class="hint">${esc2(e.price_note)}</p>` : ""}` : `<p class="hint">\u5024\u6BB5\u306F\u307E\u3060\u3042\u308A\u307E\u305B\u3093\uFF08\u30AB\u30BF\u30ED\u30B0\u306B\u66F8\u3044\u3066\u3044\u306A\u3044\u3068\u304D\u306F\u3001\u898B\u7A4D\u3092\u300C\u76F4\u3059\u300D\u3067\u5165\u308C\u3089\u308C\u307E\u3059\uFF09</p>`}
+        <div class="btns"><button class="btn ${e.chosen ? "pri" : ""}" id="eqPick">${e.chosen ? "\u2605 \u3053\u308C\u306B\u6C7A\u3081\u305F" : "\u3053\u308C\u306B\u6C7A\u3081\u308B"}</button></div>
+      </div>
+      <div class="card form"><h3>\u3064\u306A\u3052\u308B\u90E8\u5C4B</h3><select id="eqRoom"><option value="">\uFF08\u3064\u306A\u3052\u306A\u3044\uFF09</option>${rooms().map((r) => {
+        var _a2;
+        return `<option value="${esc2(r.rid)}" ${((_a2 = e.room) == null ? void 0 : _a2.rid) === r.rid ? "selected" : ""}>${esc2(r.name)}</option>`;
+      }).join("")}${((_g = e.room) == null ? void 0 : _g.rid) && !rooms().some((r) => r.rid === e.room.rid) ? `<option value="${esc2(e.room.rid)}" selected>${esc2(roomName(e))}</option>` : ""}</select></div>
+      ${(e.features || []).length ? `<div class="card"><h3>\u4E3B\u306A\u6A5F\u80FD</h3><ul class="mtul">${e.features.map((x) => `<li>${esc2(x)}</li>`).join("")}</ul></div>` : ""}
+      ${(e.specs || []).length ? `<div class="card"><h3>\u4ED5\u69D8</h3><table class="eqt one">${e.specs.map((s) => `<tr><th>${esc2(s.label)}</th><td>${esc2(s.value)}</td></tr>`).join("")}</table></div>` : ""}
+      ${e.memo ? `<div class="card"><h3>\u30E1\u30E2</h3><p style="white-space:pre-wrap;margin:0">${esc2(e.memo)}</p></div>` : ""}
+      <div class="card"><h3>\u51FA\u5178</h3><p class="hint" style="margin:0">${esc2(srcTxt(e.src)) || "\u624B\u3067\u5165\u308C\u305F\u5019\u88DC"}${e.where ? `\u30FB${esc2(e.where)}` : ""}</p>
+        <div class="btns">${((_h = e.src) == null ? void 0 : _h.path) ? `<button class="btn" id="eqSrc">\u30AB\u30BF\u30ED\u30B0\u3092\u958B\u304F</button>` : ""}${((_i = e.src) == null ? void 0 : _i.url) ? `<a class="btn" href="${esc2(e.src.url)}" target="_blank" rel="noopener">\u5546\u54C1\u30DA\u30FC\u30B8\u3092\u958B\u304F</a>` : ""}</div>
+        <p class="hint">\u8AAD\u307F\u53D6\u308A\u306FAI\u306A\u306E\u3067\u3001\u6C7A\u3081\u308B\u524D\u306B\u54C1\u756A\u3068\u5024\u6BB5\u3092\u30AB\u30BF\u30ED\u30B0\u304B\u898B\u7A4D\u3067\u78BA\u304B\u3081\u3066\u304F\u3060\u3055\u3044\u3002</p></div>
+      <div class="btns"><button class="btn danger" id="eqDel">\u3053\u306E\u5019\u88DC\u3092\u6D88\u3059</button></div>`;
+      $2("#eqBack").onclick = () => {
+        open = null;
+        render();
+      };
+      $2("#eqEdit").onclick = () => {
+        edit = true;
+        render();
+      };
+      $2("#eqPick").onclick = () => {
+        var _a2, _b2;
+        const on = !e.chosen;
+        if (on) {
+          for (const x of sib) if (x.chosen && (!((_a2 = e.room) == null ? void 0 : _a2.rid) || !((_b2 = x.room) == null ? void 0 : _b2.rid) || x.room.rid === e.room.rid)) {
+            x.chosen = false;
+            touch2(x);
+          }
+        }
+        e.chosen = on;
+        touch2(e);
+        toast2(on ? "\u3053\u308C\u306B\u6C7A\u3081\u307E\u3057\u305F" : "\u6C7A\u3081\u305F\u306E\u3092\u53D6\u308A\u6D88\u3057\u307E\u3057\u305F");
+        render();
+      };
+      $2("#eqRoom").onchange = (ev) => {
+        const rid = ev.target.value;
+        const r = rooms().find((x) => x.rid === rid);
+        e.room = rid ? { plan: X.P().id, rid, name: (r == null ? void 0 : r.name) || "" } : null;
+        touch2(e);
+        toast2(rid ? "\u90E8\u5C4B\u3068\u3064\u306A\u3052\u307E\u3057\u305F" : "\u90E8\u5C4B\u3068\u306E\u3064\u306A\u304C\u308A\u3092\u5916\u3057\u307E\u3057\u305F");
+      };
+      const sb2 = $2("#eqSrc");
+      if (sb2) sb2.onclick = async () => {
+        const w = window.open("", "_blank");
+        const { data, error } = await X.sb().storage.from("house-builder").createSignedUrl(e.src.path, 3600);
+        if (error) {
+          w == null ? void 0 : w.close();
+          return toast2("\u30AB\u30BF\u30ED\u30B0\u3092\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + error.message, "ng");
+        }
+        if (w) w.location = data.signedUrl;
+        else location.href = data.signedUrl;
+      };
+      $2("#eqDel").onclick = () => {
+        var _a2;
+        return modal2("\u3053\u306E\u5019\u88DC\u3092\u6D88\u3057\u307E\u3059\u304B\uFF1F", `<p>\u300C${esc2(nm(e))}\u300D\u3092\u6D88\u3057\u307E\u3059\u3002\u5BB6\u65CF\u306E\u7AEF\u672B\u304B\u3089\u3082\u6D88\u3048\u307E\u3059\u3002${((_a2 = e.src) == null ? void 0 : _a2.path) && !Object.values(ET()).some((x) => {
+          var _a3;
+          return x.id !== e.id && ((_a3 = x.src) == null ? void 0 : _a3.path) === e.src.path;
+        }) ? "\u5165\u308C\u305F\u30AB\u30BF\u30ED\u30B0\u306E\u30D5\u30A1\u30A4\u30EB\u3082\u6D88\u3048\u307E\u3059\u3002" : ""}</p>`, [["no", "\u3084\u3081\u308B", ""], ["del", "\u6D88\u3059", "danger"]], async (a) => {
+          var _a3;
+          if (a !== "del") return;
+          const p = (_a3 = e.src) == null ? void 0 : _a3.path;
+          if (p && !Object.values(ET()).some((x) => {
+            var _a4;
+            return x.id !== e.id && ((_a4 = x.src) == null ? void 0 : _a4.path) === p;
+          }) && X.sb() && X.session()) await X.sb().storage.from("house-builder").remove([p]).catch(() => {
+          });
+          delete ET()[e.id];
+          saveDB2();
+          push(e.id);
+          open = null;
+          render();
+          toast2("\u6D88\u3057\u307E\u3057\u305F");
+        });
+      };
+    }
+    function parsePages(s, n) {
+      const out = /* @__PURE__ */ new Set();
+      for (const part of String(s || "").replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248)).split(/[,、\s]+/)) {
+        const m = part.match(/^(\d+)(?:[-~〜ー－](\d+))?$/);
+        if (!m) continue;
+        const a = +m[1], b = m[2] ? +m[2] : a;
+        for (let i = Math.max(1, a); i <= Math.min(n, b); i++) out.add(i);
+      }
+      return [...out].sort((x, y) => x - y);
+    }
+    async function pdfPages(file, want) {
+      const lib = await loadPdfJs2();
+      const doc = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+      const pages = parsePages(want, doc.numPages);
+      const use = (pages.length ? pages : [1, 2, 3, 4].filter((i) => i <= doc.numPages)).slice(0, 8);
+      const imgs = [], texts = [];
+      for (const i of use) {
+        const page = await doc.getPage(i);
+        const vp0 = page.getViewport({ scale: 1 });
+        const scale = Math.min(3, 2e3 / Math.max(vp0.width, vp0.height));
+        const vp = page.getViewport({ scale });
+        const c = document.createElement("canvas");
+        c.width = vp.width;
+        c.height = vp.height;
+        const g = c.getContext("2d");
+        g.fillStyle = "#fff";
+        g.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: g, viewport: vp }).promise;
+        const s = Math.min(1, 1800 / Math.max(c.width, c.height));
+        const c2 = document.createElement("canvas");
+        c2.width = Math.round(c.width * s);
+        c2.height = Math.round(c.height * s);
+        const g2 = c2.getContext("2d");
+        g2.fillStyle = "#fff";
+        g2.fillRect(0, 0, c2.width, c2.height);
+        g2.drawImage(c, 0, 0, c2.width, c2.height);
+        imgs.push(c2.toDataURL("image/jpeg", 0.82).split(",")[1]);
+        const tc = await page.getTextContent().catch(() => null);
+        const t = tc ? tc.items.map((x) => x.str).join(" ").replace(/\s+/g, " ").trim() : "";
+        if (t) texts.push(`\uFF3B${i}\u30DA\u30FC\u30B8\uFF3D${t}`);
+      }
+      return { imgs, text: texts.join("\n").slice(0, 5e4), pages: use.length > 1 && use[use.length - 1] - use[0] === use.length - 1 ? `${use[0]}\u301C${use[use.length - 1]}` : use.join(","), total: doc.numPages };
+    }
+    async function addFlow() {
+      if (!X.session()) return toast2("\u8AAD\u307F\u53D6\u308B\u306B\u306F\u30ED\u30B0\u30A4\u30F3\u304C\u5FC5\u8981\u3067\u3059\uFF08\u53F3\u4E0A\u306E\u2699\uFE0E\uFF09", "ng");
+      if (!await ensureMember2()) return;
+      const m = modal2(
+        `${esc2(cat)}\u306E\u30AB\u30BF\u30ED\u30B0\u304B\u3089\u8DB3\u3059`,
+        `
+      <div class="form">
+        <div class="row"><label>\u7A2E\u985E</label><select id="eaCat">${EQ_CATS.map((k) => `<option ${cat === k ? "selected" : ""}>${k}</option>`).join("")}</select></div>
+        <div class="row"><label>\u30AB\u30BF\u30ED\u30B0\u306EPDF\u30FB\u5199\u771F\u30FB\u898B\u7A4D\u306E\u30B9\u30AF\u30B7\u30E7</label><input type="file" id="eaFile" accept="application/pdf,image/*" multiple></div>
+        <div class="row"><label>PDF\u306E\u30DA\u30FC\u30B8\uFF08\u4F8B\uFF1A12-15, 20\u3002\u7A7A\u306A\u3089\u306F\u3058\u3081\u306E4\u30DA\u30FC\u30B8\u30FB8\u30DA\u30FC\u30B8\u307E\u3067\uFF09</label><input id="eaPg" placeholder="\u4ED5\u69D8\u3068\u5024\u6BB5\u306E\u8F09\u3063\u3066\u3044\u308B\u30DA\u30FC\u30B8"></div>
+        <div class="row"><label>\u307E\u305F\u306F\u5546\u54C1\u30DA\u30FC\u30B8\u306EURL</label><input id="eaUrl" placeholder="https://\u2026" inputmode="url"></div>
+        <div class="row"><label>\u307E\u305F\u306F\u6587\u3092\u8CBC\u308A\u4ED8\u3051</label><textarea id="eaTxt" rows="3" placeholder="\u898B\u7A4D\u66F8\u3084\u4ED5\u69D8\u66F8\u306E\u6587"></textarea></div>
+        <div class="row"><label>\u898B\u305F\u3044\u30B7\u30EA\u30FC\u30BA\u30FB\u54C1\u756A\uFF08\u3042\u308C\u3070\uFF09</label><input id="eaFocus" placeholder="\u4F8B\uFF1A\u30EA\u30B7\u30A7\u30EBSI\u3001\u30B5\u30B6\u30CA S\u30BF\u30A4\u30D7"></div>
+      </div>
+      <p class="hint">\u5024\u6BB5\u306F\u30AB\u30BF\u30ED\u30B0\u306B\u66F8\u3044\u3066\u3042\u308B\u6570\u5B57\u3060\u3051\u3092\u8AAD\u307F\u307E\u3059\u3002\u66F8\u3044\u3066\u3044\u306A\u3051\u308C\u3070\u7A7A\u306E\u307E\u307E\u306B\u3057\u307E\u3059\u3002</p>`,
+        [["no", "\u3084\u3081\u308B", ""], ["go", "\u8AAD\u307F\u53D6\u308B", "pri"]],
+        async (a) => {
+          if (a !== "go") return;
+          const c = $2("#eaCat", m).value, files = [...$2("#eaFile", m).files], pg = $2("#eaPg", m).value, url = $2("#eaUrl", m).value.trim(), txt = $2("#eaTxt", m).value.trim(), focus = $2("#eaFocus", m).value.trim();
+          if (!files.length && !url && txt.length < 20) return toast2("\u30D5\u30A1\u30A4\u30EB\u30FBURL\u30FB\u6587\u306E\u3069\u308C\u304B\u3092\u5165\u308C\u3066\u304F\u3060\u3055\u3044", "ng");
+          busy2("\u30AB\u30BF\u30ED\u30B0\u3092\u8AAD\u3093\u3067\u3044\u307E\u3059\u2026");
+          try {
+            const imgs = [];
+            let text = txt;
+            const srcs = [];
+            for (let k = 0; k < files.length; k++) {
+              const f = files[k];
+              busyMsg2(`\u30D5\u30A1\u30A4\u30EB\u3092\u958B\u3044\u3066\u3044\u307E\u3059\u2026\uFF08${k + 1}/${files.length}\uFF09`);
+              if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+                const r = await pdfPages(f, pg);
+                imgs.push(...r.imgs);
+                if (r.text) text = `\u3010${f.name}\u3011
+${r.text}
+
+${text}`;
+                srcs.push({ kind: "pdf", name: f.name, pages: r.pages, file: f });
+              } else {
+                imgs.push(await imgToJpeg2(f, 1800, 0.85));
+                srcs.push({ kind: "image", name: f.name, file: f });
+              }
+            }
+            if (imgs.length > 12) throw new Error("\u753B\u50CF\u306F12\u679A\u307E\u3067\u3067\u3059\u3002\u30DA\u30FC\u30B8\u3092\u6E1B\u3089\u3057\u3066\u304F\u3060\u3055\u3044");
+            busyMsg2("AI\u304C\u30B5\u30A4\u30BA\u30FB\u6A5F\u80FD\u30FB\u5024\u6BB5\u3092\u8AAD\u307F\u53D6\u3063\u3066\u3044\u307E\u3059\u2026\uFF081\u5206\u307B\u3069\uFF09");
+            const res = await callAI2({ action: "equipRead", category: c, images: imgs, text, url, focus });
+            const batch = uid2();
+            const saved = [];
+            for (const s of srcs) {
+              if (s.file.size > 30 * 1024 * 1024) {
+                saved.push({ kind: s.kind, name: s.name, pages: s.pages });
+                continue;
+              }
+              busyMsg2("\u30AB\u30BF\u30ED\u30B0\u3092\u4FDD\u5B58\u3057\u3066\u3044\u307E\u3059\u2026");
+              const ext = (s.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+              const path = `equip/${batch}/${saved.length}.${ext}`;
+              const { error } = await X.sb().storage.from("house-builder").upload(path, s.file, { contentType: s.file.type || "application/octet-stream", upsert: false });
+              saved.push({ kind: s.kind, name: s.name, pages: s.pages, ...error ? {} : { path } });
+            }
+            const src = saved[0] || (url ? { kind: "url", url } : { kind: "text" });
+            if (url && saved.length) src.url = url;
+            unbusy2();
+            pickFlow(res, src);
+          } catch (e) {
+            unbusy2();
+            toast2("\u8AAD\u307F\u53D6\u308C\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + (e.message || e), "ng");
+          }
+        }
+      );
+    }
+    function pickFlow(res, src) {
+      const items = res.items || [];
+      const m = modal2(
+        "\u8AAD\u307F\u53D6\u3063\u305F\u5019\u88DC",
+        `
+      ${res.notes ? `<p class="hint">${esc2(res.notes)}</p>` : ""}
+      <div class="mtpick">${items.map((x, k) => `<label><input type="checkbox" data-ep="${k}" checked><span><small>${esc2(res.category)}${x.model_no ? `\u30FB${esc2(x.model_no)}` : ""}${x.price != null ? `\u30FB${yen(x.price)}\uFF08${esc2(x.price_kind || "\u5024\u6BB5")}\uFF09` : "\u30FB\u5024\u6BB5\u306E\u8A18\u8F09\u306A\u3057"}</small><b>${esc2([x.maker, x.series, x.grade].filter(Boolean).join(" ") || "\uFF08\u540D\u524D\u306A\u3057\uFF09")}</b><small>${esc2(sizeTxt(x))}</small></span></label>`).join("")}</div>
+      <p class="hint">\u8DB3\u3057\u305F\u3042\u3068\u300C\u304F\u308F\u3057\u304F\u300D\u306E\u300C\u76F4\u3059\u300D\u3067\u3001\u54C1\u756A\u3084\u5024\u6BB5\u3092\u76F4\u305B\u307E\u3059\u3002</p>`,
+        [["no", "\u3084\u3081\u308B", ""], ["go", "\u8DB3\u3059", "pri"]],
+        (a) => {
+          var _a, _b, _c, _d;
+          if (a !== "go") return;
+          const pick = $$2("[data-ep]", m).filter((c) => c.checked).map((c) => items[+c.dataset.ep]);
+          if (!pick.length) return;
+          for (const x of pick) {
+            const e = {
+              id: uid2(),
+              cat: res.category,
+              maker: x.maker || "",
+              series: x.series || "",
+              grade: x.grade || "",
+              model_no: x.model_no || "",
+              w: (_a = x.w) != null ? _a : null,
+              d: (_b = x.d) != null ? _b : null,
+              h: (_c = x.h) != null ? _c : null,
+              size_note: x.size_note || "",
+              price: (_d = x.price) != null ? _d : null,
+              price_kind: x.price_kind || "",
+              price_tax: x.price_tax || "\u4E0D\u660E",
+              price_note: x.price_note || "",
+              quote: null,
+              features: x.features || [],
+              specs: (x.specs || []).filter((s) => s.label && s.value),
+              where: x.where || "",
+              src,
+              saved: true,
+              created: Date.now()
+            };
+            touch2(e);
+          }
+          cat = res.category;
+          toast2(`${pick.length}\u4EF6\u3092\u8DB3\u3057\u307E\u3057\u305F`);
+          render();
+        }
+      );
+      if (!items.length) $2(".mb", m).insertAdjacentHTML("afterbegin", `<p>\u5019\u88DC\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F\u3002</p>`);
+    }
+    return { render, pull, cats: EQ_CATS };
+  }
+
   // app.js
   var CFG = window.MD_CONFIG || {};
   var $ = (s, el = document) => el.querySelector(s);
@@ -4751,6 +5246,7 @@
     if (!await ensureMember()) return;
     await pullFurn();
     await pullMeets();
+    await EQ.pull();
     const { data, error } = await sb.from("hb_plans").select("id,name,data,updated_at,deleted");
     if (error) {
       setSync("\u540C\u671F\u3067\u304D\u307E\u305B\u3093");
@@ -5471,6 +5967,7 @@
     if (v === "items") renderItems();
     if (v === "land") renderLand();
     if (v === "meet") renderMeets();
+    if (v === "equip") EQ.render();
   }
   $$("#tabbar button").forEach((b) => b.onclick = () => setView(b.dataset.v === "plan" ? lastMode : b.dataset.v === "check" ? lastCheck : b.dataset.v));
   $$(".subseg [data-sub]").forEach((b) => b.onclick = () => setView(b.dataset.sub));
@@ -5541,6 +6038,28 @@
   setInterval(() => {
     if (session && member && document.visibilityState === "visible" && !drag && !document.querySelector(".modal,.busy")) pullAll();
   }, 6e4);
+  var EQ = initEquip({
+    $,
+    $$,
+    esc,
+    toast,
+    busy,
+    busyMsg,
+    unbusy,
+    modal,
+    ensureMember,
+    uid,
+    saveDB,
+    imgToJpeg,
+    loadPdfJs,
+    setSync,
+    DB,
+    P: () => P,
+    view: () => view,
+    sb: () => sb,
+    session: () => session,
+    member: () => member
+  });
   renderPickers();
   updUndo();
   $("#planName").textContent = P.name;
