@@ -1722,7 +1722,7 @@ ${text}`;
     "\u5730\u76E4\u6539\u826F",
     "\u4FDD\u8A3C\u30FB\u30A2\u30D5\u30BF\u30FC"
   ];
-  var MAKERS = ["\u30A6\u30C3\u30C9\u30E9\u30F3\u30C9", "\u30B1\u30FC\u30CA\u30A4\u30F3", "\u30D5\u30A9\u30FC\u30E9\u30A4\u30D5", "\u30E4\u30B6\u30EF\u30E9\u30F3\u30D0\u30FC"];
+  var MAKERS = ["\u30E4\u30B6\u30EF\u30E9\u30F3\u30D0\u30FC"];
   var PAGES_PER_CALL = 3;
   var MAX_PAGES = 40;
   var CONCURRENCY = 2;
@@ -8454,7 +8454,7 @@ ${lines2.join("\n")}
     var _a;
     (_a = document.querySelector(".modal")) == null ? void 0 : _a.remove();
   }
-  var MAKER_LIST = ["\u30A6\u30C3\u30C9\u30E9\u30F3\u30C9", "\u30B1\u30FC\u30CA\u30A4\u30F3", "\u30D5\u30A9\u30FC\u30E9\u30A4\u30D5", "\u30E4\u30B6\u30EF\u30E9\u30F3\u30D0\u30FC"];
+  var MAKER_LIST = ["\u30E4\u30B6\u30EF\u30E9\u30F3\u30D0\u30FC"];
   var meetOpen = null;
   var meetMaker = "";
   var meetQ = "";

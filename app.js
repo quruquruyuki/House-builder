@@ -2339,7 +2339,7 @@ function closeModal() { document.querySelector(".modal")?.remove(); }
 // ───────── 打ち合わせの記録 ─────────
 // 1件 = { id, date, maker, title, counterpart, duration, summary, decisions[], todos[{task,done}], money[], pros[], cons[], qa[{q,a}], proposal[{heading,points}], extra[], memo, transcript, audio[{i,name,path,size}], notion_id, notion_url, updated }
 // クラウドでは hb_meetings（家族で共有）、録音は Storage「house-builder」の meetings/<id>/ に置く
-const MAKER_LIST = ["ウッドランド", "ケーナイン", "フォーライフ", "ヤザワランバー"];
+const MAKER_LIST = ["ヤザワランバー"];
 let meetOpen = null, meetMaker = "", meetQ = "", meetEdit = false, meetMode = "rec", meetBackTo = "";
 const MT = () => (DB.meets ||= {});
 function meetTouch(m) { m.updated = Date.now(); MT()[m.id] = m; saveDB(); pushMeet(m.id); }

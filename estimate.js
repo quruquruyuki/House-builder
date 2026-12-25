@@ -12,7 +12,7 @@ export const ES_SPECS = [
   "窓・サッシ", "ガラス", "玄関ドア", "外壁", "屋根", "換気", "給湯", "太陽光", "キッチン", "浴室", "トイレ", "洗面", "床材", "建具・収納",
   "地盤改良", "保証・アフター",
 ];
-const MAKERS = ["ウッドランド", "ケーナイン", "フォーライフ", "ヤザワランバー"];
+const MAKERS = ["ヤザワランバー"];
 const PAGES_PER_CALL = 3, MAX_PAGES = 40, CONCURRENCY = 2;
 
 export function initEstimate(X) {
