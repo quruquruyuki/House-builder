@@ -2309,7 +2309,7 @@ function renderAcct() {
       <button class="btn pri big" id="lgGo">ログイン</button>`;
     $("#lgGo").onclick = async () => {
       const { error } = await sb.auth.signInWithPassword({ email: $("#lgE").value.trim(), password: $("#lgP").value });
-      if (error) toast("ログインできませんでした：" + error.message, "ng"); else toast("ログインしました");
+      if (error) { toast("ログインできませんでした：" + error.message, "ng"); if (window.Motion) window.Motion.shake($("#acct")); } else toast("ログインしました");
     };
   }
 }

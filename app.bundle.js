@@ -8403,7 +8403,10 @@ ${lines2.join("\n")}
       <button class="btn pri big" id="lgGo">\u30ED\u30B0\u30A4\u30F3</button>`;
       $("#lgGo").onclick = async () => {
         const { error } = await sb.auth.signInWithPassword({ email: $("#lgE").value.trim(), password: $("#lgP").value });
-        if (error) toast("\u30ED\u30B0\u30A4\u30F3\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + error.message, "ng");
+        if (error) {
+          toast("\u30ED\u30B0\u30A4\u30F3\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\uFF1A" + error.message, "ng");
+          if (window.Motion) window.Motion.shake($("#acct"));
+        }
         else toast("\u30ED\u30B0\u30A4\u30F3\u3057\u307E\u3057\u305F");
       };
     }
